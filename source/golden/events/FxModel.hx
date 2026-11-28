@@ -36,7 +36,11 @@ typedef FxProject =
   version:Int,
   song:String,
   effects:Array<Fx>,
-  tracks:Array<FxTrack>
+  tracks:Array<FxTrack>,
+  /** Extra characters for the song (see golden.events.SongExtras). */
+  ?characters:Array<Dynamic>,
+  /** Extra stage props (images) for the song. */
+  ?props:Array<Dynamic>
 }
 
 typedef FxParam =

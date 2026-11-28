@@ -191,6 +191,17 @@ class GoldenFxModule extends Module
     if (ps != null) ps.startCountdown();
   }
 
+  /** Extra characters / stage props (Event System "characters" / "props"). */
+  var extras:Null<SongExtras> = null;
+  var extrasRaw:Null<Dynamic> = null;
+
+  function stopExtras():Void
+  {
+    // The stage destroys its members itself when the state ends; only detach here.
+    extras = null;
+    extrasRaw = null;
+  }
+
   function stop():Void
   {
     if (runtime != null) runtime.reset();
@@ -212,6 +223,22 @@ class GoldenFxModule extends Module
     @:privateAccess var styleId:String = ps.noteStyle?.id ?? '';
     noteTints = golden.editor.NoteSkinEditorState.tintsFor(styleId);
     if (noteTints != null) trace('[GOLDEN] Note colours for note style "$styleId"');
+    // Same state (song reloaded): the stage is still alive, so take the old extras out first.
+    if (extras != null) extras.remove();
+    stopExtras();
+    var path = pathFor(event.id);
+    if (Assets.exists(path))
+    {
+      try
+      {
+        var raw:Dynamic = haxe.Json.parse(Assets.getText(path));
+        var hasChars = raw.characters != null && (raw.characters : Array<Dynamic>).length > 0;
+        var hasProps = raw.props != null && (raw.props : Array<Dynamic>).length > 0;
+        if (hasChars || hasProps) extrasRaw = raw;
+      }
+      catch (e:Dynamic)
+        trace('[GOLDEN FX] Could not read $path: $e');
+    }
     var p = loadProject(event.id);
     if (p == null || p.effects.length == 0) return;
     host = new PlayFxHost(ps);
@@ -232,6 +259,12 @@ class GoldenFxModule extends Module
       return;
     }
     if (ps != null && noteTints != null) tintNotes(ps);
+    if (ps != null && extrasRaw != null && extras == null && ps.currentStage != null)
+    {
+      extras = new SongExtras(ps.currentStage);
+      extras.spawn(extrasRaw.characters, extrasRaw.props);
+    }
+    if (extras != null) extras.update(Conductor.instance.songPosition);
     if (runtime == null || ps == null) return;
     @:privateAccess if (ps.isGamePaused) return;
     runtime.update(Conductor.instance.songPosition, event.elapsed);
@@ -248,9 +281,20 @@ class GoldenFxModule extends Module
     }
   }
 
+  override function onBeatHit(event:SongTimeScriptEvent):Void
+  {
+    if (extras != null) extras.beat();
+  }
+
+  override function onNoteHit(event:HitNoteScriptEvent):Void
+  {
+    if (extras != null && event.note?.noteData != null) extras.sing(event.note.noteData.getMustHitNote(), event.note.noteData.getDirection());
+  }
+
   override function onStateChangeBegin(event:StateChangeScriptEvent):Void
   {
     stop();
+    stopExtras();
     cutscene?.reset();
     cutscene = null;
     cutPlayedFor = null;

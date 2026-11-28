@@ -388,6 +388,7 @@ class EventSystemState extends GoldenEditorState
           chars.set(pair[1], c);
         }
         stage.refresh();
+        respawnExtras();
         var bfp = stage.getBoyfriend();
         var dad = stage.getDad();
         if (bfp != null && dad != null)
@@ -408,10 +409,33 @@ class EventSystemState extends GoldenEditorState
     }
   }
 
+  /** Extra characters / props of the song shown in the preview (same code as gameplay). */
+  var extras:Null<golden.events.SongExtras> = null;
+
+  function respawnExtras():Void
+  {
+    if (extras != null) extras.remove();
+    extras = null;
+    if (stage == null || cutsceneMode) return;
+    extras = new golden.events.SongExtras(stage);
+    extras.spawn(fx.characters ?? [], fx.props ?? []);
+    extras.update(playhead);
+  }
+
+  function editExtras(fn:Void->Void):Void
+  {
+    fn();
+    respawnExtras();
+    changed();
+    inspectorDirty = true;
+  }
+
   /** Return the stage to FNF's cache the way PlayState does (DESTROY event = kill + clean up), never destroy it. */
   function releaseStage():Void
   {
     if (stage == null) return;
+    if (extras != null) extras.remove();
+    extras = null;
     remove(stage, true);
     try
     {
@@ -743,6 +767,7 @@ class EventSystemState extends GoldenEditorState
     }
     chart = haxe.Json.parse(rest);
     chartDirty = true;
+    respawnExtras();
     runtime.reset();
     runtime = new FxRuntime(fx, host);
     selFx = null;
@@ -1135,6 +1160,7 @@ class EventSystemState extends GoldenEditorState
     }
     inspector.addNote('${notes().length} notes, ${events().length} chart events, ${fx.effects.length} effects. ${Math.round(bpm)} BPM.');
     inspector.addNote('Characters: ' + [for (k => c in chars) '$k=${c.characterId}'].join(', '));
+    if (!cutsceneMode) inspectExtras();
     inspector.addHeader('Tracks');
     inspector.addNote('Original notes and chart events start locked. Click a lock in the timeline (or here) to edit them.');
     for (name in ['Player notes', 'Opponent notes', 'Chart events'].concat(FxModel.TRACKS))
@@ -1149,6 +1175,89 @@ class EventSystemState extends GoldenEditorState
     }
     inspector.addHeader('Saved into');
     inspector.addNote('Effects: mods/<mod>/data/golden/events/$songId.json\nChart edits: mods/<mod>/data/songs/$songId/$songId-chart.json (the original is untouched).');
+  }
+
+  var newExtraChar:String = 'pico';
+  var newPropImage:String = '';
+
+  /** Song panel: extra characters and stage props (saved with the effects, spawned by the game). */
+  function inspectExtras():Void
+  {
+    if (fx.characters == null) fx.characters = [];
+    if (fx.props == null) fx.props = [];
+    var cl:Array<Dynamic> = fx.characters;
+    var pl:Array<Dynamic> = fx.props;
+    inspector.addHeader('Extra characters');
+    inspector.addNote('Added to the stage in game. X/Y = feet position on the stage. Shown from Start to End (ms, -1 = to the end).');
+    for (i in 0...cl.length)
+    {
+      var d:Dynamic = cl[i];
+      var n = i + 1;
+      inspector.addChoice('#$n Character', () -> CharacterDataParser.listCharacterIds(), () -> d.id, v -> editExtras(() -> d.id = v));
+      inspector.addNumber('#$n X', () -> d.x ?? 0, v -> editExtras(() -> d.x = v), 10);
+      inspector.addNumber('#$n Y', () -> d.y ?? 0, v -> editExtras(() -> d.y = v), 10);
+      inspector.addNumber('#$n Scale', () -> d.scale ?? 1, v -> editExtras(() -> d.scale = v), 0.05, 0.05, 10);
+      inspector.addToggle('#$n Flip', () -> d.flipX == true, v -> editExtras(() -> d.flipX = v));
+      inspector.addChoice('#$n Layer', () -> ['behind', 'front'], () -> d.layer ?? 'behind', v -> editExtras(() -> d.layer = v));
+      inspector.addChoice('#$n Sings with', () -> ['none', 'player', 'opponent'], () -> d.sings ?? 'none', v -> editExtras(() -> d.sings = v));
+      inspector.addNumber('#$n Start (ms)', () -> d.start ?? 0, v -> editExtras(() -> d.start = Math.max(0, v)), 100);
+      inspector.addNumber('#$n End (ms)', () -> d.end ?? -1, v -> editExtras(() -> d.end = v), 100, -1);
+      inspector.addButtons([
+        {caption: 'Remove #$n', fn: () -> editExtras(() -> cl.remove(d))}]);
+    }
+    inspector.addChoice('New character', () -> CharacterDataParser.listCharacterIds(), () -> newExtraChar, v -> newExtraChar = v);
+    inspector.addButtons([
+      {
+        caption: 'Add character',
+        fn: () -> editExtras(() ->
+        {
+          // Default spot: between the opponent and the player.
+          var bfp = stage?.getBoyfriend(), dad = stage?.getDad();
+          var x = (bfp != null && dad != null) ? (bfp.x + bfp.width / 2 + dad.x + dad.width / 2) / 2 : 600;
+          var y = bfp != null ? bfp.y + bfp.height : 800;
+          cl.push({id: newExtraChar, x: Math.round(x), y: Math.round(y), scale: 1, flipX: false, layer: 'behind', sings: 'none', start: 0, end: -1});
+          trace('[GOLDEN EDITOR] Event System: extra character "$newExtraChar" added');
+        })
+      }
+    ]);
+    inspector.addHeader('Stage props');
+    inspector.addNote('Images from the mod\'s images/ folder (key without .png), placed on the stage.');
+    for (i in 0...pl.length)
+    {
+      var d:Dynamic = pl[i];
+      var n = i + 1;
+      inspector.addText('#$n Image', () -> d.image ?? '', v -> editExtras(() -> d.image = v));
+      inspector.addNumber('#$n X', () -> d.x ?? 0, v -> editExtras(() -> d.x = v), 10);
+      inspector.addNumber('#$n Y', () -> d.y ?? 0, v -> editExtras(() -> d.y = v), 10);
+      inspector.addNumber('#$n Scale', () -> d.scale ?? 1, v -> editExtras(() -> d.scale = v), 0.05, 0.05, 20);
+      inspector.addNumber('#$n Angle', () -> d.angle ?? 0, v -> editExtras(() -> d.angle = v), 5);
+      inspector.addNumber('#$n Alpha', () -> d.alpha ?? 1, v -> editExtras(() -> d.alpha = v), 0.1, 0, 1);
+      inspector.addNumber('#$n Scroll', () -> d.scroll ?? 1, v -> editExtras(() -> d.scroll = v), 0.1, 0, 3);
+      inspector.addChoice('#$n Layer', () -> ['behind', 'front'], () -> d.layer ?? 'behind', v -> editExtras(() -> d.layer = v));
+      inspector.addNumber('#$n Start (ms)', () -> d.start ?? 0, v -> editExtras(() -> d.start = Math.max(0, v)), 100);
+      inspector.addNumber('#$n End (ms)', () -> d.end ?? -1, v -> editExtras(() -> d.end = v), 100, -1);
+      inspector.addButtons([{caption: 'Remove prop #$n', fn: () -> editExtras(() -> pl.remove(d))}]);
+    }
+    inspector.addText('New prop image', () -> newPropImage, v -> newPropImage = v);
+    inspector.addButtons([
+      {
+        caption: 'Add prop',
+        fn: () ->
+        {
+          if (newPropImage == '' || !Assets.exists(Paths.image(newPropImage)))
+          {
+            notify('Image "$newPropImage" not found (images/$newPropImage.png in an enabled mod or the game).', 0xFFFF5C5C);
+            return;
+          }
+          editExtras(() ->
+          {
+            var bfp = stage?.getBoyfriend();
+            pl.push({image: newPropImage, x: bfp != null ? Math.round(bfp.x) : 400, y: bfp != null ? Math.round(bfp.y) : 300, scale: 1, angle: 0, alpha: 1, scroll: 1, layer: 'behind', start: 0, end: -1});
+            trace('[GOLDEN EDITOR] Event System: prop "$newPropImage" added');
+          });
+        }
+      }
+    ]);
   }
 
   function confirmThen(fn:Void->Void):Void
@@ -1524,6 +1633,7 @@ class EventSystemState extends GoldenEditorState
         lastBeat = beat;
         for (c in chars)
           if (!c.isSinging() || c.characterType == GF) c.dance();
+        if (extras != null) extras.beat();
       }
       var ns = notes();
       while (nextNote < ns.length && ns[nextNote].t <= playhead)
@@ -1531,6 +1641,7 @@ class EventSystemState extends GoldenEditorState
         var n = ns[nextNote++];
         var c = Std.int(n.d) < 4 ? chars.get('bf') : chars.get('dad');
         if (c != null) c.playSingAnimation(funkin.play.notes.NoteDirection.fromInt(Std.int(n.d) % 4), false);
+        if (extras != null) extras.sing(Std.int(n.d) < 4, Std.int(n.d) % 4);
       }
       var px = msToX(playhead);
       if (px > FlxG.width - 40) scrollMs = playhead - 1000;
@@ -1538,6 +1649,7 @@ class EventSystemState extends GoldenEditorState
       if (playhead >= songLength) stopPlayback();
     }
     else if (runtime != null) runtime.update(playhead, elapsed);
+    if (extras != null) extras.update(playhead);
     for (r in previewRuntimes)
     {
       var t = (previewClock.get(r) ?? 1) + elapsed * 1000;
