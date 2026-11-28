@@ -94,6 +94,17 @@ class GoldenMainMenu
   {
     var st = styleFor(name);
     if (st == null) return;
+    // renamed built-in entry: generated button art with the new label
+    var label:String = st.label ?? '';
+    var ami0 = Std.downcast(item, funkin.ui.AtlasMenuList.AtlasMenuItem);
+    if (label != '' && ami0 != null)
+    {
+      ami0.frames = labelFrames(name, label, st.textColor, st.selectedColor, st.outlineColor);
+      ami0.animation.addByPrefix('idle', '$name idle', 24);
+      ami0.animation.addByPrefix('selected', '$name selected', 24);
+      ami0.changeAnim('idle');
+      trace('[GOLDEN] Menu entry $name renamed to "$label"');
+    }
     item.x += st.dx ?? 0.0;
     item.y += st.dy ?? 0.0;
     var sc:Float = st.scale ?? 1.0;
@@ -141,19 +152,25 @@ class GoldenMainMenu
   {
     inline function col(s:Null<String>, def:FlxColor):FlxColor
       return (s == null || s == '') ? def : (FlxColor.fromString(s) ?? def);
-    var outline = col(outlineColor, 0xFF1A1424);
-    var bmpFor = (c:FlxColor) ->
+    // FNF's bold menu lettering (the same font as the real menu buttons), tinted
+    var bold = golden.editor.GameOverAssets.boldText(label.toUpperCase());
+    var tc = col(textColor, FlxColor.WHITE);
+    var idle = (tc & 0xFFFFFF) == 0xFFFFFF ? bold.clone() : golden.editor.NoteSkinGenerator.tint(bold, tc & 0xFFFFFF, 0, 1.2);
+    var sel = golden.editor.NoteSkinGenerator.tint(bold, col(selectedColor, 0xFFFFC83D) & 0xFFFFFF, 0, 1.25);
+    bold.dispose();
+    // scale up to menu size (the bold font is ~70 px tall; FNF menu items are ~120-150 px)
+    function up(b:BitmapData):BitmapData
     {
-      var t = new FlxText(0, 0, 0, label, 64);
-      t.setFormat(Paths.font('vcr.ttf'), 64, c, CENTER, OUTLINE, outline);
-      t.borderSize = 5;
-      t.drawFrame(true);
-      var b = t.pixels.clone();
-      t.destroy();
-      return b;
-    };
-    var idle = bmpFor(col(textColor, FlxColor.WHITE));
-    var sel = bmpFor(col(selectedColor, 0xFFFFC83D));
+      var k = 1.5;
+      var o = new BitmapData(Std.int(b.width * k), Std.int(b.height * k), true, 0);
+      var m = new openfl.geom.Matrix();
+      m.scale(k, k);
+      o.draw(b, m, null, null, null, true);
+      b.dispose();
+      return o;
+    }
+    idle = up(idle);
+    sel = up(sel);
     var w = Std.int(Math.max(idle.width, sel.width)) + 20, h = Std.int(Math.max(idle.height, sel.height)) + 10;
     var bmp = new BitmapData(w, h * 2, true, 0);
     bmp.copyPixels(idle, idle.rect, new openfl.geom.Point(10, 5));

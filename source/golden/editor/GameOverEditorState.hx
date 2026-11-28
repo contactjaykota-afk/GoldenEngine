@@ -247,6 +247,30 @@ class GameOverEditorState extends GoldenEditorState
     trace('[GOLDEN EDITOR] Game Over preview: ${retry ? "retry" : "death"} ($path)');
   }
 
+  /** Copy your own PNG into images/gameover/custom/ and use it for a picture slot. */
+  function importPicture(field:String):Void
+  {
+    #if sys
+    var s:Dynamic = setup();
+    FileUtil.browseForFile('Game Over picture (PNG)', [FileUtil.FILE_FILTER_PNG], file ->
+    {
+      var name = EditorFiles.safeId(haxe.io.Path.withoutExtension(haxe.io.Path.withoutDirectory(file.fullPath)));
+      var key = 'gameover/custom/$name';
+      var err = EditorFiles.saveBytes(EditorFiles.modPath('images/$key.png'), sys.io.File.getBytes(file.fullPath));
+      if (err != null)
+      {
+        notify(err, 0xFFFF5C5C);
+        return;
+      }
+      EditorFiles.reloadGameContent();
+      Reflect.setField(s, field, key);
+      changed();
+      inspectorDirty = true;
+      trace('[GOLDEN EDITOR] Game Over Editor: imported $field images/$key.png');
+    }, () -> {});
+    #end
+  }
+
   function importMusic():Void
   {
     #if sys
@@ -325,6 +349,12 @@ class GameOverEditorState extends GoldenEditorState
       changed();
     }, 0.05, 0.2, 4);
     inspector.addHeader('Pictures (from the library on the left, or your own images/...)');
+    inspector.addButtons([
+      {caption: 'Import retry...', fn: () -> importPicture('retryImage'), tooltip: 'Use your own PNG as the retry button'},
+      {caption: 'Import title...', fn: () -> importPicture('titleImage')},
+      {caption: 'Import overlay...', fn: () -> importPicture('overlayImage')}
+    ]);
+    inspector.addButtons([{caption: 'Import background picture...', fn: () -> importPicture('backgroundImage')}]);
     asset('Retry button', 'retryImage', 'images/<key>.png; it pulses on the Game Over screen');
     inspector.addNumber('Retry X', () -> s.retryX ?? 640.0, v -> edit(() -> s.retryX = v), 10);
     inspector.addNumber('Retry Y', () -> s.retryY ?? 600.0, v -> edit(() -> s.retryY = v), 10);

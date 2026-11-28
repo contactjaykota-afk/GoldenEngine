@@ -206,7 +206,8 @@ preview with the character's icon, and the controls: **W/S** previous/next anima
 button, neon and pixel styles), 18 **titles** (GAME OVER, YOU DIED, BLUE BALLED…), 10 **backgrounds**
 (gradients and spotlights) and 6 **overlays** (vignettes, scanlines, film grain, cinema bars, cracked
 screen). Click one to use it in the current setup; it is written into the mod as
-`images/gameover/library/<name>.png`. The setup's *Pictures* section has the retry button (X, Y, size;
+`images/gameover/library/<name>.png`. *Import retry... / title... / overlay... / background picture...* use your own PNGs (copied to
+`images/gameover/custom/`). The setup's *Pictures* section has the retry button (X, Y, size;
 it pulses in game), the title (Y, size) and the overlay (opacity); your own images work there too.
 
 Opens with the **default setup** ready to edit: character, music (`music/<key>.ogg`, *Import music…*
@@ -244,6 +245,11 @@ drag it to move it, drag the yellow corner square to resize it; arrow keys nudge
 resize. The selected item's properties show *Move X/Y*, *Size*, a *Tint colour* (swatches or a hex
 colour; it multiplies the FNF artwork) and *Reset position/size*. Custom entries with a generated label
 also have **letter colours**: text, selected and outline colour. All of it is used by the real menu.
+
+*Import background...* / *Import logo...* copy your PNGs into the mod (`images/mainmenu/golden/`);
+custom entries can *Import button art...* (a Sparrow PNG + XML). Built-in entries can be **renamed**
+(*Rename*): the new name is drawn in FNF's bold menu lettering in the text / selected colours you choose.
+Entries are removed from the menu with *Visible* off (custom entries with *Delete entry*).
 
 Background image and tint, logo (image, position, scale), entry order and visibility, custom entries
 (label + action: `song:<id>`, `state:freeplay|story|options|credits|mods|editors`, `url:<address>`;

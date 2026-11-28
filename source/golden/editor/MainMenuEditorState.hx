@@ -156,7 +156,13 @@ class MainMenuEditorState extends GoldenEditorState
     targets.push({id: 'background', s: bg});
     var entries:Array<{name:String, frames:flixel.graphics.frames.FlxAtlasFrames}> = [];
     for (it in (cfg.items : Array<Dynamic>))
-      if (it.visible != false && Assets.exists(Paths.file('images/mainmenu/${it.id}.xml'))) entries.push({name: it.id, frames: Paths.getSparrowAtlas('mainmenu/${it.id}')});
+    {
+      if (it.visible == false) continue;
+      var stl = style(it.id, false);
+      var lbl:String = stl?.label ?? '';
+      if (lbl != '') entries.push({name: it.id, frames: golden.GoldenMainMenu.labelFrames(it.id, lbl, stl.textColor, stl.selectedColor, stl.outlineColor)});
+      else if (Assets.exists(Paths.file('images/mainmenu/${it.id}.xml'))) entries.push({name: it.id, frames: Paths.getSparrowAtlas('mainmenu/${it.id}')});
+    }
     var cus:Array<Dynamic> = cfg.custom;
     for (i in 0...cus.length)
     {
@@ -457,7 +463,13 @@ class MainMenuEditorState extends GoldenEditorState
           inspector.addText('Outline colour', () -> e.outlineColor ?? '#1A1424', v -> edit(() -> e.outlineColor = v.trim()));
         }
         else
+        {
           inspector.addNote('The tint multiplies the FNF artwork colours (white = original).');
+          inspector.addText('Rename (empty = FNF art)', () -> style(id, false)?.label ?? '', v -> edit(() -> style(id).label = v.trim()));
+          inspector.addNote('A new name replaces the FNF button art with a generated label (text colours below).');
+          inspector.addText('Text colour', () -> style(id, false)?.textColor ?? '#FFFFFF', v -> edit(() -> style(id).textColor = v.trim()));
+          inspector.addText('Selected colour', () -> style(id, false)?.selectedColor ?? '#FFC83D', v -> edit(() -> style(id).selectedColor = v.trim()));
+        }
       }
       else if (id == 'background')
         inspector.addText('Background tint', () -> cfg.backgroundColor ?? '', v -> edit(() -> cfg.backgroundColor = v.trim()));
@@ -471,6 +483,10 @@ class MainMenuEditorState extends GoldenEditorState
     }
     inspector.addHeader('Menu');
     inspector.addText('Background image', () -> cfg.background ?? '', v -> edit(() -> cfg.background = v.trim()));
+    inspector.addButtons([
+      {caption: 'Import background...', fn: () -> importImage('background', k -> cfg.background = k), tooltip: 'Copy a PNG into the mod (images/mainmenu/golden/)'},
+      {caption: 'Import logo...', fn: () -> importImage('logo', k -> cfg.logo = k), tooltip: 'Copy a PNG into the mod and use it as the logo'}
+    ]);
     inspector.addText('Background tint', () -> cfg.backgroundColor ?? '', v -> edit(() -> cfg.backgroundColor = v.trim()));
     inspector.addText('Logo image', () -> cfg.logo ?? '', v -> edit(() -> cfg.logo = v.trim()));
     inspector.addNumber('Logo X', () -> cfg.logoX ?? 640.0, v -> edit(() -> cfg.logoX = v), 10);
@@ -496,6 +512,7 @@ class MainMenuEditorState extends GoldenEditorState
       inspector.addChoice('Action', () -> ACTIONS.concat([for (s in SongRegistry.instance.listEntryIds()) 'song:$s']), () -> e.action, v -> edit(() -> e.action = v));
       inspector.addText('Action (custom)', () -> e.action, v -> edit(() -> e.action = v.trim()));
       inspector.addText('Atlas (optional)', () -> e.atlas ?? '', v -> edit(() -> e.atlas = v.trim()));
+      inspector.addButtons([{caption: 'Import button art...', fn: () -> importImage('button', k -> e.atlas = k, true), tooltip: 'A Sparrow PNG with its XML (frames "<name> idle" and "<name> selected")'}]);
       inspector.addNote('Atlas: a sparrow sheet in images/ with "<name> idle" and "<name> selected" frames; empty = generated from the label.');
       inspector.addButtons([{caption: 'Delete entry', fn: () ->
         {
@@ -506,6 +523,39 @@ class MainMenuEditorState extends GoldenEditorState
           inspectorDirty = true;
         }}]);
     }
+  }
+
+  /** Copy a PNG (and its XML when `sparrow`) into images/mainmenu/golden/ and use its key. */
+  function importImage(what:String, use:String->Void, sparrow:Bool = false):Void
+  {
+    #if sys
+    funkin.util.FileUtil.browseForFile('Main menu $what (PNG' + (sparrow ? ' + XML' : '') + ')', [funkin.util.FileUtil.FILE_FILTER_PNG], file ->
+    {
+      var src = file.fullPath;
+      var name = EditorFiles.safeId(haxe.io.Path.withoutExtension(haxe.io.Path.withoutDirectory(src)));
+      var key = 'mainmenu/golden/$name';
+      var err = EditorFiles.saveBytes(EditorFiles.modPath('images/$key.png'), sys.io.File.getBytes(src));
+      var xml = haxe.io.Path.withoutExtension(src) + '.xml';
+      if (err == null && sparrow)
+      {
+        if (!sys.FileSystem.exists(xml))
+        {
+          notify('Button art needs its Sparrow XML next to the PNG.', 0xFFFF5C5C);
+          return;
+        }
+        err = EditorFiles.saveText(EditorFiles.modPath('images/$key.xml'), sys.io.File.getContent(xml));
+      }
+      if (err != null)
+      {
+        notify(err, 0xFFFF5C5C);
+        return;
+      }
+      EditorFiles.reloadGameContent();
+      edit(() -> use(key));
+      inspectorDirty = true;
+      trace('[GOLDEN EDITOR] Main Menu Editor: imported $what images/$key.png');
+    }, () -> {});
+    #end
   }
 
   function move(d:Int):Void

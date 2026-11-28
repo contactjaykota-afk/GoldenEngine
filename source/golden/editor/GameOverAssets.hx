@@ -69,7 +69,7 @@ class GameOverAssets
     return ~/[^a-z0-9]+/g.replace(s.toLowerCase(), '-').split('-').filter(x -> x != '').join('-');
 
   /** Draw FNF's bold menu font (AtlasText) into a bitmap. */
-  static function boldText(text:String):BitmapData
+  public static function boldText(text:String):BitmapData
   {
     var t = new AtlasText(0, 0, text, AtlasFont.BOLD);
     var w = Std.int(Math.max(1, t.width)) + 8, h = Std.int(Math.max(1, t.height)) + 8;
