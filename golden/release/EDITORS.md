@@ -123,6 +123,40 @@ easing, enable/disable and *Convert to chart event*. With nothing selected the p
   its `onEvent` at that time. *Open Script Editor* edits Lua/HScript files (Haxe scripting is FNF's
   HScript through Polymod, `.hxc` files).
 
+## Stage Editor
+Build FNF stages with the mouse (layout in the spirit of Psych Engine's stage editor). It saves a normal
+FNF stage file, `data/stages/<id>.json`, into the target mod, so songs using that stage id get it; the
+preview is a real FNF stage with real characters, built from the same data the game reads.
+
+- **Left: hierarchy.** Characters, then objects front-to-back, in folders (Background / Middle Ground /
+  Foreground + your own: *Create folder*, then *Folder* in an object's properties). Click to select.
+- **Middle: preview.** Click an object to select it (Shift+click = several), drag to move (all selected
+  objects move together), drag the yellow corner square to scale, drag the blue top handle to rotate
+  (Shift = 15° steps). A click inside the selected object keeps dragging it even if something is drawn
+  over it. Wheel = zoom, right/middle drag or Space + drag = pan. **Grid** (G) and **Snap** (N, 50 px).
+  **Camera View** (C) / *Focus BF / Opp / GF* frames the preview like the gameplay camera and draws the
+  camera's view (blue box); *Reset view* (Home) frames everything.
+- **Right: properties.** Name, image (or colour for a colour box), X/Y, scale X/Y or width/height in
+  pixels, rotation, opacity, *Reset transform*; visible, locked (ignores the mouse), layer (*Bring forward*
+  / *Send back*, PageUp/PageDown), smooth (antialiasing), blend mode, flip X/Y, tint; parallax scroll X/Y
+  with presets (Static 0, Far 0.3, Slow 0.6, Normal 1, Fast front 1.3); animations (sheet type
+  Sparrow/Packer, dance every N beats, per animation: name, prefix, frame rate, loop, offsets, *Play*;
+  starting animation).
+- **Adding objects** (properties with nothing selected): *Import images...* copies PNGs into
+  `images/stages/<stage>/` in the mod (a Sparrow XML next to a PNG makes it animated, one animation per
+  frame prefix); *Add existing image* by key (e.g. `stageback`); *Add colour box* (a solid rectangle).
+  New objects appear in the middle of the view, behind the characters.
+- **Characters** (bottom bar or hierarchy): select Boyfriend / Opponent / Girlfriend and drag them or type
+  X/Y (feet position), scale, opacity, rotation, scroll; *Reset position*; *Preview character* only changes
+  who is shown in the editor. **Camera**: default camera zoom of the stage and each character's camera
+  offset, with *Preview camera*. (FNF has no stage camera bounds; songs and events move the camera.)
+- **Edit**: Ctrl+Z/Y undo/redo, Delete, Ctrl+D duplicate, Ctrl+C/Ctrl+V copy/paste, arrows nudge
+  (Shift = 10). **File**: *New*, *Load stage* (any stage in the game or mods), *Save* (Ctrl+S), *Save As*
+  (new id). **Test Stage** saves and plays Bopeebo on this stage (F9 returns to the editor).
+- Hidden objects are left out of the stage file (so the game does not show them) and kept, with folders,
+  locks and preview characters, in `golden/stageeditor/<id>.json` in the mod.
+- FNF's original stage editor is still available as *Stage Editor (FNF)*.
+
 ## Cutscene Editor
 The Event System timeline for a cutscene that plays **before a song's countdown** (Enter skips in
 game). Same effects (images, text, character animations, camera, sounds, fades). Set the length and
@@ -176,7 +210,7 @@ by the mod's data but missing, and images/sounds/music in the mod that nothing r
 ## FNF editors
 Chart Editor (with Golden: purple menubar + info panel, File → Import MIDI…, **E** = extend the selected
 notes' sustain by one snap step (hold to repeat), **Shift+E** = extend by a beat, **Q** = shorten (never
-below zero); one undo step each), Stage Editor and Offset Editor are FNF's own.
+below zero); one undo step each), Stage Editor (FNF) and Offset Editor are FNF's own.
 
 ## Freeplay search
 In Freeplay press **Ctrl+F** (or F3): type to search (name, id or artist), Up/Down to choose a row,

@@ -9,6 +9,14 @@ class GoldenPlayOverrides
 {
   public static var player:Null<String> = null;
   public static var opponent:Null<String> = null;
+  public static var stage:Null<String> = null;
+
+  public static function stageOr(id:String):String
+  {
+    if (stage == null) return id;
+    trace('[GOLDEN] Test override: stage "$stage" (chart has "$id")');
+    return stage;
+  }
 
   public static function playerOr(id:String):String
   {
@@ -28,5 +36,6 @@ class GoldenPlayOverrides
   {
     player = null;
     opponent = null;
+    stage = null;
   }
 }

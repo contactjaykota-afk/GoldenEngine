@@ -29,7 +29,7 @@ class EditorHubState extends MusicBeatState
     list.push({name: 'Animation Studio', description: 'Animate characters from separate body-part PNGs: poses, keyframes, export.', open: () -> FlxG.switchState(() -> new golden.editor.anim.AnimationStudioState())});
     list.push({name: 'Character Editor', description: 'Character JSON: animations, offsets, scale, flip, icon, health colours.', open: () -> FlxG.switchState(() -> new golden.editor.CharacterEditorState())});
     #if FEATURE_STAGE_EDITOR
-    list.push({name: 'Stage Editor', description: 'FNF stage editor: props, layers, scroll factors, character positions.', open: () -> FlxG.switchState(() -> new funkin.ui.debug.stageeditor.StageEditorState())});
+    list.push({name: 'Stage Editor', description: 'Build stages with the mouse: objects, layers, parallax, characters, camera, Test Stage.', open: () -> FlxG.switchState(() -> new golden.editor.stage.StageEditorState())});
     #end
     list.push({name: 'Event System', description: 'Song timeline: camera, effects, colour, overlays, text, notes, chart events, scripts.', open: () -> FlxG.switchState(() -> new golden.editor.EventSystemState())});
     list.push({name: 'Game Over Editor', description: 'Game Over setups: character, music, sounds, timing; per-song configs.', open: () -> FlxG.switchState(() -> new golden.editor.GameOverEditorState())});
@@ -40,6 +40,7 @@ class EditorHubState extends MusicBeatState
     list.push({name: 'Mod Asset Manager', description: 'Browse, preview, import, rename, delete mod files; missing/unused.', open: () -> FlxG.switchState(() -> new golden.editor.AssetManagerState())});
     list.push({name: 'Script Editor', description: 'Golden Studio: Haxe/Lua/JSON editing, Play-in-Editor (F9).', open: () -> FlxG.switchState(() -> EditorFiles.target() != null ? new golden.studio.ScriptEditorState(EditorFiles.target()) : new golden.ui.ModManagerState())});
     #if FEATURE_ANIMATION_EDITOR
+    list.push({name: 'Stage Editor (FNF)', description: 'FNF\'s original stage editor.', open: () -> FlxG.switchState(() -> new funkin.ui.debug.stageeditor.StageEditorState())});
     list.push({name: 'Offset Editor (FNF)', description: 'FNF animation offset editor for existing characters.', open: () -> FlxG.switchState(() -> new funkin.ui.debug.anim.DebugBoundingState())});
     #end
     return list;

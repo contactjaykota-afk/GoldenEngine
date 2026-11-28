@@ -2071,6 +2071,7 @@ class PlayState extends MusicBeatSubState
      */
   function loadStage(id:String):Void
   {
+    id = golden.GoldenPlayOverrides.stageOr(id); // Golden Engine: Stage Editor "Test Stage"
     currentStage = StageRegistry.instance.fetchEntry(id);
 
     if (currentStage != null)
