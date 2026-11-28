@@ -164,6 +164,24 @@ class RigTest
       near(before2.a, after2.a, 1e-6) && near(before2.b, after2.b, 1e-6) && near(before2.c, after2.c, 1e-6) && near(before2.d, after2.d, 1e-6) && near(before2.tx, after2.tx, 1e-6),
       [before2.c, after2.c]);
 
+    // ---- generated motions + talk
+    var mp = project();
+    RigData.autoRig(mp);
+    for (kind in RigData.MOTIONS)
+    {
+      var an = RigData.genMotion(mp, kind);
+      check('motion "$kind" generated', an != null && an.length > 0 && an.name == kind);
+    }
+    var jump = RigData.genMotion(mp, 'jump');
+    var up = RigData.sample(mp, jump, 8);
+    check('jump: the character is higher at the top of the jump', up.get('body').y < mp.rest.get('body').y - 50, up.get('body').y);
+    var nod = RigData.genMotion(mp, 'nod');
+    check('nod: only the head rotates', RigData.sample(mp, nod, 3).get('head').r > mp.rest.get('head').r + 5 && RigData.sample(mp, nod, 3).get('body').r == mp.rest.get('body').r);
+    check('wave needs an arm (null without one)', RigData.genMotion(RigData.emptyProject('e', 'e'), 'wave') == null);
+    var talk = RigData.talkAnim(mp, 'mouth', 1);
+    check('talk: mouth open at frame 3, closed at 0 and 6', RigData.sample(mp, talk, 3).get('mouth').v == 1 && RigData.sample(mp, talk, 0).get('mouth').v == 0 && RigData.sample(mp, talk, 6).get('mouth').v == 0);
+    check('talk: holds (no in-between drawing)', RigData.sample(mp, talk, 4).get('mouth').v == 1);
+
     Sys.println('\n$passed passed, $failed failed');
     Sys.exit(failed == 0 ? 0 : 1);
   }

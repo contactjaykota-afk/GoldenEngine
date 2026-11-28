@@ -42,7 +42,7 @@ iclick "toggle:Replace original"; sleep 0.3
 iclick "button:Add to existing sheet..."; dialog_path "Existing sprite sheet" "$SHEET/oldchar.png"
 wait_for "Sprite sheet extended:" 2 30; ls "$SHEET"/oldchar.png.*.bak >/dev/null 2>&1 && ls "$SHEET"/oldchar.xml.*.bak >/dev/null 2>&1; check "replace mode backs up the original first" $?
 grep -q 'name="golden idle0000"' "$SHEET/oldchar.xml"; check "replace mode updates the original XML" $?
-key Escape; sleep 1; key y; wait_for "back to the main menu" 1 20; sleep 2; key Down Down Down Return; wait_for "Editors hub ready for input" 2 20; sleep 1.5
+click "button:Editors"; sleep 1; key y; wait_for "Editors hub ready for input" 2 20; sleep 1.5
 open_editor "Character Editor"; check "Character Editor opens" $?
 pick "Characters" "dad" "dad"; wait_for 'Character Editor: opened "dad"' 1 10
 click "button:Open in Animation Studio"; wait_for 'Imported "shared:characters/dad" from its Animate atlas' 1 30; check "Open in Animation Studio imports dad as editable parts" $?

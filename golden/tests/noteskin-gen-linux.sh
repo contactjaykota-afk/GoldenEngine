@@ -34,7 +34,7 @@ PY
 grep -c 'name="confirmLeft000' "$D/strumline.xml" | grep -q 4; check "4-frame confirm glow per direction" $?
 [ $(ls "$MOD/golden/noteskins/golden-notes1/parts" | wc -l) -eq 36 ]; check "parts kept for later editing" $?
 iclick "button:Use in song"; wait_for "Note Skin Editor: bopeebo uses golden-notes1" 1 15; check "Bopeebo uses the new skin" $?
-click_at 640 712; key Escape; wait_for "back to the main menu" 1 15; sleep 2; key Down Down Down Return; wait_for "Editors hub ready for input" 2 20; sleep 1
+click_at 640 712; click "button:Editors"; sleep 1; key y; wait_for "Editors hub ready for input" 2 20; sleep 1
 open_editor "Event System"; wait_for 'Event System: loaded "bopeebo"' 1 20
 click "button:Bot Preview"; wait_for "started song at" 1 60; check "the song starts with the generated skin" $?
 sleep 4; m=$(shot 04-gameplay); not_black "$m"; check "gameplay renders (mean=$m)" $?

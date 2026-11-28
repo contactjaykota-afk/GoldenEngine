@@ -56,6 +56,58 @@ class AnimationStudioState extends GoldenEditorState
   var inspector:Inspector;
   public var timeline:Timeline;
   var toolButtons:Map<String, EButton> = [];
+  var genSkin:String = '#F2C9A0';
+  var genClothes:String = '#3A7BD5';
+  var genPants:String = '#2B2540';
+  var genHair:String = '#7A3E1A';
+  var genShoes:String = '#E03040';
+
+  /** Add a generated open-mouth drawing to a part (as a variant) and return its variant number. */
+  function addOpenMouth(part:RigPart):Int
+  {
+    var src = renderer.images.get(part.image);
+    if (src == null) return 0;
+    var img = MouthGen.openMouth(src, part.role == 'mouth' ? 'mouth' : (part.role == 'face' ? 'face' : 'head'));
+    var name = haxe.io.Path.withoutExtension(part.image) + '_open.png';
+    var n = 2;
+    while (renderer.images.exists(name))
+      name = haxe.io.Path.withoutExtension(part.image) + '_open$n.png';
+    renderer.images.set(name, img);
+    part.variants.push(name);
+    trace('[GOLDEN EDITOR] Animation Studio: open mouth generated for "${part.name}" ($name)');
+    return part.variants.length;
+  }
+
+  /**
+   * Make a "talk" animation if there is none: uses an existing open-mouth drawing when it can find one
+   * (a mouth with variants, or the face drawing used while singing), else generates an open mouth.
+   */
+  function autoTalk():Void
+  {
+    if (animByName('talk') >= 0) return;
+    var part = project.parts.find(x -> x.role == 'mouth') ?? project.parts.find(x -> x.role == 'face') ?? project.parts.find(x -> x.role == 'head');
+    if (part == null) return;
+    var openV = 0;
+    if (part.role == 'mouth' && part.variants.length > 0) openV = 1;
+    else
+    {
+      // an imported face: take the drawing it uses in a singing pose
+      for (pn in ['Sing UP', 'Sing DOWN', 'Sing LEFT', 'Sing RIGHT'])
+      {
+        var pose = project.poses.find(q -> q.name == pn);
+        var t = pose?.t.get(part.id);
+        if (t != null && t.v > 0)
+        {
+          openV = t.v;
+          break;
+        }
+      }
+    }
+    if (openV == 0) openV = addOpenMouth(part);
+    if (openV == 0) return;
+    project.anims.push(RigData.talkAnim(project, part.id, openV));
+    trace('[GOLDEN EDITOR] Animation Studio: talk animation generated (part "${part.name}", drawing ${openV})');
+  }
 
   public var onion:Bool = false;
   public var onionPrev:Int = 2;
@@ -138,10 +190,14 @@ class AnimationStudioState extends GoldenEditorState
       ['zoom', 'Z', 'Zoom tool (Z): click = in, Alt+click = out'], ['paint', 'B', 'Paint (B): draw on the selected part (colour/size in properties)'],
       ['erase', 'E', 'Erase (E): erase pixels of the selected part']
     ];
+    // Tools panel (like Animate's): key + name, so beginners see what each tool is
+    var names = ['move' => 'Select', 'rotate' => 'Rotate', 'scale' => 'Scale', 'pivot' => 'Pivot', 'pan' => 'Hand', 'zoom' => 'Zoom', 'paint' => 'Brush', 'erase' => 'Eraser'];
+    ui(EditorUI.rect(leftW, GoldenEditorState.TOP, 86, 22 + tools.length * 30, 0xCC15121C));
+    ui(EditorUI.text(leftW + 8, GoldenEditorState.TOP + 4, 80, 'TOOLS', 11, EditorUI.ACCENT));
     for (i in 0...tools.length)
     {
       var t = tools[i];
-      var b = new EButton(leftW + 6, GoldenEditorState.TOP + 8 + i * 34, 34, 30, t[1], () -> setTool(t[0]), t[2]);
+      var b = new EButton(leftW + 4, GoldenEditorState.TOP + 20 + i * 30, 78, 26, t[1] + ' ' + names.get(t[0]), () -> setTool(t[0]), t[2]);
       toolButtons.set(t[0], ui(b));
     }
     setTool('move');
@@ -181,6 +237,7 @@ class AnimationStudioState extends GoldenEditorState
       {
         var r = new RigRenderer();
         project = AnimateAtlasImport.loadAtlas(c.assetPath, c.id, c.name, r);
+        autoTalk();
         renderer = r;
         return true;
       }
@@ -212,6 +269,7 @@ class AnimationStudioState extends GoldenEditorState
     try
     {
       project = AnimateAtlasImport.loadBoyfriend(renderer);
+      autoTalk();
     }
     catch (e:Dynamic)
     {
@@ -446,6 +504,9 @@ class AnimationStudioState extends GoldenEditorState
       ['Blink animation', 'blink'], ['Talk animation', 'talk']
     ])
       items.push({folder: 'Presets', label: pr[0], data: {kind: 'preset', id: pr[1]}});
+    for (m in RigData.MOTIONS)
+      items.push({folder: 'Presets/Generate animation', label: m.charAt(0).toUpperCase() + m.substr(1), data: {kind: 'preset', id: 'motion-$m'}});
+    items.push({folder: 'Presets', label: 'Generate a new character (body parts)', data: {kind: 'preset', id: 'gencharacter'}});
     items.push({folder: 'Import', label: 'Import PNG files...', data: {kind: 'action', id: 'importFiles'}});
     items.push({folder: 'Import', label: 'Import PNG folder...', data: {kind: 'action', id: 'importFolder'}});
     var mod = EditorFiles.target();
@@ -558,8 +619,40 @@ class AnimationStudioState extends GoldenEditorState
 
   function preset(id:String):Void
   {
+    if (id.startsWith('motion-'))
+    {
+      var kind = id.substr(7);
+      var an = RigData.genMotion(project, kind);
+      if (an == null)
+      {
+        notify('"$kind" needs a ${kind == "nod" ? "head" : (kind == "wave" ? "arm" : "body")} part (set the part\'s role in its properties).', 0xFFFFB347);
+        return;
+      }
+      var n = 1, base = an.name;
+      while (animByName(an.name) >= 0)
+        an.name = an.fnfName = base + (++n);
+      project.anims.push(an);
+      changed();
+      openAnim(project.anims.length - 1);
+      trace('[GOLDEN EDITOR] Animation Studio: generated animation "${an.name}" (${an.length} frames)');
+      notify('Generated "${an.name}": change any key on the timeline to make it yours.');
+      return;
+    }
     switch (id)
     {
+      case 'gencharacter':
+        confirmDiscard(() ->
+        {
+          var c = (s:String) -> (FlxColor.fromString(s) ?? FlxColor.WHITE) & 0xFFFFFF;
+          renderer = new RigRenderer();
+          project = DefaultCharacter.generateCharacter(renderer, 'my-character', 'My Character', c(genSkin), c(genClothes), c(genPants), c(genHair), c(genShoes));
+          autoTalk();
+          openAnim(animByName('idle'), false);
+          resetHistory();
+          refreshPanels();
+          trace('[GOLDEN EDITOR] Animation Studio: generated a new character (${project.parts.length} parts, ${project.anims.length} animations)');
+          notify('New character generated from body parts: every part, pose and animation can be edited.');
+        });
       case 'generate':
         generate(false);
       case 'regenerate':
@@ -721,6 +814,7 @@ class AnimationStudioState extends GoldenEditorState
       added.push(id);
     }
     var linked = RigData.autoRig(project);
+    autoTalk();
     selectedPart = added[0];
     openRest();
     changed('import');
@@ -1012,6 +1106,14 @@ class AnimationStudioState extends GoldenEditorState
     }
     else
     {
+      inspector.addHeader('Generate a character');
+      inspector.addNote('Make a new character from generated body parts in these colours (Presets > Generate a new character).');
+      inspector.addText('Skin colour', () -> genSkin, v -> genSkin = v.trim());
+      inspector.addText('Clothes colour', () -> genClothes, v -> genClothes = v.trim());
+      inspector.addText('Pants colour', () -> genPants, v -> genPants = v.trim());
+      inspector.addText('Hair colour', () -> genHair, v -> genHair = v.trim());
+      inspector.addText('Shoes colour', () -> genShoes, v -> genShoes = v.trim());
+      inspector.addButtons([{caption: 'Generate character', fn: () -> preset('gencharacter')}]);
       inspector.addHeader('Setup pose');
       inspector.addNote('Align imported parts here. Poses and generated animations start from this pose.');
       inspector.addButtons([
@@ -1070,6 +1172,14 @@ class AnimationStudioState extends GoldenEditorState
         {caption: 'Add variant', fn: importVariant, tooltip: 'Extra image (open mouth, closed eyes...) swapped by keyframes'},
         {caption: 'Replace image', fn: replaceImage}
       ]);
+      inspector.addButtons([{caption: 'Generate open mouth', fn: () ->
+        {
+          var v = addOpenMouth(part);
+          if (v == 0) return;
+          changed();
+          browserDirty = inspectorDirty = needsRender = true;
+          notify('Open mouth added as drawing $v of "${part.name}". Repaint it with the Brush (B) if you like, and key "Variant" to use it.');
+        }, tooltip: 'Draw an open mouth (on a mouth, face or head part) as a new drawing of this part'}]);
       inspector.addButtons([
         {caption: hidden.exists(id) ? 'Show layer' : 'Hide layer', fn: () ->
           {

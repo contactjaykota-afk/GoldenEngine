@@ -31,7 +31,7 @@ click "button:Test Play"; wait_for 'Test override: player character "dad"' 1 40;
 wait_for "Health colour for dad" 1 30; check "health bar uses the character's colour" $?
 sleep 3; shot 02-char-gameplay >/dev/null
 key F9; wait_for "Character Editor ready for input" 2 30; check "F9 returns to the Character Editor" $?
-key Escape; wait_for "Idle -> EnteringMainMenu\|back to the main menu" 1 20; sleep 2; key Down Down Down Return; wait_for "Editors hub ready for input" 2 20; sleep 1.5
+click "button:Editors"; sleep 1; key y; wait_for "Editors hub ready for input" 2 20; sleep 1.5
 
 # ---------------- Mod Asset Manager ----------------
 open_editor "Mod Asset Manager"; check "Asset Manager opens" $?

@@ -33,6 +33,22 @@ Animate characters from separate body-part PNGs, without Adobe Animate.
   Parts are auto-rigged by name (arms/head to body, hands to arms, face/eyes/mouth to head).
 - **Browser**: Setup pose, Body Parts, Poses (Idle, Dance, Sing LEFT/DOWN/UP/RIGHT, Miss, Special,
   custom folders) and Animations, all with thumbnails; Presets; Projects; Import.
+- **Exact import check**: when an Animate-atlas character is opened (Boyfriend, or *Open in Animation
+  Studio* from the Character Editor), every frame of every animation is compared with the original atlas
+  (where each drawing lands and which drawing is shown) and the result is logged. All 14 FNF atlas
+  characters (BF, GF, Dad, Pico, Darnell, Nene, Monster, Mom car, Otis…, 2,000+ frames) match with
+  0 px error. Animate colour effects on instances are not imported.
+- **Tools panel** (left of the workspace, like Animate's): Select, Rotate, Scale, Pivot, Hand, Zoom,
+  Brush, Eraser, with their keys.
+- **Talking**: a *talk* animation is made automatically when a character is imported (PNG parts, the
+  default Boyfriend, or an atlas character). It uses an open-mouth drawing it finds (a mouth part's
+  variant, or the face drawing the character uses while singing) or draws one. *Generate open mouth*
+  (part properties) draws an open mouth as a new drawing of a mouth, face or head part; repaint it with
+  the Brush if you like.
+- **Generate animation** (Presets): Bounce, Nod, Wave, Jump, Shake, Breathe, built from the parts' roles
+  and fully editable on the timeline.
+- **Generate a character** (Setup pose properties, or Presets): a new character made of generated body
+  parts in the colours you pick (skin, clothes, pants, hair, shoes), with poses and FNF animations.
 - **Workspace**: click a part to select it. Handles: circle = rotate, square = scale, pink cross = pivot
   (drag with the Pivot tool or Alt). Tools: V select/move, R rotate, S scale, P pivot, H pan, Z zoom.
   Arrow keys nudge (Shift = 10), [ / ] rotate, PageUp/PageDown change layer order, F frames the

@@ -22,10 +22,34 @@ class DefaultCharacter
   }
 
   static inline var OUT:Int = 0x1A1424;
-  static inline var SKIN:Int = 0xF2C9A0;
-  static inline var GOLD:Int = 0xFFC83D;
-  static inline var HOOD:Int = 0x6A3FB5;
-  static inline var PANTS:Int = 0x2B2540;
+  static var SKIN:Int = 0xF2C9A0;
+  static var GOLD:Int = 0xFFC83D;
+  static var HOOD:Int = 0x6A3FB5;
+  static var PANTS:Int = 0x2B2540;
+  static var SHOE:Int = 0xFFFFFF;
+
+  /**
+   * A new character from generated body parts in the given colours (0xRRGGBB): skin, clothes (hood/arms),
+   * pants, hair (also the accent colour) and shoes. All parts, poses and animations are editable.
+   */
+  public static function generateCharacter(r:RigRenderer, id:String, name:String, skin:Int, clothes:Int, pants:Int, hair:Int, shoes:Int):RigProject
+  {
+    var old = [SKIN, HOOD, PANTS, GOLD, SHOE];
+    SKIN = skin;
+    HOOD = clothes;
+    PANTS = pants;
+    GOLD = hair;
+    SHOE = shoes;
+    var p = build(r);
+    SKIN = old[0];
+    HOOD = old[1];
+    PANTS = old[2];
+    GOLD = old[3];
+    SHOE = old[4];
+    p.id = id;
+    p.name = name;
+    return p;
+  }
 
   public static function build(r:RigRenderer):RigProject
   {
@@ -41,7 +65,7 @@ class DefaultCharacter
     imgs.set('shoe_l.png', bmp(70, 38, s ->
     {
       s.graphics.lineStyle(4, OUT);
-      s.graphics.beginFill(0xFFFFFF);
+      s.graphics.beginFill(SHOE);
       s.graphics.drawRoundRect(3, 3, 64, 32, 22, 22);
       s.graphics.beginFill(GOLD);
       s.graphics.drawRect(8, 24, 54, 8);

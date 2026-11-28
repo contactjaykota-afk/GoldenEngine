@@ -782,6 +782,112 @@ class RigData
     return true;
   }
 
+  // ---- generated motions --------------------------------------------------------------------------
+
+  public static final MOTIONS:Array<String> = ['bounce', 'nod', 'wave', 'jump', 'shake', 'breathe'];
+
+  static function roots(p:RigProject):Array<RigPart>
+    return [for (x in p.parts) if (x.parent == null) x];
+
+  /**
+   * A ready-made animation built from the parts' roles (editable afterwards): bounce, nod (head), wave
+   * (an arm), jump, shake, breathe (body). Returns null when the needed part is missing.
+   */
+  public static function genMotion(p:RigProject, kind:String):Null<RigAnim>
+  {
+    var rest = fill(p, p.rest);
+    var len = switch (kind)
+    {
+      case 'jump': 16;
+      case 'breathe': 24;
+      default: 12;
+    };
+    var an = newAnim(kind, 'Animations/Generated', kind, len, 24, kind != 'jump');
+    for (x in p.parts)
+      setKey(an, x.id, 0, copyT(rest.get(x.id)));
+    function keyRoots(f:Int, fn:PartT->Void)
+      for (x in roots(p))
+      {
+        var t = copyT(rest.get(x.id));
+        fn(t);
+        setKey(an, x.id, f, t);
+      }
+    function keyRole(roleNames:Array<String>, f:Int, fn:PartT->Void):Bool
+    {
+      var x = p.parts.find(q -> roleNames.contains(q.role));
+      if (x == null) return false;
+      var t = copyT(rest.get(x.id));
+      fn(t);
+      setKey(an, x.id, f, t);
+      return true;
+    }
+    switch (kind)
+    {
+      case 'bounce':
+        keyRoots(3, t -> t.y += 14);
+        keyRoots(6, t -> {});
+        keyRoots(9, t -> t.y -= 6);
+        keyRoots(11, t -> {});
+      case 'jump':
+        keyRoots(3, t ->
+        {
+          t.y += 12;
+          t.sy *= 0.93;
+        });
+        keyRoots(8, t -> t.y -= 90);
+        keyRoots(13, t ->
+        {
+          t.y += 8;
+          t.sy *= 0.95;
+        });
+        keyRoots(15, t -> {});
+      case 'shake':
+        for (f in 1...len)
+          keyRoots(f, t -> t.x += (f % 2 == 0 ? 6 : -6));
+        keyRoots(len - 1, t -> {});
+      case 'nod':
+        if (!keyRole(['head'], 3, t -> t.r += 9)) return null;
+        keyRole(['head'], 6, t -> t.r -= 3);
+        keyRole(['head'], 9, t -> t.r += 6);
+        keyRole(['head'], 11, t -> {});
+      case 'wave':
+        var arm = ['armR', 'arm', 'armL'];
+        if (!keyRole(arm, 2, t -> t.r -= 150)) return null;
+        keyRole(arm, 5, t -> t.r -= 120);
+        keyRole(arm, 8, t -> t.r -= 160);
+        keyRole(arm, 11, t -> t.r -= 120);
+      case 'breathe':
+        if (!keyRole(['body'], 12, t -> t.sy *= 1.03)) return null;
+        keyRole(['body'], 23, t -> {});
+      default:
+        return null;
+    }
+    for (x in p.parts)
+      for (k in (an.tracks.get(x.id) ?? []))
+        if (k.e == null) k.e = 'sineInOut';
+    return an;
+  }
+
+  /** Talking: the part swaps between its normal drawing and variant `openV` (mouth open / closed). */
+  public static function talkAnim(p:RigProject, partId:String, openV:Int):RigAnim
+  {
+    var rest = fill(p, p.rest);
+    var an = newAnim('talk', 'Animations/Face', 'talk', 12, 24, true);
+    for (x in p.parts)
+      setKey(an, x.id, 0, copyT(rest.get(x.id)));
+    var closed = copyT(rest.get(partId));
+    closed.v = 0;
+    var open = copyT(closed);
+    open.v = openV;
+    for (f in [0, 6])
+      setKey(an, partId, f, copyT(closed));
+    for (f in [3, 9])
+      setKey(an, partId, f, copyT(open));
+    for (k in an.tracks.get(partId))
+      k.e = 'hold';
+    return an;
+  }
+
   // ---- auto-rig and pose generation ----------------------------------------------------------------
 
   /** Parent rules: role -> list of candidate parent roles. */
