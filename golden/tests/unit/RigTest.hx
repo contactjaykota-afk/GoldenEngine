@@ -1,3 +1,4 @@
+using Lambda;
 import golden.editor.anim.RigData;
 import golden.editor.anim.RigData.RigProject;
 
@@ -113,6 +114,36 @@ class RigTest
     var pt = inv.apply(5, 7);
     var back = inv.invert().apply(pt.x, pt.y);
     check('matrix inverse', near(back.x, 5) && near(back.y, 7));
+
+    // ---- symbols
+    var sp = project();
+    RigData.autoRig(sp);
+    var symHead = RigData.part(sp, 'head');
+    check('symbol: needs a name', RigData.makeSymbol(sp, 'head', '  ') != null);
+    check('symbol: made from head + children', RigData.makeSymbol(sp, 'head', 'Head') == null);
+    var sym = RigData.symbol(sp, 'Head');
+    check('symbol: contains head and mouth', sym != null && sym.parts.length == 2 && sym.parts[0].parent == null && sym.parts[1].parent == 'head', sym);
+    check('symbol: source parts become instance 1', symHead.sym == 'Head' && RigData.part(sp, 'mouth').symInst == symHead.symInst);
+    check('symbol: duplicate name refused', RigData.makeSymbol(sp, 'arml', 'Head') != null);
+    var before = sp.parts.length;
+    var root2 = RigData.insertSymbol(sp, 'Head', 'body', 100, -50);
+    check('symbol: instance adds 2 parts', sp.parts.length == before + 2 && root2 != null, sp.parts.length);
+    var r2 = RigData.part(sp, root2);
+    check('symbol: instance root under the chosen parent at x/y', r2.parent == 'body' && sp.rest.get(root2).x == 100 && sp.rest.get(root2).y == -50);
+    var m2 = sp.parts.find(x -> x.symInst == r2.symInst && x.symPart == 'mouth');
+    check('symbol: inner part parented inside the instance', m2 != null && m2.parent == root2 && m2.variants.length == 1);
+    check('symbol: inner layout copied', m2 != null && near(sp.rest.get(m2.id).x, sp.rest.get('mouth').x) && near(sp.rest.get(m2.id).y, sp.rest.get('mouth').y));
+    // edit instance 1 then apply to all
+    RigData.part(sp, 'mouth').image = 'mouth_new.png';
+    sp.rest.get('mouth').x += 7;
+    var n2 = RigData.applySymbol(sp, 'mouth');
+    check('symbol: apply updates the other instance', n2 == 1 && m2.image == 'mouth_new.png', [n2, m2.image]);
+    check('symbol: apply copies inner layout', near(sp.rest.get(m2.id).x, sp.rest.get('mouth').x));
+    check('symbol: apply keeps instance placement', sp.rest.get(root2).x == 100 && r2.parent == 'body');
+    check('symbol: instance root found from inner part', RigData.instanceRoot(sp, m2.id).id == root2);
+    var sj = RigData.fromJson(RigData.toJson(sp));
+    check('symbol: survives save/load', RigData.symbol(sj, 'Head') != null && RigData.part(sj, root2).sym == 'Head');
+    check('symbol: delete keeps parts', RigData.deleteSymbol(sp, 'Head') && RigData.part(sp, root2) != null && RigData.part(sp, root2).sym == null && sp.symbols.length == 0);
 
     Sys.println('\n$passed passed, $failed failed');
     Sys.exit(failed == 0 ? 0 : 1);

@@ -39,7 +39,37 @@ typedef RigPart =
   pivotX:Float,
   pivotY:Float,
   parent:Null<String>,
-  role:String
+  role:String,
+  /** Symbol instance: name of the symbol this part belongs to, and its part id inside the symbol. */
+  ?sym:String,
+  ?symPart:String,
+  /** Instance number (parts of one placed instance share it). */
+  ?symInst:Int
+}
+
+/** One part inside a symbol (local id, parent inside the symbol, setup transform relative to its parent). */
+typedef RigSymbolPart =
+{
+  id:String,
+  name:String,
+  image:String,
+  variants:Array<String>,
+  pivotX:Float,
+  pivotY:Float,
+  parent:Null<String>,
+  role:String,
+  t:PartT
+}
+
+/**
+ * A reusable group of parts (like an Animate graphic symbol): made from a part and its children, placed
+ * any number of times. Instances are real parts (animatable like any other); "apply to all instances"
+ * pushes an edited instance's images, pivots and inner layout to the symbol and to every other instance.
+ */
+typedef RigSymbol =
+{
+  name:String,
+  parts:Array<RigSymbolPart>
 }
 
 typedef RigPose =
@@ -80,7 +110,8 @@ typedef RigProject =
   anims:Array<RigAnim>,
   flipX:Bool,
   scale:Float,
-  healthColor:String
+  healthColor:String,
+  ?symbols:Array<RigSymbol>
 }
 
 /** 2D affine matrix [a c tx; b d ty]. */
@@ -477,6 +508,7 @@ class RigData
     if (p.anims == null) p.anims = [];
     if (!(Reflect.field(d, 'scale') is Float) || Reflect.field(d, 'scale') <= 0) p.scale = 1;
     if (p.healthColor == null) p.healthColor = '#FFC83D';
+    if (p.symbols == null) p.symbols = [];
     for (x in p.parts)
     {
       if (x.variants == null) x.variants = [];
@@ -494,6 +526,203 @@ class RigData
       if (an.fnfName == null) an.fnfName = an.name;
     }
     return p;
+  }
+
+  // ---- symbols ------------------------------------------------------------------------------------
+
+  public static function symbol(p:RigProject, name:String):Null<RigSymbol>
+  {
+    for (s in p.symbols ?? [])
+      if (s.name == name) return s;
+    return null;
+  }
+
+  /** A part and all its descendants, parents first (in layer order). */
+  public static function subtree(p:RigProject, rootId:String):Array<RigPart>
+  {
+    var ids:Map<String, Bool> = [rootId => true];
+    var changedAny = true;
+    while (changedAny)
+    {
+      changedAny = false;
+      for (x in p.parts)
+        if (!ids.exists(x.id) && x.parent != null && ids.exists(x.parent))
+        {
+          ids.set(x.id, true);
+          changedAny = true;
+        }
+    }
+    return [for (x in p.parts) if (ids.exists(x.id)) x];
+  }
+
+  static function nextInst(p:RigProject):Int
+  {
+    var n = 0;
+    for (x in p.parts)
+      if (x.symInst != null && x.symInst > n) n = x.symInst;
+    return n + 1;
+  }
+
+  static function symbolPartsFrom(p:RigProject, rootId:String):Array<RigSymbolPart>
+  {
+    var out:Array<RigSymbolPart> = [];
+    var tree = subtree(p, rootId);
+    for (x in tree)
+    {
+      var tt = copyT(p.rest.get(x.id) ?? t());
+      if (x.id == rootId)
+      {
+        // the instance's own placement is not part of the symbol
+        tt.x = 0;
+        tt.y = 0;
+        tt.r = 0;
+        tt.sx = 1;
+        tt.sy = 1;
+      }
+      out.push({
+        id: x.symPart ?? x.id,
+        name: x.name,
+        image: x.image,
+        variants: x.variants.copy(),
+        pivotX: x.pivotX,
+        pivotY: x.pivotY,
+        parent: x.id == rootId ? null : (part(p, x.parent)?.symPart ?? x.parent),
+        role: x.role,
+        t: tt
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Make a symbol from a part and its children. The source parts become the symbol's first instance.
+   * Returns null on success or a readable error.
+   */
+  public static function makeSymbol(p:RigProject, rootId:String, name:String):Null<String>
+  {
+    name = StringTools.trim(name);
+    if (name == '') return 'Give the symbol a name.';
+    if (symbol(p, name) != null) return 'A symbol named "$name" already exists.';
+    var root = part(p, rootId);
+    if (root == null) return 'Select a part first.';
+    if (p.symbols == null) p.symbols = [];
+    var tree = subtree(p, rootId);
+    for (x in tree)
+      if (x.sym != null && x.id != rootId) return 'Part "${x.name}" already belongs to symbol "${x.sym}".';
+    var inst = nextInst(p);
+    for (x in tree)
+    {
+      x.symPart = x.id;
+      x.sym = name;
+      x.symInst = inst;
+    }
+    p.symbols.push({name: name, parts: symbolPartsFrom(p, rootId)});
+    return null;
+  }
+
+  /** Place a new instance of a symbol (under `parent`, at x/y in the parent's space). Returns the new root part id. */
+  public static function insertSymbol(p:RigProject, name:String, parent:Null<String>, x:Float, y:Float):Null<String>
+  {
+    var sym = symbol(p, name);
+    if (sym == null || sym.parts.length == 0) return null;
+    var inst = nextInst(p);
+    var ids:Map<String, String> = [];
+    for (sp in sym.parts)
+      ids.set(sp.id, uniqueId(p, sp.id + '_' + inst));
+    var rootId:Null<String> = null;
+    for (sp in sym.parts)
+    {
+      var nid = ids.get(sp.id);
+      var isRoot = sp.parent == null;
+      if (isRoot && rootId == null) rootId = nid;
+      p.parts.push({
+        id: nid,
+        name: '${sp.name} ($name ${inst})',
+        image: sp.image,
+        variants: sp.variants.copy(),
+        pivotX: sp.pivotX,
+        pivotY: sp.pivotY,
+        parent: isRoot ? parent : ids.get(sp.parent),
+        role: sp.role,
+        sym: name,
+        symPart: sp.id,
+        symInst: inst
+      });
+      var tt = copyT(sp.t);
+      if (isRoot)
+      {
+        tt.x = x;
+        tt.y = y;
+      }
+      p.rest.set(nid, tt);
+    }
+    return rootId;
+  }
+
+  /** Root part of the instance a part belongs to. */
+  public static function instanceRoot(p:RigProject, id:String):Null<RigPart>
+  {
+    var x = part(p, id);
+    if (x == null || x.sym == null) return null;
+    var guard = 0;
+    while (x.parent != null && guard++ < 64)
+    {
+      var par = part(p, x.parent);
+      if (par == null || par.sym != x.sym || par.symInst != x.symInst) break;
+      x = par;
+    }
+    return x;
+  }
+
+  /**
+   * Update a symbol from one of its instances (images, variants, pivots, names and the setup layout of its
+   * inner parts), then apply it to every other instance. Instance placement and animation keys are kept.
+   * Returns how many other instances were updated.
+   */
+  public static function applySymbol(p:RigProject, fromId:String):Int
+  {
+    var root = instanceRoot(p, fromId);
+    if (root == null) return 0;
+    var sym = symbol(p, root.sym);
+    if (sym == null) return 0;
+    sym.parts = symbolPartsFrom(p, root.id);
+    var n = 0;
+    var seen:Map<Int, Bool> = [root.symInst => true];
+    for (x in p.parts.copy())
+    {
+      if (x.sym != sym.name || seen.exists(x.symInst)) continue;
+      seen.set(x.symInst, true);
+      n++;
+      var inst = x.symInst;
+      for (sp in sym.parts)
+      {
+        var target = p.parts.find(q -> q.sym == sym.name && q.symInst == inst && q.symPart == sp.id);
+        if (target == null) continue; // part deleted from this instance: leave it out
+        target.image = sp.image;
+        target.variants = sp.variants.copy();
+        target.pivotX = sp.pivotX;
+        target.pivotY = sp.pivotY;
+        target.role = sp.role;
+        if (sp.parent != null) p.rest.set(target.id, copyT(sp.t));
+      }
+    }
+    return n;
+  }
+
+  /** Delete a symbol from the library (placed instances stay as normal parts). */
+  public static function deleteSymbol(p:RigProject, name:String):Bool
+  {
+    var sym = symbol(p, name);
+    if (sym == null) return false;
+    p.symbols.remove(sym);
+    for (x in p.parts)
+      if (x.sym == name)
+      {
+        x.sym = null;
+        x.symPart = null;
+        x.symInst = null;
+      }
+    return true;
   }
 
   // ---- auto-rig and pose generation ----------------------------------------------------------------

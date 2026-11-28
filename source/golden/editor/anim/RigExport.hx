@@ -282,6 +282,11 @@ class RigExport
       for (v in x.variants)
         used.push(v);
     }
+    // symbol images (a symbol keeps its drawings even when no instance is placed)
+    for (sym in p.symbols ?? [])
+      for (sp in sym.parts)
+        for (name in [sp.image].concat(sp.variants))
+          if (!used.contains(name)) used.push(name);
     for (name in used)
     {
       var img = r.images.get(name);
@@ -323,8 +328,15 @@ class RigExport
       return {project: null, error: 'Could not read project "$id": $e'};
     }
     var missing = [];
+    var names:Array<String> = [];
     for (x in p.parts)
       for (name in [x.image].concat(x.variants))
+        if (!names.contains(name)) names.push(name);
+    for (sym in p.symbols ?? [])
+      for (sp in sym.parts)
+        for (name in [sp.image].concat(sp.variants))
+          if (!names.contains(name)) names.push(name);
+    for (name in names)
       {
         var file = Path.join([dir, 'parts', name]);
         var b = loadImage(file);

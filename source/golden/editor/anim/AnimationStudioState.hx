@@ -428,6 +428,9 @@ class AnimationStudioState extends GoldenEditorState
       var a = project.anims[i];
       items.push({folder: 'Character/' + a.folder, label: a.name + ' (${a.length}f)', thumb: thumb(RigData.sample(project, a, 0)), data: {kind: 'anim', index: i}});
     }
+    for (sym in project.symbols ?? [])
+      items.push({folder: 'Character/Symbols', label: '${sym.name} (${sym.parts.length} parts)', thumb: sym.parts.length > 0 ? renderer.images.get(sym.parts[0].image) : null,
+        data: {kind: 'symbol', name: sym.name}});
     for (pr in [
       ['Generate missing poses + anims', 'generate'], ['Regenerate all (replace)', 'regenerate'], ['New pose from view', 'newpose'], ['New empty animation', 'newanim'],
       ['Blink animation', 'blink'], ['Talk animation', 'talk']
@@ -469,6 +472,8 @@ class AnimationStudioState extends GoldenEditorState
         openAnim(d.index);
       case 'preset':
         preset(d.id);
+      case 'symbol':
+        placeSymbol(d.name);
       case 'action':
         switch (d.id)
         {
@@ -1064,6 +1069,36 @@ class AnimationStudioState extends GoldenEditorState
         {caption: 'Duplicate part', fn: () -> duplicatePart(id)},
         {caption: 'Delete part', fn: () -> openSubState(new golden.ui.GoldenDialogs.GoldenConfirmSubState('Delete part "${part.name}"? (Children are kept and unparented.)', () -> deletePart(id)))}
       ]);
+      inspector.addHeader('Symbol');
+      if (part.sym != null)
+      {
+        var root = RigData.instanceRoot(project, id);
+        var count = [for (x in project.parts) if (x.sym == part.sym) x.symInst].filter(n -> n != null);
+        var insts = new Map<Int, Bool>();
+        for (n in count)
+          insts.set(n, true);
+        inspector.addNote('Instance ${part.symInst} of symbol "${part.sym}" (${Lambda.count(insts)} placed). Root part: ${root?.name}.');
+        inspector.addButtons([
+          {caption: 'Apply to all instances', fn: () -> applySymbol(id), tooltip: 'Copy this instance\'s images, pivots and inner layout to the symbol and every instance'},
+          {caption: 'Place another', fn: () -> placeSymbol(part.sym)}
+        ]);
+        inspector.addButtons([
+          {caption: 'Delete symbol', fn: () -> openSubState(new golden.ui.GoldenDialogs.GoldenConfirmSubState('Delete symbol "${part.sym}" from the library?\n(Placed parts stay as normal parts.)', () ->
+            {
+              var nm = part.sym;
+              RigData.deleteSymbol(project, nm);
+              changed();
+              inspectorDirty = browserDirty = true;
+              notify('Symbol "$nm" deleted (its parts stay).');
+            }))}
+        ]);
+      }
+      else
+      {
+        inspector.addNote('A symbol is a reusable group: this part and its children. Place it again from Browser > Symbols.');
+        inspector.addText('Symbol name', () -> newSymbolName, v -> newSymbolName = v);
+        inspector.addButtons([{caption: 'Make symbol', fn: () -> makeSymbol(id)}]);
+      }
     }
 
     inspector.addHeader('Onion skin');
@@ -1212,6 +1247,68 @@ class AnimationStudioState extends GoldenEditorState
     project.parts.insert(j, p);
     changed();
     inspectorDirty = true;
+  }
+
+  var newSymbolName:String = '';
+
+  function makeSymbol(id:String):Void
+  {
+    var name = newSymbolName == '' ? (RigData.part(project, id)?.name ?? 'Symbol') : newSymbolName;
+    var err = RigData.makeSymbol(project, id, name);
+    if (err != null)
+    {
+      UISound.play(Error);
+      notify(err, 0xFFFF5C5C);
+      return;
+    }
+    newSymbolName = '';
+    changed();
+    inspectorDirty = browserDirty = true;
+    var sym = RigData.symbol(project, StringTools.trim(name));
+    trace('[GOLDEN EDITOR] Animation Studio: symbol "${sym.name}" made (${sym.parts.length} parts)');
+    notify('Symbol "${sym.name}" made from ${sym.parts.length} parts. Place copies from Browser > Symbols.');
+  }
+
+  /** Place a new instance of a symbol: under the selected part (at its origin), or beside the first instance. */
+  function placeSymbol(name:String):Void
+  {
+    var sym = RigData.symbol(project, name);
+    if (sym == null) return;
+    var parent:Null<String> = null, x = 0.0, y = 0.0;
+    var sel = selectedPart != null ? RigData.part(project, selectedPart) : null;
+    if (sel != null && sel.sym != name)
+    {
+      parent = sel.id;
+    }
+    else
+    {
+      var first = project.parts.find(q -> q.sym == name && q.symPart == sym.parts[0].id);
+      if (first != null)
+      {
+        parent = first.parent;
+        var rt = project.rest.get(first.id) ?? RigData.t();
+        x = rt.x + 60;
+        y = rt.y;
+      }
+    }
+    var rootId = RigData.insertSymbol(project, name, parent, x, y);
+    if (rootId == null) return;
+    selectedPart = rootId;
+    changed();
+    inspectorDirty = browserDirty = needsRender = true;
+    var inst = RigData.part(project, rootId).symInst;
+    trace('[GOLDEN EDITOR] Animation Studio: placed symbol "$name" instance $inst (${sym.parts.length} parts)');
+    notify('Placed "$name" (instance $inst). Move it in the Setup pose; animate it like any part.');
+  }
+
+  function applySymbol(id:String):Void
+  {
+    var n = RigData.applySymbol(project, id);
+    changed();
+    inspectorDirty = browserDirty = needsRender = true;
+    var nm = RigData.part(project, id)?.sym;
+    trace('[GOLDEN EDITOR] Animation Studio: symbol "$nm" applied to $n other instances');
+    notify('Symbol "$nm" updated; $n other instance(s) changed.');
   }
 
   function duplicatePart(id:String):Void
