@@ -124,7 +124,7 @@ class ScriptEditorState extends MusicBeatState
     add(GoldenUI.panel(0, 0, FlxG.width, FlxG.height, 0xFF120E18));
     add(GoldenUI.text(12, 8, 600, 'GOLDEN STUDIO  -  Script Editor  -  $modDir', 20, GoldenUI.GOLD));
     add(GoldenUI.text(12, 34, FlxG.width - 24,
-      'F1 help  F2 examples  Ctrl+Space complete  Ctrl+S save+check  Ctrl+F find  Ctrl+H replace  Ctrl+Shift+F search all (F4)  Ctrl+N new  F9 play  Esc back',
+      'F1 help  F2 examples  Ctrl+Space complete  Ctrl+S save  Ctrl+F/H find/replace  Ctrl+Shift+F search all  F9 play',
       12, GoldenUI.MUTED));
 
     add(GoldenUI.panel(0, TOP - 4, TREE_W, FlxG.height - TOP - 24, 0xFF1A1522));
@@ -144,13 +144,18 @@ class ScriptEditorState extends MusicBeatState
     editor.font = Paths.font('vcr.ttf');
     editor.multiline = true;
     editor.wordWrap = false;
-    editor.fieldHeight = FlxG.height - TOP - 22 - 30;
+    editor.fieldHeight = FlxG.height - TOP - 22 - 30 - OUTPUT_H;
     editor.fieldBorderThickness = 0;
     editor.caretColor = GoldenUI.GOLD;
     editor.onTextChange.add(onEdited);
     editor.onScrollChange.add((_, _) -> updateGutter());
     add(editor);
 
+    // Output / problems panel under the code
+    add(GoldenUI.panel(TREE_W, FlxG.height - 26 - OUTPUT_H, FlxG.width - TREE_W, OUTPUT_H, 0xFF17121F));
+    add(GoldenUI.text(TREE_W + 8, FlxG.height - 24 - OUTPUT_H, 300, 'OUTPUT / PROBLEMS', 12, GoldenUI.GOLD));
+    outputText = GoldenUI.text(TREE_W + 8, FlxG.height - 8 - OUTPUT_H, FlxG.width - TREE_W - 16, '', 12, GoldenUI.TEXT);
+    add(outputText);
     status = GoldenUI.text(8, FlxG.height - 22, FlxG.width - 16, '', 13, GoldenUI.MUTED);
     add(status);
     findLabel = GoldenUI.text(FlxG.width - 330, 8, 50, 'Find:', 14, GoldenUI.MUTED);
@@ -165,8 +170,8 @@ class ScriptEditorState extends MusicBeatState
     replaceLabel.visible = replaceField.visible = false;
     add(replaceLabel);
     add(replaceField);
-    helpBg = new FlxSprite(FlxG.width - 470, FlxG.height - 210).makeGraphic(460, 180, 0xEE1E1828);
-    helpBox = GoldenUI.text(FlxG.width - 460, FlxG.height - 202, 440, '', 13, GoldenUI.TEXT);
+    helpBg = new FlxSprite(FlxG.width - 470, FlxG.height - 30 - OUTPUT_H - 186).makeGraphic(460, 180, 0xEE1E1828);
+    helpBox = GoldenUI.text(FlxG.width - 460, FlxG.height - 22 - OUTPUT_H - 186, 440, '', 13, GoldenUI.TEXT);
     helpBg.visible = helpBox.visible = false;
     add(helpBg);
     add(helpBox);
@@ -175,6 +180,18 @@ class ScriptEditorState extends MusicBeatState
 
     scanFiles();
     trace('[GOLDEN] Script editor opened for "$modDir" (${files.length} files)');
+    #if FEATURE_LUA
+    var errs = golden.lua.GoldenLua.errors;
+    if (errs.length > 0)
+    {
+      for (e in errs.slice(-3))
+        output('! Lua (last run): $e');
+      trace('[GOLDEN] Script editor: ${errs.length} Lua error(s) from the last run shown');
+    }
+    else output('Ready. F1 help, F2 examples, Ctrl+S saves and checks for errors, F9 plays.');
+    #else
+    output('Ready. F1 help, F2 examples, Ctrl+S saves and checks for errors, F9 plays.');
+    #end
     var sess = GoldenStudio.session;
     if (sess != null && sess.modDir == modDir && sess.docs.length > 0)
     {
@@ -192,10 +209,27 @@ class ScriptEditorState extends MusicBeatState
     redrawTree();
   }
 
+  static inline var OUTPUT_H:Int = 92;
+
+  var outputText:FlxText;
+  var outputLines:Array<String> = [];
+
   function setStatus(msg:String, color:FlxColor):Void
   {
     status.text = msg;
     status.color = color;
+    output((color == GoldenUI.BAD || color == GoldenUI.WARN ? '! ' : '') + msg);
+  }
+
+  /** Add a line to the Output / Problems panel (latest at the bottom). */
+  function output(line:String):Void
+  {
+    if (outputText == null) return;
+    if (outputLines.length > 0 && outputLines[outputLines.length - 1] == line) return;
+    outputLines.push(line);
+    while (outputLines.length > 5)
+      outputLines.shift();
+    outputText.text = outputLines.join('\n');
   }
 
   // --- files ----------------------------------------------------------------------------------

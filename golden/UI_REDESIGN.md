@@ -51,7 +51,7 @@ Status words: **DONE** (implemented, built, screenshot-checked and covered by an
 | Game Over Editor | Asset library left, preview centre, properties right | PARTIAL (asset library with thumbnails exists; animation timeline TODO) |
 | Note Skin Editor | Asset library left, big preview, properties, animation preview | PARTIAL (generator + paint + preview modes) |
 | Week Editor | Week list left, week preview centre, properties right | PARTIAL (existing layout matches; review in batch 5) |
-| Script Editor | File explorer, code, output/errors panel bottom, help panel | PARTIAL (help panel, examples, error line; bottom output panel TODO) |
+| Script Editor | File explorer, code, output/errors panel bottom, help panel | DONE (file list, tabs, code with error line, OUTPUT / PROBLEMS panel incl. Lua errors from the last run, F1 help panel, F2 examples) |
 | 3D Model Viewer | Viewport, hierarchy, properties | PARTIAL (models list, viewport, properties; scene objects/lights NOT PLANNED yet) |
 | Chart Editor | FNF chart editor, cleaner | NOT PLANNED as a rewrite: it is FNF's own HaxeUI editor; Golden keeps its workflow and adds tools around it |
 

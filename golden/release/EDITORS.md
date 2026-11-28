@@ -301,6 +301,8 @@ matching, auto-indent, undo/redo.
 - **F2 examples**: commented, working scripts created with one key: camera effects, character behaviour,
   gameplay rules (Lua, every song), one song only (`data/songs/bopeebo/`), a stage interaction and a
   character module (Haxe). Read the comments, change them, Ctrl+S, F9.
+- **Output / problems** panel under the code: save results, syntax errors (with the line), searches, and
+  Lua errors from the last time the game ran.
 - **Ctrl+N** new file from a template, **F9** saves, reloads mods and plays a song (F9 again returns),
   **Ctrl+R** reloads mods.
 
