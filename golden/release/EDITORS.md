@@ -1,6 +1,14 @@
 # Golden Engine 0.2.0-alpha — Editors guide
 
-Open them from **Main menu → Editors** (Developer Mode; you are asked to turn it on). Every Golden editor
+Open them from **Main menu → Editors** (Developer Mode; you are asked to turn it on). The Editors list
+groups them by what they are for: **Characters and Art** (Character Editor, Animation Studio, Note Skin
+Editor), **Level and Gameplay** (Stage Editor, Chart Editor, Event System, Cutscene Editor), **Story and
+Presentation** (Week, Game Over and Main Menu editors) and **Development** (Script Editor, 3D Model
+Viewer, Mod Asset Manager, FNF's classic tools). Arrows move within and between the columns.
+
+Properties panels use plain names (Transparency, Background movement, Rotation point, Smooth animation,
+Position fix…); hover a label to see the technical name and what it does. Click a section header to fold
+or unfold it; advanced sections start folded. Every Golden editor
 has the same layout: **toolbar** (top), **browser** (left, with search), **preview / workspace**
 (middle), **properties** (right), status bar (bottom).
 

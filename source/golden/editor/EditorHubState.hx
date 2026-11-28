@@ -102,7 +102,28 @@ class EditorHubState extends MusicBeatState
 
   static inline var COLS:Int = 4;
   static inline var CW:Int = 296;
-  static inline var CH:Int = 120;
+  static inline var CH:Int = 104;
+
+  static final CATEGORIES:Array<String> = ['CHARACTERS AND ART', 'LEVEL AND GAMEPLAY', 'STORY AND PRESENTATION', 'DEVELOPMENT'];
+
+  static final ORDER:Array<String> = [
+    'Character Editor', 'Animation Studio', 'Note Skin Editor', 'Stage Editor', 'Chart Editor', 'Event System', 'Cutscene Editor', 'Week Editor',
+    'Game Over Editor', 'Main Menu Editor', 'Script Editor', '3D Model Viewer', 'Mod Asset Manager', 'Stage Editor (FNF)', 'Offset Editor (FNF)'
+  ];
+
+  static function categoryOf(name:String):Int
+  {
+    return switch (name)
+    {
+      case 'Character Editor' | 'Animation Studio' | 'Note Skin Editor': 0;
+      case 'Stage Editor' | 'Chart Editor' | 'Event System' | 'Cutscene Editor': 1;
+      case 'Week Editor' | 'Game Over Editor' | 'Main Menu Editor': 2;
+      default: 3;
+    }
+  }
+
+  var cardPos:Array<{col:Int, row:Int, h:Int}> = [];
+  var cardW:Int = CW;
 
   override function create():Void
   {
@@ -133,34 +154,62 @@ class EditorHubState extends MusicBeatState
     add(t);
     var target = EditorFiles.target();
     add(EditorUI.text(24, FlxG.height - 30, FlxG.width - 48, 'Editors save into a mod folder (current: ' + (target ?? 'none - create a mod in Main menu > Mods first') + '). Developer Mode tools: F8 console, Tab mod selector.', 12, EditorUI.MUTED));
-    list = entries();
-    for (i in 0...list.length)
+    // Editors grouped by what they are for: one column per category.
+    var all = entries();
+    list = [];
+    var colX = 24.0;
+    var colW = Std.int((FlxG.width - 48 - 3 * 12) / 4);
+    for (ci in 0...CATEGORIES.length)
     {
-      var cx = 24 + (i % COLS) * (CW + 12);
-      var cy = 100 + Std.int(i / COLS) * (CH + 12);
-      var bg = EditorUI.rect(cx, cy, CW, CH, EditorUI.PANEL);
-      bg.alpha = 0.92;
-      add(bg);
-      var icon = iconFor(list[i].name);
-      var tx = cx + 14.0;
-      if (icon != null)
+      var cat = CATEGORIES[ci];
+      var members = all.filter(e -> categoryOf(e.name) == ci);
+      members.sort((a, b) -> ORDER.indexOf(a.name) - ORDER.indexOf(b.name));
+      var head = EditorUI.text(colX, 96, colW, cat, 15, EditorUI.ACCENT);
+      add(head);
+      add(EditorUI.rect(colX, 116, colW, 2, 0x66FFC83D));
+      var cy = 124.0;
+      var row = 0;
+      for (e in members)
       {
-        var k = Math.min(70 / icon.frameWidth, 70 / icon.frameHeight);
-        icon.scale.set(k, k);
-        icon.updateHitbox();
-        icon.x = cx + 10 + (74 - icon.width) / 2;
-        icon.y = cy + (CH - icon.height) / 2;
-        icon.antialiasing = true;
-        add(icon);
-        tx = cx + 90;
+        var small = e.name.indexOf('(FNF)') >= 0; // classic FNF tools: smaller cards
+        var ch = small ? 56 : CH;
+        var bg = EditorUI.rect(colX, cy, colW, ch, EditorUI.PANEL);
+        bg.alpha = 0.92;
+        add(bg);
+        var icon = iconFor(e.name);
+        var tx = colX + 12.0;
+        if (icon != null)
+        {
+          var isz = small ? 40 : 62;
+          var k = Math.min(isz / icon.frameWidth, isz / icon.frameHeight);
+          icon.scale.set(k, k);
+          icon.updateHitbox();
+          icon.x = colX + 8 + (isz + 4 - icon.width) / 2;
+          icon.y = cy + (ch - icon.height) / 2;
+          icon.antialiasing = true;
+          add(icon);
+          tx = colX + isz + 18;
+        }
+        var title = EditorUI.text(tx, cy + (small ? 8 : 10), Std.int(colX + colW - 10 - tx), e.name, small ? 14 : 17, EditorUI.TEXT);
+        add(title);
+        var desc = EditorUI.text(tx, title.y + title.height + 2, Std.int(colX + colW - 10 - tx), e.description, small ? 11 : 12, EditorUI.MUTED);
+        add(desc);
+        if (!small)
+        {
+          var open = EditorUI.text(colX + colW - 70, cy + ch - 20, 62, 'OPEN >', 12, EditorUI.ACCENT);
+          open.alignment = RIGHT;
+          add(open);
+        }
+        cards.push({bg: bg, title: title, desc: desc, icon: icon});
+        cardPos.push({col: ci, row: row, h: ch});
+        EditorUI.mapLog('card:${e.name}', colX, cy, colW, ch);
+        list.push(e);
+        cy += ch + 8;
+        row++;
       }
-      var title = EditorUI.text(tx, cy + 14, Std.int(cx + CW - 10 - tx), list[i].name, 18, EditorUI.TEXT);
-      add(title);
-      var desc = EditorUI.text(tx, title.y + title.height + 4, Std.int(cx + CW - 10 - tx), list[i].description, 13, EditorUI.MUTED);
-      add(desc);
-      cards.push({bg: bg, title: title, desc: desc, icon: icon});
-      EditorUI.mapLog('card:${list[i].name}', cx, cy, CW, CH);
+      colX += colW + 12;
     }
+    cardW = colW;
     selected = Std.int(Math.min(lastSelected, list.length - 1));
     refreshCards();
     trace('[GOLDEN EDITOR] Editors hub opened (${list.length} editors)');
@@ -182,9 +231,27 @@ class EditorHubState extends MusicBeatState
     }
   }
 
+  /** Up/Down within a category column, Left/Right to the next column (same row or its last card). */
   function move(d:Int):Void
   {
-    selected = (selected + d + list.length) % list.length;
+    var cur = cardPos[selected];
+    var target = -1;
+    if (d == -1 || d == 1)
+    {
+      var col = (cur.col + d + CATEGORIES.length) % CATEGORIES.length;
+      var best = -1;
+      for (i in 0...cardPos.length)
+        if (cardPos[i].col == col && (best < 0 || Math.abs(cardPos[i].row - cur.row) < Math.abs(cardPos[best].row - cur.row))) best = i;
+      target = best;
+    }
+    else
+    {
+      var dir = d < 0 ? -1 : 1;
+      for (i in 0...cardPos.length)
+        if (cardPos[i].col == cur.col && cardPos[i].row == cur.row + dir) target = i;
+    }
+    if (target < 0) return;
+    selected = target;
     UISound.play(Scroll);
     refreshCards();
   }
@@ -245,7 +312,7 @@ class EditorHubState extends MusicBeatState
     for (i in 0...cards.length)
     {
       var b = cards[i].bg;
-      if (p.x >= b.x && p.x < b.x + CW && p.y >= b.y && p.y < b.y + CH)
+      if (p.x >= b.x && p.x < b.x + cardW && p.y >= b.y && p.y < b.y + cardPos[i].h)
       {
         if (selected != i && FlxG.mouse.justMoved)
         {
