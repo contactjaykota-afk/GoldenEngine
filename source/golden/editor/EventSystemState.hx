@@ -323,7 +323,7 @@ class EventSystemState extends GoldenEditorState
         {
           var raw:Dynamic = haxe.Json.parse(Assets.getText(cp));
           p = FxModel.fromJson(Assets.getText(cp));
-          cutLength = raw.length ?? 6000;
+          cutLength = raw.length ?? 6000.0;
           cutBefore = raw.beforeSong != false;
         }
         catch (e:Dynamic)
@@ -345,7 +345,7 @@ class EventSystemState extends GoldenEditorState
     }
     songLength = 0;
     for (n in notes())
-      songLength = Math.max(songLength, n.t + (n.l ?? 0));
+      songLength = Math.max(songLength, n.t + (n.l ?? 0.0));
     songLength = cutsceneMode ? cutLength : Math.max(songLength + 4000, 30000);
     buildPreview(d?.characters?.player ?? 'bf', d?.characters?.opponent ?? 'dad', d?.characters?.girlfriend ?? 'gf', d?.stage ?? 'mainStage');
     if (runtime != null) runtime.reset();
@@ -486,11 +486,11 @@ class EventSystemState extends GoldenEditorState
         var c:Null<BaseCharacter> = switch (Std.int(v.char)) { case 0: chars.get('bf'); case 1: chars.get('dad'); case 2: chars.get('gf'); default: null; };
         var tx:Float = c != null ? c.cameraFocusPoint.x + v.x : v.x;
         var ty:Float = c != null ? c.cameraFocusPoint.y + v.y : v.y;
-        var dur = Math.max(0.01, (v.duration ?? 4) * stepMs() / 1000);
+        var dur = Math.max(0.01, (v.duration ?? 4.0) * stepMs() / 1000);
         FlxTween.tween(camWorld.scroll, {x: tx - camWorld.width / 2, y: ty - camWorld.height / 2}, dur, {ease: FlxEase.quadOut});
       case 'ZoomCamera':
         var base = (FlxG.width - leftW - rightW) / FlxG.width;
-        FlxTween.tween(camWorld, {zoom: base * (v.zoom ?? 1)}, Math.max(0.01, (v.duration ?? 4) * stepMs() / 1000), {ease: FlxEase.quadOut});
+        FlxTween.tween(camWorld, {zoom: base * (v.zoom ?? 1.0)}, Math.max(0.01, (v.duration ?? 4.0) * stepMs() / 1000), {ease: FlxEase.quadOut});
       case 'PlayAnimation':
         var c:Null<BaseCharacter> = cast characterFor(v.target);
         if (c != null) c.playAnimation(v.anim, v.force == true);
@@ -702,7 +702,7 @@ class EventSystemState extends GoldenEditorState
       for (e in list)
       {
         var f:Fx = FxModel.clone(e);
-        f.time = at + (e.time ?? 0);
+        f.time = at + (e.time ?? 0.0);
         f.label = name;
         f;
       }
@@ -986,7 +986,7 @@ class EventSystemState extends GoldenEditorState
     {
       if (trackInfo(noteTrack(selNotes[0])).locked) return lockedMsg(noteTrack(selNotes[0]));
       var span = beatMs();
-      var copies = [for (n in selNotes) {t: n.t + span, d: n.d, l: n.l ?? 0, k: n.k}];
+      var copies = [for (n in selNotes) {t: n.t + span, d: n.d, l: n.l ?? 0.0, k: n.k}];
       for (c in copies)
         notes().push(c);
       sortNotes();
@@ -1078,7 +1078,7 @@ class EventSystemState extends GoldenEditorState
         switch (p.kind)
         {
           case 'number':
-            inspector.addNumber(name, () -> Std.parseFloat(Std.string(Reflect.field(f.params, name))), v -> editFx(() -> Reflect.setField(f.params, name, v)), p.step ?? 1, p.min,
+            inspector.addNumber(name, () -> Std.parseFloat(Std.string(Reflect.field(f.params, name))), v -> editFx(() -> Reflect.setField(f.params, name, v)), p.step ?? 1.0, p.min,
               p.max);
           case 'bool':
             inspector.addToggle(name, () -> Reflect.field(f.params, name) == true, v -> editFx(() -> Reflect.setField(f.params, name, v)));
@@ -1113,7 +1113,7 @@ class EventSystemState extends GoldenEditorState
       }), 10);
       inspector.addChoice('Lane', () -> ['0 P-left', '1 P-down', '2 P-up', '3 P-right', '4 O-left', '5 O-down', '6 O-up', '7 O-right'],
         () -> ['0 P-left', '1 P-down', '2 P-up', '3 P-right', '4 O-left', '5 O-down', '6 O-up', '7 O-right'][Std.int(n.d) % 8], v -> editNotes(() -> n.d = Std.parseInt(v.split(' ')[0])));
-      inspector.addNumber('Sustain (ms)', () -> n.l ?? 0, v -> editNotes(() -> n.l = Math.max(0, v)), stepMs());
+      inspector.addNumber('Sustain (ms)', () -> n.l ?? 0.0, v -> editNotes(() -> n.l = Math.max(0, v)), stepMs());
       inspector.addText('Kind', () -> n.k ?? '', v -> editNotes(() -> n.k = v == '' ? null : v));
       inspector.addButtons([{caption: 'Duplicate', fn: duplicateSelection}, {caption: 'Delete', fn: deleteSelection}]);
       return;
@@ -1194,14 +1194,14 @@ class EventSystemState extends GoldenEditorState
       var d:Dynamic = cl[i];
       var n = i + 1;
       inspector.addChoice('#$n Character', () -> CharacterDataParser.listCharacterIds(), () -> d.id, v -> editExtras(() -> d.id = v));
-      inspector.addNumber('#$n X', () -> d.x ?? 0, v -> editExtras(() -> d.x = v), 10);
-      inspector.addNumber('#$n Y', () -> d.y ?? 0, v -> editExtras(() -> d.y = v), 10);
-      inspector.addNumber('#$n Scale', () -> d.scale ?? 1, v -> editExtras(() -> d.scale = v), 0.05, 0.05, 10);
+      inspector.addNumber('#$n X', () -> d.x ?? 0.0, v -> editExtras(() -> d.x = v), 10);
+      inspector.addNumber('#$n Y', () -> d.y ?? 0.0, v -> editExtras(() -> d.y = v), 10);
+      inspector.addNumber('#$n Scale', () -> d.scale ?? 1.0, v -> editExtras(() -> d.scale = v), 0.05, 0.05, 10);
       inspector.addToggle('#$n Flip', () -> d.flipX == true, v -> editExtras(() -> d.flipX = v));
       inspector.addChoice('#$n Layer', () -> ['behind', 'front'], () -> d.layer ?? 'behind', v -> editExtras(() -> d.layer = v));
       inspector.addChoice('#$n Sings with', () -> ['none', 'player', 'opponent'], () -> d.sings ?? 'none', v -> editExtras(() -> d.sings = v));
-      inspector.addNumber('#$n Start (ms)', () -> d.start ?? 0, v -> editExtras(() -> d.start = Math.max(0, v)), 100);
-      inspector.addNumber('#$n End (ms)', () -> d.end ?? -1, v -> editExtras(() -> d.end = v), 100, -1);
+      inspector.addNumber('#$n Start (ms)', () -> d.start ?? 0.0, v -> editExtras(() -> d.start = Math.max(0, v)), 100);
+      inspector.addNumber('#$n End (ms)', () -> d.end ?? -1.0, v -> editExtras(() -> d.end = v), 100, -1);
       inspector.addButtons([
         {caption: 'Remove #$n', fn: () -> editExtras(() -> cl.remove(d))}]);
     }
@@ -1215,7 +1215,7 @@ class EventSystemState extends GoldenEditorState
           var bfp = stage?.getBoyfriend(), dad = stage?.getDad();
           var x = (bfp != null && dad != null) ? (bfp.x + bfp.width / 2 + dad.x + dad.width / 2) / 2 : 600;
           var y = bfp != null ? bfp.y + bfp.height : 800;
-          cl.push({id: newExtraChar, x: Math.round(x), y: Math.round(y), scale: 1, flipX: false, layer: 'behind', sings: 'none', start: 0, end: -1});
+          cl.push({id: newExtraChar, x: Math.round(x) + 0.0, y: Math.round(y) + 0.0, scale: 1.0, flipX: false, layer: 'behind', sings: 'none', start: 0.0, end: -1.0});
           trace('[GOLDEN EDITOR] Event System: extra character "$newExtraChar" added');
         })
       }
@@ -1227,15 +1227,15 @@ class EventSystemState extends GoldenEditorState
       var d:Dynamic = pl[i];
       var n = i + 1;
       inspector.addText('#$n Image', () -> d.image ?? '', v -> editExtras(() -> d.image = v));
-      inspector.addNumber('#$n X', () -> d.x ?? 0, v -> editExtras(() -> d.x = v), 10);
-      inspector.addNumber('#$n Y', () -> d.y ?? 0, v -> editExtras(() -> d.y = v), 10);
-      inspector.addNumber('#$n Scale', () -> d.scale ?? 1, v -> editExtras(() -> d.scale = v), 0.05, 0.05, 20);
-      inspector.addNumber('#$n Angle', () -> d.angle ?? 0, v -> editExtras(() -> d.angle = v), 5);
-      inspector.addNumber('#$n Alpha', () -> d.alpha ?? 1, v -> editExtras(() -> d.alpha = v), 0.1, 0, 1);
-      inspector.addNumber('#$n Scroll', () -> d.scroll ?? 1, v -> editExtras(() -> d.scroll = v), 0.1, 0, 3);
+      inspector.addNumber('#$n X', () -> d.x ?? 0.0, v -> editExtras(() -> d.x = v), 10);
+      inspector.addNumber('#$n Y', () -> d.y ?? 0.0, v -> editExtras(() -> d.y = v), 10);
+      inspector.addNumber('#$n Scale', () -> d.scale ?? 1.0, v -> editExtras(() -> d.scale = v), 0.05, 0.05, 20);
+      inspector.addNumber('#$n Angle', () -> d.angle ?? 0.0, v -> editExtras(() -> d.angle = v), 5);
+      inspector.addNumber('#$n Alpha', () -> d.alpha ?? 1.0, v -> editExtras(() -> d.alpha = v), 0.1, 0, 1);
+      inspector.addNumber('#$n Scroll', () -> d.scroll ?? 1.0, v -> editExtras(() -> d.scroll = v), 0.1, 0, 3);
       inspector.addChoice('#$n Layer', () -> ['behind', 'front'], () -> d.layer ?? 'behind', v -> editExtras(() -> d.layer = v));
-      inspector.addNumber('#$n Start (ms)', () -> d.start ?? 0, v -> editExtras(() -> d.start = Math.max(0, v)), 100);
-      inspector.addNumber('#$n End (ms)', () -> d.end ?? -1, v -> editExtras(() -> d.end = v), 100, -1);
+      inspector.addNumber('#$n Start (ms)', () -> d.start ?? 0.0, v -> editExtras(() -> d.start = Math.max(0, v)), 100);
+      inspector.addNumber('#$n End (ms)', () -> d.end ?? -1.0, v -> editExtras(() -> d.end = v), 100, -1);
       inspector.addButtons([{caption: 'Remove prop #$n', fn: () -> editExtras(() -> pl.remove(d))}]);
     }
     inspector.addText('New prop image', () -> newPropImage, v -> newPropImage = v);
@@ -1252,7 +1252,7 @@ class EventSystemState extends GoldenEditorState
           editExtras(() ->
           {
             var bfp = stage?.getBoyfriend();
-            pl.push({image: newPropImage, x: bfp != null ? Math.round(bfp.x) : 400, y: bfp != null ? Math.round(bfp.y) : 300, scale: 1, angle: 0, alpha: 1, scroll: 1, layer: 'behind', start: 0, end: -1});
+            pl.push({image: newPropImage, x: (bfp != null ? Math.round(bfp.x) : 400) + 0.0, y: (bfp != null ? Math.round(bfp.y) : 300) + 0.0, scale: 1.0, angle: 0.0, alpha: 1.0, scroll: 1.0, layer: 'behind', start: 0.0, end: -1.0});
             trace('[GOLDEN EDITOR] Event System: prop "$newPropImage" added');
           });
         }
@@ -1415,7 +1415,7 @@ class EventSystemState extends GoldenEditorState
           var sel = selNotes.contains(n);
           var lane = d % 4;
           var ny = y + 1 + lane * 3;
-          var sus:Float = n.l ?? 0;
+          var sus:Float = n.l ?? 0.0;
           if (sus > 0) b.fillRect(new Rectangle(x, ny + 1, Math.max(1, sus / 1000 * pps), 1), cols[lane]);
           b.fillRect(new Rectangle(x - 1, ny, 3, 3), sel ? 0xFFFFFFFF : cols[lane]);
         }
@@ -1652,7 +1652,7 @@ class EventSystemState extends GoldenEditorState
     if (extras != null) extras.update(playhead);
     for (r in previewRuntimes)
     {
-      var t = (previewClock.get(r) ?? 1) + elapsed * 1000;
+      var t = (previewClock.get(r) ?? 1.0) + elapsed * 1000;
       previewClock.set(r, t);
       r.update(t, elapsed);
     }

@@ -67,6 +67,51 @@ class GoldenMainMenu
     }
     var col:String = c.backgroundColor ?? '';
     if (col != '') bg.color = FlxColor.fromString(col) ?? FlxColor.WHITE;
+    // position / size set with the mouse in the editor
+    var bs:Float = c.bgScale ?? 1;
+    if (bs != 1)
+    {
+      var cx = bg.x + bg.width / 2, cy = bg.y + bg.height / 2;
+      bg.scale.set(bg.scale.x * bs, bg.scale.y * bs);
+      bg.updateHitbox();
+      bg.x = cx - bg.width / 2;
+      bg.y = cy - bg.height / 2;
+    }
+    bg.x += c.bgX ?? 0;
+    bg.y += c.bgY ?? 0;
+  }
+
+  /** Per-entry style from the editor: {dx, dy, scale, color}. */
+  public static function styleFor(name:String):Null<Dynamic>
+  {
+    var c = config;
+    if (c == null || c.styles == null) return null;
+    return Reflect.field(c.styles, name);
+  }
+
+  /** Apply an entry's moved position, size and colour (entry already placed at its normal spot, centred). */
+  public static function styleItem(item:FlxSprite, name:String):Void
+  {
+    var st = styleFor(name);
+    if (st == null) return;
+    item.x += st.dx ?? 0;
+    item.y += st.dy ?? 0;
+    var sc:Float = st.scale ?? 1;
+    if (sc != 1)
+    {
+      item.scale.set(sc, sc);
+      item.updateHitbox();
+      // FNF menu items are drawn centred on x/y (offset = origin): keep that after resizing
+      var ami = Std.downcast(item, funkin.ui.AtlasMenuList.AtlasMenuItem);
+      if (ami != null && ami.centered)
+      {
+        ami.centerOrigin();
+        ami.offset.copyFrom(ami.origin);
+      }
+    }
+    var col:String = st.color ?? '';
+    if (col != '') item.color = FlxColor.fromString(col) ?? FlxColor.WHITE;
+    trace('[GOLDEN] Menu entry $name: moved ${st.dx ?? 0}, ${st.dy ?? 0}, size $sc, colour ${col == '' ? 'original' : col}');
   }
 
   public static function logo():Null<FlxSprite>
@@ -92,22 +137,32 @@ class GoldenMainMenu
   }
 
   /** Button frames ("<name> idle" / "<name> selected") generated from a label. */
-  public static function labelFrames(name:String, label:String):FlxAtlasFrames
+  public static function labelFrames(name:String, label:String, ?textColor:String, ?selectedColor:String, ?outlineColor:String):FlxAtlasFrames
   {
-    var t = new FlxText(0, 0, 0, label, 64);
-    t.setFormat(Paths.font('vcr.ttf'), 64, FlxColor.WHITE, CENTER, OUTLINE, 0xFF1A1424);
-    t.borderSize = 5;
-    t.drawFrame(true);
-    var w = Std.int(t.width) + 20, h = Std.int(t.height) + 10;
+    inline function col(s:Null<String>, def:FlxColor):FlxColor
+      return (s == null || s == '') ? def : (FlxColor.fromString(s) ?? def);
+    var outline = col(outlineColor, 0xFF1A1424);
+    var bmpFor = (c:FlxColor) ->
+    {
+      var t = new FlxText(0, 0, 0, label, 64);
+      t.setFormat(Paths.font('vcr.ttf'), 64, c, CENTER, OUTLINE, outline);
+      t.borderSize = 5;
+      t.drawFrame(true);
+      var b = t.pixels.clone();
+      t.destroy();
+      return b;
+    };
+    var idle = bmpFor(col(textColor, FlxColor.WHITE));
+    var sel = bmpFor(col(selectedColor, 0xFFFFC83D));
+    var w = Std.int(Math.max(idle.width, sel.width)) + 20, h = Std.int(Math.max(idle.height, sel.height)) + 10;
     var bmp = new BitmapData(w, h * 2, true, 0);
-    bmp.copyPixels(t.pixels, t.pixels.rect, new openfl.geom.Point(10, 5));
-    t.color = 0xFFFFC83D;
-    t.drawFrame(true);
-    var gold = t.pixels.clone();
-    gold.colorTransform(gold.rect, new openfl.geom.ColorTransform(1, 0.78, 0.24, 1));
-    bmp.copyPixels(gold, gold.rect, new openfl.geom.Point(10, h + 5));
-    t.destroy();
-    var frames = new FlxAtlasFrames(FlxGraphic.fromBitmapData(bmp, false, 'golden-menu-$name', false));
+    bmp.copyPixels(idle, idle.rect, new openfl.geom.Point(10, 5));
+    bmp.copyPixels(sel, sel.rect, new openfl.geom.Point(10, h + 5));
+    idle.dispose();
+    sel.dispose();
+    // unique key per look, so a recoloured label is not served from the graphics cache
+    var key = 'golden-menu-$name-' + haxe.crypto.Md5.encode('$label|$textColor|$selectedColor|$outlineColor');
+    var frames = new FlxAtlasFrames(FlxGraphic.fromBitmapData(bmp, false, key, false));
     frames.addAtlasFrame(FlxRect.get(0, 0, w, h), FlxPoint.get(w, h), FlxPoint.get(0, 0), '$name idle0000');
     frames.addAtlasFrame(FlxRect.get(0, h, w, h), FlxPoint.get(w, h), FlxPoint.get(0, 0), '$name selected0000');
     return frames;

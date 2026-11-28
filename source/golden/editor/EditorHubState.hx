@@ -116,6 +116,12 @@ class EditorHubState extends MusicBeatState
     lastSelected = selected;
     UISound.play(Confirm);
     trace('[GOLDEN EDITOR] Opening ${list[selected].name}');
+    // The menu music stops while editing (it starts again on the main menu).
+    if (FlxG.sound.music != null && FlxG.sound.music.playing)
+    {
+      FlxG.sound.music.stop();
+      trace('[GOLDEN EDITOR] Menu music stopped');
+    }
     pending = list[selected].open;
   }
 

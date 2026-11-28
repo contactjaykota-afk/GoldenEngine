@@ -82,7 +82,12 @@ class GoldenEditorState extends MusicBeatState
     statusText = EditorUI.text(8, FlxG.height - BOTTOM + 4, FlxG.width - 16, '', 12, EditorUI.MUTED);
     ui(statusText);
 
-    addToolRight('Back (Esc)', leave, 'Leave the editor');
+    addToolRight('Main Menu (Esc)', leave, 'Back to the main menu (Esc)');
+    addToolRight('Editors', () ->
+    {
+      exitTarget = 'hub';
+      leave();
+    }, 'Back to the Editors list');
     addToolRight('Save (Ctrl+S)', doSave, 'Save into the target mod');
     targetButton = addToolRight('Mod: ' + (EditorFiles.target() ?? '(none)'), cycleTarget, 'Mod the editor saves into (click to change)', 210);
 
@@ -281,8 +286,18 @@ class GoldenEditorState extends MusicBeatState
     leavePending = true;
   }
 
+  /** Where leaving goes: the main menu (Esc) or the Editors list (toolbar button). */
+  var exitTarget:String = 'menu';
+
   function exitTo():Void
-    FlxG.switchState(() -> new EditorHubState());
+  {
+    if (exitTarget == 'hub') FlxG.switchState(() -> new EditorHubState());
+    else
+    {
+      trace('[GOLDEN EDITOR] $editorTitle: back to the main menu');
+      FlxG.switchState(() -> new funkin.ui.mainmenu.MainMenuState());
+    }
+  }
 
   // ---- workspace ---------------------------------------------------------------------------------
 
@@ -301,7 +316,7 @@ class GoldenEditorState extends MusicBeatState
 
   /** Window pixel of a workspace (world) point. */
   public function worldToScreen(wx:Float, wy:Float):{x:Float, y:Float}
-    return {x: (wx - camWorld.scroll.x - camWorld.viewMarginLeft) * camWorld.zoom + camWorld.x, y: (wy - camWorld.scroll.y - camWorld.viewMarginTop) * camWorld.zoom + camWorld.y};
+    return {x: (wx - camWorld.scroll.x - camWorld.viewMarginX) * camWorld.zoom + camWorld.x, y: (wy - camWorld.scroll.y - camWorld.viewMarginY) * camWorld.zoom + camWorld.y};
 
   /** Screen centre of the visible workspace (subclasses with extra panels override it). */
   public function workspaceCenter():{x:Float, y:Float}
@@ -383,7 +398,11 @@ class GoldenEditorState extends MusicBeatState
       else if (ctrl && FlxG.keys.justPressed.Y) redo();
       else if (ctrl && (FlxG.keys.justPressed.MINUS || FlxG.keys.justPressed.NUMPADMINUS)) camWorld.zoom = Math.max(0.1, camWorld.zoom / 1.25);
       else if (ctrl && (FlxG.keys.justPressed.PLUS || FlxG.keys.justPressed.NUMPADPLUS)) camWorld.zoom = Math.min(8, camWorld.zoom * 1.25);
-      else if (FlxG.keys.justPressed.ESCAPE) leave();
+      else if (FlxG.keys.justPressed.ESCAPE)
+      {
+        exitTarget = 'menu';
+        leave();
+      }
       else
         editorKeys();
     }

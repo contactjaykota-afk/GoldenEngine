@@ -10,10 +10,12 @@ Common controls in all Golden editors:
 |---|---|
 | Ctrl+S | Save into the target mod (also works while typing in a field) |
 | Ctrl+Z / Ctrl+Y | Undo / redo |
-| Esc | Back to the Editors hub (asks first if there are unsaved changes) |
+| Esc | Back to the **main menu** (asks first if there are unsaved changes); the *Editors* toolbar button goes back to the Editors list |
 | Mouse wheel over the workspace | Zoom · middle/right drag (or Space + drag) = pan |
 | Ctrl + - / Ctrl + = | Zoom out / in |
 | "Mod:" button (toolbar) | Choose which mod folder the editor saves into |
+
+The main-menu music stops while an editor is open and starts again on the main menu.
 
 Editors never change the base game files. They save into the **target mod** (shown in the toolbar);
 the mod must be enabled (Main menu → Mods) for the game to load what you made.
@@ -56,6 +58,13 @@ Animate characters from separate body-part PNGs, without Adobe Animate.
   (prefixes `golden <animation>`; numbered if the name is taken), repacked into one sheet: with
   *Replace original* the files are overwritten after a timestamped `.bak` copy, otherwise
   `<name>-golden.png/.xml` is written next to them.
+- **Symbols** (like Animate graphic symbols): select a part, type a *Symbol name* and *Make symbol*: the
+  part and its children become a reusable symbol (Browser > Character > Symbols). Click the symbol to
+  place another instance (under the selected part, or next to the first one). Instances are normal parts
+  you can pose and key; *Apply to all instances* copies an edited instance's images, pivots and inner
+  layout to the symbol and every other instance (their placement and keys are kept). *Delete symbol*
+  removes it from the library (placed parts stay). Instances are copies kept in sync by that button,
+  not live links.
 - **Open from the Character Editor**: *Open in Animation Studio* opens the character's saved Studio project,
   or imports an Animate-atlas character (like BF) as editable parts. Sparrow characters are whole-body
   drawings per frame and cannot be split automatically.
@@ -90,6 +99,11 @@ Visual song editing on a timeline, played by the real game.
   Ctrl+wheel zooms the timeline, wheel scrolls it, Shift+wheel scrolls tracks; Ctrl+D duplicates,
   Delete deletes. Unlocked notes can be dragged, retimed, re-laned (Up/Down), resized (sustain),
   duplicated and deleted. *+Event* adds an FNF chart event; its value is editable as JSON.
+- **Extra characters and stage props** (song properties, nothing selected): *Add character* puts any
+  character on the stage (feet position X/Y, scale, flip, in front of / behind the main characters,
+  shown from Start to End ms, optionally *Sings with* the player or opponent: it copies their sing
+  animations); *Add prop* places an image from `images/` (position, scale, angle, alpha, scroll factor,
+  layer, show window). They appear in the preview and are spawned by the real game.
 - *Convert to chart event* turns a camera focus/zoom/bop/animation/speed effect into the FNF event.
 - **Bot Preview** saves and plays the real song with Bot Play from the playhead (practice + bot:
   no scores are saved); F9 returns. *Validate* lists missing images/sounds and conflicting effects.
@@ -131,6 +145,12 @@ PNG + XML into the mod. Preview of all four directions (*Press / Confirm* toggle
 `data/notestyles/<id>.json` (+ `data/golden/notecolors.json`).
 
 ## Main Menu Editor
+**Mouse editing:** click an entry, the logo or the background in the preview to select it (yellow box),
+drag it to move it, drag the yellow corner square to resize it; arrow keys nudge (Shift = 10), + / -
+resize. The selected item's properties show *Move X/Y*, *Size*, a *Tint colour* (swatches or a hex
+colour; it multiplies the FNF artwork) and *Reset position/size*. Custom entries with a generated label
+also have **letter colours**: text, selected and outline colour. All of it is used by the real menu.
+
 Background image and tint, logo (image, position, scale), entry order and visibility, custom entries
 (label + action: `song:<id>`, `state:freeplay|story|options|credits|mods|editors`, `url:<address>`;
 button art is generated from the label unless you give a Sparrow atlas), spacing, X offset and menu

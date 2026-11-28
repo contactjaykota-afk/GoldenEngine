@@ -257,6 +257,8 @@ class MainMenuState extends MusicBeatState
       // This one affects how much the menu items move when you scroll between them.
       menuItem.scrollFactor.y = 0.4;
 
+      golden.GoldenMainMenu.styleItem(menuItem, menuItem.name); // Golden Engine: moved/resized/recoloured in the Main Menu Editor
+
       if (index == 1) camFollow.setPosition(menuItem.getGraphicMidpoint().x, menuItem.getGraphicMidpoint().y);
     }
 
@@ -392,7 +394,7 @@ class MainMenuState extends MusicBeatState
       var e = customs[i];
       var name = 'golden-custom$i';
       var atlas:String = e.atlas ?? '';
-      var frames = atlas != '' && Assets.exists(Paths.file('images/$atlas.xml')) ? Paths.getSparrowAtlas(atlas) : golden.GoldenMainMenu.labelFrames(name, Std.string(e.label ?? 'ENTRY'));
+      var frames = atlas != '' && Assets.exists(Paths.file('images/$atlas.xml')) ? Paths.getSparrowAtlas(atlas) : golden.GoldenMainMenu.labelFrames(name, Std.string(e.label ?? 'ENTRY'), e.textColor, e.selectedColor, e.outlineColor);
       var item = new AtlasMenuItem(name, frames, golden.GoldenMainMenu.actionFor(e.action));
       item.scrollFactor.set();
       item.centered = true;
