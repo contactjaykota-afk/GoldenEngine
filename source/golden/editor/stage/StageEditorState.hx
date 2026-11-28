@@ -811,6 +811,8 @@ class StageEditorState extends GoldenEditorState
     var p:Dynamic = objOf(k);
     if (p == null) return;
     var solid = Std.string(p.assetPath).startsWith('#');
+    var sp = spriteOf(k);
+    // ---- OBJECT: what most people change ----
     inspector.addHeader('Object: ${p.name}');
     inspector.addText('Name', () -> p.name, v ->
     {
@@ -835,10 +837,8 @@ class StageEditorState extends GoldenEditorState
       });
     });
     inspector.addText(solid ? 'Colour (#RRGGBB)' : 'Image', () -> p.assetPath, v -> edit(() -> p.assetPath = v.trim()));
-    inspector.addHeader('Transform');
     inspector.addNumber('X', () -> p.position[0], v -> edit(() -> p.position[0] = v), 5);
     inspector.addNumber('Y', () -> p.position[1], v -> edit(() -> p.position[1] = v), 5);
-    var sp = spriteOf(k);
     if (solid)
     {
       inspector.addNumber('Width', () -> p.scale[0], v -> edit(() -> p.scale[0] = Math.max(1, v)), 10, 1);
@@ -846,45 +846,32 @@ class StageEditorState extends GoldenEditorState
     }
     else
     {
-      inspector.addNote(sp != null ? 'Size on stage: ${Math.round(sp.width)} x ${Math.round(sp.height)} px' : 'Image not found: check the path.', sp != null ? EditorUI.MUTED : 0xFFFF5C5C);
-      inspector.addNumber('Scale X', () -> p.scale[0], v -> edit(() -> p.scale[0] = v), 0.05);
-      inspector.addNumber('Scale Y', () -> p.scale[1], v -> edit(() -> p.scale[1] = v), 0.05);
+      if (sp == null) inspector.addNote('Image not found: check the path.', 0xFFFF5C5C);
       inspector.addNumber('Width (px)', () -> sp != null ? sp.width : 0.0, v -> if (sp != null && sp.frameWidth > 0) edit(() -> p.scale[0] = v / sp.frameWidth), 10);
       inspector.addNumber('Height (px)', () -> sp != null ? sp.height : 0.0, v -> if (sp != null && sp.frameHeight > 0) edit(() -> p.scale[1] = v / sp.frameHeight), 10);
     }
     inspector.addNumber('Rotation', () -> p.angle, v -> edit(() -> p.angle = v), 5);
     inspector.addNumber('Opacity', () -> p.alpha, v -> edit(() -> p.alpha = Math.max(0, Math.min(1, v))), 0.1, 0, 1);
-    inspector.addButtons([{caption: 'Reset transform', fn: () -> resetTransform(k), tooltip: 'Scale 1, no rotation, full opacity, no flip'}]);
-    inspector.addHeader('Rendering');
     inspector.addToggle('Visible', () -> !isHidden(k), v -> edit(() -> setFlag(meta.hidden, k, !v)));
-    inspector.addToggle('Locked (no mouse)', () -> isLocked(k), v -> edit(() -> setFlag(meta.locked, k, v)));
     inspector.addNote('Layer ${order.indexOf(k) + 1} of ${order.length} (1 = back)');
     inspector.addButtons([
       {caption: 'Bring forward', fn: () -> edit(() -> moveOrder(k, 1)), tooltip: 'Draw in front of the next object (PageUp)'},
       {caption: 'Send back', fn: () -> edit(() -> moveOrder(k, -1)), tooltip: 'Draw behind the previous object (PageDown)'}
     ]);
-    inspector.addToggle('Smooth (antialiasing)', () -> p.isPixel != true, v -> edit(() -> p.isPixel = !v));
-    inspector.addChoice('Blend', () -> BLENDS.map(b -> b == '' ? 'normal' : b), () -> (p.blend ?? '') == '' ? 'normal' : p.blend, v -> edit(() -> p.blend = v == 'normal' ? '' : v));
-    inspector.addToggle('Flip X', () -> p.flipX == true, v -> edit(() -> p.flipX = v));
-    inspector.addToggle('Flip Y', () -> p.flipY == true, v -> edit(() -> p.flipY = v));
-    if (!solid) inspector.addText('Tint (#RRGGBB)', () -> p.color ?? '#FFFFFF', v -> edit(() -> p.color = v.trim()));
-    inspector.addHeader('Parallax (scroll factor)');
-    inspector.addNumber('Scroll X', () -> p.scroll[0], v -> edit(() -> p.scroll[0] = v), 0.05);
-    inspector.addNumber('Scroll Y', () -> p.scroll[1], v -> edit(() -> p.scroll[1] = v), 0.05);
+    inspector.addButtons([
+      {caption: 'Duplicate', fn: duplicateSelected, tooltip: 'Ctrl+D'}, {caption: 'Delete', fn: deleteSelected, tooltip: 'Delete key'},
+      {caption: 'Reset transform', fn: () -> resetTransform(k), tooltip: 'Scale 1, no rotation, full opacity, no flip'}
+    ]);
+    // ---- BACKGROUND MOVEMENT (parallax) ----
+    inspector.addHeader('Background movement');
+    inspector.addNote('How much it moves when the camera moves. Far things move less. Camera View shows it.');
     inspector.addButtons([for (pr in PARALLAX.slice(0, 3)) {caption: pr.name, fn: () -> edit(() -> p.scroll = [pr.v, pr.v]), tooltip: 'Scroll factor ${pr.v}'}]);
     inspector.addButtons([for (pr in PARALLAX.slice(3)) {caption: pr.name, fn: () -> edit(() -> p.scroll = [pr.v, pr.v]), tooltip: 'Scroll factor ${pr.v}'}]);
-    inspector.addNote('Lower = further away (moves less with the camera). Camera View shows the effect.');
-    inspector.addHeader('Organisation');
-    inspector.addChoice('Folder', () -> ['(none)'].concat(meta.folderList), () -> folderOf(k) == '' ? '(none)' : folderOf(k), v -> edit(() ->
-    {
-      if (v == '(none)') Reflect.deleteField(meta.folders, k) else Reflect.setField(meta.folders, k, v);
-    }));
-    inspector.addButtons([{caption: 'Duplicate', fn: duplicateSelected}, {caption: 'Delete', fn: deleteSelected}]);
-    // animation
+    // ---- ANIMATION ----
     if (!solid)
     {
-      inspector.addHeader('Animation');
       var anims:Array<Dynamic> = p.animations;
+      inspector.addHeader('Animation', anims.length == 0);
       inspector.addChoice('Sheet type', () -> ['sparrow', 'packer'], () -> p.animType ?? 'sparrow', v -> edit(() -> p.animType = v));
       inspector.addNumber('Dance every (beats, 0 = never)', () -> num(p, 'danceEvery', 0), v -> edit(() -> p.danceEvery = Math.max(0, v)), 1, 0, 16);
       for (i in 0...anims.length)
@@ -913,6 +900,25 @@ class StageEditorState extends GoldenEditorState
         }
       ]);
     }
+    // ---- ADVANCED (folded) ----
+    inspector.addHeader('Advanced', true);
+    if (!solid)
+    {
+      inspector.addNumber('Scale X', () -> p.scale[0], v -> edit(() -> p.scale[0] = v), 0.05);
+      inspector.addNumber('Scale Y', () -> p.scale[1], v -> edit(() -> p.scale[1] = v), 0.05);
+    }
+    inspector.addNumber('Scroll X', () -> p.scroll[0], v -> edit(() -> p.scroll[0] = v), 0.05);
+    inspector.addNumber('Scroll Y', () -> p.scroll[1], v -> edit(() -> p.scroll[1] = v), 0.05);
+    inspector.addToggle('Smooth (antialiasing)', () -> p.isPixel != true, v -> edit(() -> p.isPixel = !v));
+    inspector.addChoice('Blend', () -> BLENDS.map(b -> b == '' ? 'normal' : b), () -> (p.blend ?? '') == '' ? 'normal' : p.blend, v -> edit(() -> p.blend = v == 'normal' ? '' : v));
+    inspector.addToggle('Flip X', () -> p.flipX == true, v -> edit(() -> p.flipX = v));
+    inspector.addToggle('Flip Y', () -> p.flipY == true, v -> edit(() -> p.flipY = v));
+    if (!solid) inspector.addText('Tint (#RRGGBB)', () -> p.color ?? '#FFFFFF', v -> edit(() -> p.color = v.trim()));
+    inspector.addToggle('Locked (no mouse)', () -> isLocked(k), v -> edit(() -> setFlag(meta.locked, k, v)));
+    inspector.addChoice('Folder', () -> ['(none)'].concat(meta.folderList), () -> folderOf(k) == '' ? '(none)' : folderOf(k), v -> edit(() ->
+    {
+      if (v == '(none)') Reflect.deleteField(meta.folders, k) else Reflect.setField(meta.folders, k, v);
+    }));
   }
 
   function previewAnim(k:String, name:String):Void
@@ -947,8 +953,6 @@ class StageEditorState extends GoldenEditorState
     inspector.addNumber('Scale', () -> d.scale, v -> edit(() -> d.scale = Math.max(0.05, v)), 0.05, 0.05, 10);
     inspector.addNumber('Opacity', () -> d.alpha, v -> edit(() -> d.alpha = Math.max(0, Math.min(1, v))), 0.1, 0, 1);
     inspector.addNumber('Rotation', () -> d.angle, v -> edit(() -> d.angle = v), 5);
-    inspector.addNumber('Scroll X', () -> d.scroll[0], v -> edit(() -> d.scroll[0] = v), 0.05);
-    inspector.addNumber('Scroll Y', () -> d.scroll[1], v -> edit(() -> d.scroll[1] = v), 0.05);
     inspector.addToggle('Visible in editor', () -> !isHidden(k), v -> edit(() -> setFlag(meta.hidden, k, !v)));
     inspector.addButtons([
       {caption: 'Bring forward', fn: () -> edit(() -> moveOrder(k, 1))}, {caption: 'Send back', fn: () -> edit(() -> moveOrder(k, -1))}
@@ -971,6 +975,9 @@ class StageEditorState extends GoldenEditorState
         setCameraView(true);
       }
     }]);
+    inspector.addHeader('Advanced', true);
+    inspector.addNumber('Scroll X', () -> d.scroll[0], v -> edit(() -> d.scroll[0] = v), 0.05);
+    inspector.addNumber('Scroll Y', () -> d.scroll[1], v -> edit(() -> d.scroll[1] = v), 0.05);
   }
 
   function inspectStage():Void
@@ -1016,7 +1023,7 @@ class StageEditorState extends GoldenEditorState
       },
       tooltip: 'Save a copy under a new id (data/stages/<id>.json)'
     }]);
-    inspector.addNote('Saved into mods/<mod>/data/stages/$stageId.json (FNF stage format).\nShortcuts: Delete, Ctrl+D duplicate, Ctrl+C/V, arrows nudge (Shift = 10), PageUp/PageDown layer, G grid, N snap, C camera view, Home reset view.');
+    inspector.addNote('Saved into mods/<mod>/data/stages/$stageId.json (FNF stage format).\nShortcuts: Delete, Ctrl+D duplicate, Ctrl+C/V, arrows nudge (Shift = 10), PageUp/PageDown layer, H hide/show, L lock, G grid, N snap, C camera view, Home reset view.');
   }
 
   // ---- mouse + gizmos ----------------------------------------------------------------------------
@@ -1286,6 +1293,10 @@ class StageEditorState extends GoldenEditorState
     if (!ctrl && FlxG.keys.justPressed.G) showGrid = !showGrid;
     if (!ctrl && FlxG.keys.justPressed.N) snapGrid = !snapGrid;
     if (!ctrl && FlxG.keys.justPressed.C) setCameraView(!cameraView);
+    if (!ctrl && FlxG.keys.justPressed.H && selected.length > 0) edit(() -> for (k in selected)
+      setFlag(meta.hidden, k, !isHidden(k)));
+    if (!ctrl && FlxG.keys.justPressed.L && selected.length > 0) edit(() -> for (k in selected)
+      setFlag(meta.locked, k, !isLocked(k)));
     if (FlxG.keys.justPressed.HOME) resetView();
     if (selected.length > 0)
     {

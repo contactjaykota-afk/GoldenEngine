@@ -17,6 +17,6 @@ click "header:Onion skin"; wait_for 'Section "Onion skin" folded' 1 5; check "cl
 click "button:Editors"; sleep 1; key y; wait_for "Editors hub ready for input" 2 20; sleep 1
 open_editor "Stage Editor"; wait_for 'Stage Editor: loaded "mainStage"' 1 10
 click "item:Objects/stageBack" 10; sleep 0.8
-iclick "field:Scroll X"; check "Stage Editor: the scroll factor control is there (id unchanged)" $?
+sleep 0.5; shot 02a-object-panel >/dev/null; click "header:Advanced"; sleep 0.5; iclick "field:Scroll X"; check "Stage Editor: scroll factor is in the folded Advanced section (id unchanged)" $?
 sleep 0.5; m=$(shot 02-friendly-labels); not_black "$m"; check "friendly labels render (mean=$m)" $?
 finish
