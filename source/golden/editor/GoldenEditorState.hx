@@ -339,6 +339,7 @@ class GoldenEditorState extends MusicBeatState
     camWorld.scroll.y += before.y - after.y;
     before.put();
     after.put();
+    trace('[GOLDEN EDITOR] $editorTitle: view zoom ${Math.round(camWorld.zoom * 100)}%');
   }
 
   override function update(elapsed:Float):Void

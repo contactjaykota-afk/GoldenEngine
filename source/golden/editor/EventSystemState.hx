@@ -224,7 +224,22 @@ class EventSystemState extends GoldenEditorState
     addTool('Validate', validate, 'Check missing images/sounds and conflicting effects');
     addTool('Reset to Original', resetOriginal, 'Delete this song\'s edits from the mod (asks first)');
 
-    browser = ui(new Browser(0, GoldenEditorState.TOP, leftW, tlTop() - GoldenEditorState.TOP, 0));
+    // Category tabs (like a video editor's media/effects tabs) above the list.
+    var tx = 4.0, ty = GoldenEditorState.TOP + 4.0;
+    for (tab in TABS)
+    {
+      var w = Std.int(tab.length * 8 + 14);
+      if (tx + w > leftW - 2)
+      {
+        tx = 4;
+        ty += 24;
+      }
+      var b = ui(new EButton(tx, ty, w, 20, tab, () -> setTab(tab), 'Show ' + (tab == 'All' ? 'everything' : tab)));
+      tabButtons.set(tab, b);
+      tx += w + 3;
+    }
+    var bTop = Std.int(ty + 26);
+    browser = ui(new Browser(0, bTop, leftW, tlTop() - bTop, 0));
     browser.onSelect = it -> addFromBrowser(it, playhead, null);
     browser.onDragOut = onBrowserDrop;
     browser.collapse('Color grades');
@@ -235,21 +250,40 @@ class EventSystemState extends GoldenEditorState
     var top = tlTop();
     ui(EditorUI.rect(0, top, FlxG.width, TL_H, EditorUI.PANEL));
     ui(EditorUI.rect(0, top, FlxG.width, 1, EditorUI.ACCENT));
+    // Toolbar over the timeline: edit tools (left), transport + time (centre), view (right).
     var bx = 6.0;
-    var buttons:Array<{c:String, f:Void->Void, t:String}> = [
-      {c: '|<', f: () -> setPlayhead(0), t: 'Start'}, {c: '<', f: () -> setPlayhead(playhead - stepMs()), t: 'One step back (Left)'},
-      {c: '>', f: () -> setPlayhead(playhead + stepMs()), t: 'One step forward (Right)'}, {c: 'Zoom -', f: () -> zoomTimeline(1 / 1.4), t: 'Timeline zoom out'},
-      {c: 'Zoom +', f: () -> zoomTimeline(1.4), t: 'Timeline zoom in'}, {c: 'Snap', f: cycleSnap, t: 'Snap: beat / step / off'},
+    var left:Array<{c:String, f:Void->Void, t:String}> = [
+      {c: 'Undo', f: undo, t: 'Undo (Ctrl+Z)'}, {c: 'Redo', f: redo, t: 'Redo (Ctrl+Y)'},
+      {c: 'Split', f: splitSelection, t: 'Split the selected effect at the playhead (S)'},
       {c: 'Dup', f: duplicateSelection, t: 'Duplicate selection (Ctrl+D)'}, {c: 'Del', f: deleteSelection, t: 'Delete selection (Delete)'},
       {c: '+Event', f: addChartEvent, t: 'Add an FNF chart event at the playhead (Chart events track must be unlocked)'}
     ];
-    for (b in buttons)
+    for (b in left)
     {
-      var w = b.c.length * 9 + 16;
+      var w = b.c.length * 9 + 14;
       ui(new EButton(bx, top + 4, w, 20, b.c, b.f, b.t));
       bx += w + 3;
     }
-    tlInfo = ui(EditorUI.text(bx + 8, top + 7, FlxG.width - bx - 16, '', 12, EditorUI.MUTED));
+    var cx = FlxG.width / 2;
+    ui(new EButton(cx - 112, top + 4, 30, 20, '|<', () -> setPlayhead(0), 'Go to the start (Home)'));
+    ui(new EButton(cx - 78, top + 4, 26, 20, '<', () -> setPlayhead(playhead - stepMs()), 'One step back (Left)'));
+    playButton = ui(new EButton(cx - 48, top + 2, 96, 24, 'PLAY', togglePlay, 'Play / pause (Space)'));
+    ui(new EButton(cx + 52, top + 4, 26, 20, '>', () -> setPlayhead(playhead + stepMs()), 'One step forward (Right)'));
+    tlTime = ui(EditorUI.text(cx + 84, top + 6, 170, '', 14, EditorUI.TEXT));
+    var rx = FlxG.width - 6.0;
+    var right:Array<{c:String, f:Void->Void, t:String}> = [
+      {c: 'Fit', f: fitTimeline, t: 'Show the whole song'}, {c: 'Zoom +', f: () -> zoomTimeline(1.4), t: 'Timeline zoom in (Ctrl + wheel)'},
+      {c: 'Zoom -', f: () -> zoomTimeline(1 / 1.4), t: 'Timeline zoom out (Ctrl + wheel)'}, {c: 'Snap: beat', f: cycleSnap, t: 'Snap to beat / step / off'}
+    ];
+    for (b in right)
+    {
+      var w = b.c.length * 9 + 14;
+      rx -= w;
+      var eb = ui(new EButton(rx, top + 4, w, 20, b.c, b.f, b.t));
+      if (b.c.startsWith('Snap')) snapButton = eb;
+      rx -= 3;
+    }
+    tlInfo = ui(EditorUI.text(cx + 250, top + 7, rx - cx - 256, '', 11, EditorUI.MUTED));
     tlBmp = new BitmapData(FlxG.width, TL_H - HEAD, true, 0);
     tlGrid = ui(new FlxSprite(0, top + HEAD).loadGraphic(tlBmp));
     for (i in 0...16)
@@ -257,8 +291,21 @@ class EventSystemState extends GoldenEditorState
       var t = ui(EditorUI.text(22, top + HEAD + RULER + i * ROW - 1, NAME_W - 26, '', 10, EditorUI.TEXT));
       tlNames.push(t);
     }
+    for (i in 0...48)
+    {
+      var lt = ui(EditorUI.text(0, 0, 60, '', 9, 0xFF16121C));
+      lt.wordWrap = false;
+      lt.visible = false;
+      tlClips.push(lt);
+    }
     for (i in 0...30)
       tlRuler.push(ui(EditorUI.text(0, top + HEAD + 1, 60, '', 9, EditorUI.MUTED)));
+
+    // Preview view controls (bottom-right corner of the preview)
+    var pr = FlxG.width - rightW - 6.0, pb = previewTop + previewH - 26.0;
+    ui(new EButton(pr - 26, pb, 26, 20, '+', () -> camWorld.zoom = Math.min(8, camWorld.zoom * 1.2), 'Zoom the preview in (wheel)'));
+    ui(new EButton(pr - 56, pb, 26, 20, '-', () -> camWorld.zoom = Math.max(0.1, camWorld.zoom / 1.2), 'Zoom the preview out (wheel)'));
+    ui(new EButton(pr - 140, pb, 80, 20, 'Game view', fitPreview, 'Frame the preview like the game camera (F)'));
 
     host = new PreviewFxHost(this);
     loadSong(songId, difficulty);
@@ -271,8 +318,25 @@ class EventSystemState extends GoldenEditorState
     golden.GoldenPlayOverrides.clear();
   }
 
+  /** The stage preview can be zoomed (wheel, Ctrl +/-) and panned (right/middle drag or Space + drag). */
   override public function mouseInWorkspace():Bool
-    return false; // the preview is fixed (no pan/zoom); the timeline has its own zoom
+  {
+    var p = FlxG.mouse.getViewPosition(camUI);
+    var r = p.x > leftW && p.x < FlxG.width - rightW && p.y > previewTop && p.y < previewTop + previewH && p.y < tlTop();
+    p.put();
+    return r;
+  }
+
+  /** Back to the gameplay framing (stage zoom, between the player and the opponent). */
+  function fitPreview():Void
+  {
+    if (stage == null) return;
+    var bfp = stage.getBoyfriend(), dad = stage.getDad();
+    if (bfp != null && dad != null)
+      camWorld.focusOn(new flixel.math.FlxPoint((bfp.cameraFocusPoint.x + dad.cameraFocusPoint.x) / 2, (bfp.cameraFocusPoint.y + dad.cameraFocusPoint.y) / 2));
+    camWorld.zoom = (FlxG.width - leftW - rightW) / FlxG.width * stage.camZoom;
+    trace('[GOLDEN EDITOR] Event System: preview fit to the game view');
+  }
 
   // ---- song loading ------------------------------------------------------------------------------
 
@@ -501,9 +565,41 @@ class EventSystemState extends GoldenEditorState
 
   // ---- browser -----------------------------------------------------------------------------------
 
+  static final TABS:Array<String> = ['All', 'Camera', 'Screen FX', 'Text & Images', 'Characters', 'Audio & Scripts', 'Presets'];
+
+  var tab:String = 'All';
+  var tabButtons:Map<String, EButton> = [];
+
+  function setTab(t:String):Void
+  {
+    tab = t;
+    for (k => b in tabButtons)
+      b.toggled = k == t;
+    rebuildBrowser();
+    trace('[GOLDEN EDITOR] Event System: tab "$t"');
+  }
+
+  static function tabFor(folder:String):String
+  {
+    return switch (folder)
+    {
+      case 'Effects/Camera movement': 'Camera';
+      case 'Effects/Screen effects' | 'Color grades': 'Screen FX';
+      case 'Effects/Images & text' | 'Text styles': 'Text & Images';
+      case 'Effects/Characters & gameplay' | 'Characters & stage': 'Characters';
+      case 'Effects/Audio & scripts' | 'Scripts': 'Audio & Scripts';
+      default: 'Presets';
+    }
+  }
+
   function rebuildBrowser():Void
   {
     var items:Array<BrowserItem> = [];
+    if (!cutsceneMode)
+    {
+      items.push({folder: 'Characters & stage', label: 'Add extra character', data: {kind: 'addchar'}});
+      items.push({folder: 'Characters & stage', label: 'Add stage prop (image)', data: {kind: 'addprop'}});
+    }
     for (t in FxModel.CATALOG)
       items.push({folder: 'Effects/' + t.category, label: t.title, data: {kind: 'fx', type: t.type}});
     for (pr in FxModel.PRESETS)
@@ -525,6 +621,7 @@ class EventSystemState extends GoldenEditorState
     for (name in customPresetNames())
       items.push({folder: 'My presets', label: name, data: {kind: 'mypreset', name: name}});
     items.push({folder: 'Scripts', label: 'Open Script Editor', data: {kind: 'scripteditor'}});
+    if (tab != 'All') items = items.filter(it -> tabFor(it.folder) == tab);
     browser.setItems(items);
   }
 
@@ -553,6 +650,19 @@ class EventSystemState extends GoldenEditorState
     var added:Array<Fx> = [];
     switch (d.kind)
     {
+      case 'addchar':
+        selFx = null;
+        selNotes = [];
+        selEvent = null;
+        addExtraCharacter();
+        return;
+      case 'addprop':
+        selFx = null;
+        selNotes = [];
+        selEvent = null;
+        inspectorDirty = true;
+        notify('Type the image name under "Stage props" (right), then press Add prop.');
+        return;
       case 'fx':
         var f = FxModel.create(d.type, at);
         if (f != null) added.push(f);
@@ -927,6 +1037,53 @@ class EventSystemState extends GoldenEditorState
     tlDirty = true;
   }
 
+  var playButton:EButton;
+  var snapButton:EButton;
+  var tlClips:Array<flixel.text.FlxText> = [];
+  var clipLabel:Int = 0;
+
+  static final TRACK_COLORS:Map<String, Int> = [
+    'Camera' => 0xFF5CA8FF, 'Zoom' => 0xFF4FD1C5, 'Shake' => 0xFFFF9F43, 'Flash' => 0xFFE8E4F0, 'Color' => 0xFFB07CFF,
+    'Screen FX' => 0xFFFF7CE0, 'Overlays' => 0xFF7CD67C, 'Text' => 0xFFFFC83D, 'Characters' => 0xFFFF6B6B,
+    'Note Layout' => 0xFF5CE1FF, 'Audio' => 0xFF5CFF8A, 'Scripts' => 0xFFA0A0B0
+  ];
+  var tlTime:flixel.text.FlxText;
+
+  function fitTimeline():Void
+  {
+    pps = Math.max(10, Math.min(1200, (FlxG.width - NAME_W - 20) / Math.max(1, songLength / 1000)));
+    scrollMs = 0;
+    tlDirty = true;
+  }
+
+  /** Split the selected effect (with a duration) in two at the playhead. */
+  function splitSelection():Void
+  {
+    var f = selFx;
+    if (f == null)
+    {
+      notify('Select an effect on the timeline first.');
+      return;
+    }
+    if (trackInfo(f.track).locked) return lockedMsg(f.track);
+    if (f.duration <= 0 || playhead <= f.time || playhead >= f.time + f.duration)
+    {
+      notify('Move the playhead inside the selected effect (it needs a duration).', 0xFFFFB347);
+      return;
+    }
+    var c = FxModel.clone(f);
+    c.id = FxModel.newId();
+    c.time = playhead;
+    c.duration = f.time + f.duration - playhead;
+    f.duration = playhead - f.time;
+    fx.effects.push(c);
+    FxModel.sortEffects(fx);
+    selFx = c;
+    changed();
+    inspectorDirty = true;
+    trace('[GOLDEN EDITOR] Event System: split ${f.type} at ${Math.round(playhead)} ms');
+  }
+
   function zoomTimeline(k:Float):Void
   {
     pps = Math.max(10, Math.min(1200, pps * k));
@@ -1056,6 +1213,8 @@ class EventSystemState extends GoldenEditorState
 
   // ---- inspector ---------------------------------------------------------------------------------
 
+  static var showAdvanced:Bool = false;
+
   function rebuildInspector():Void
   {
     inspectorDirty = false;
@@ -1070,8 +1229,6 @@ class EventSystemState extends GoldenEditorState
       inspector.addNumber('Start (ms)', () -> f.time, v -> editFx(() -> f.time = Math.max(0, v)), 10);
       inspector.addNote('= beat ${Math.round(f.time / beatMs() * 100) / 100}, step ${Math.round(f.time / stepMs())}');
       inspector.addNumber('Duration (ms)', () -> f.duration, v -> editFx(() -> f.duration = Math.max(0, v)), 50);
-      inspector.addChoice('Easing', () -> FxModel.EASES, () -> f.ease, v -> editFx(() -> f.ease = v));
-      inspector.addToggle('Enabled', () -> f.enabled != false, v -> editFx(() -> f.enabled = v));
       if (ti != null) for (p in ti.params)
       {
         var name = p.name;
@@ -1089,15 +1246,27 @@ class EventSystemState extends GoldenEditorState
               v -> editFx(() -> Reflect.setField(f.params, name, v)));
         }
       }
-      inspector.addText('Preset name', () -> presetName, v -> presetName = v);
-      inspector.addButtons([{caption: 'Save as preset', fn: () -> saveAsPreset(presetName), tooltip: 'Reusable in any song (My presets)'}]);
       inspector.addButtons([
         {caption: 'Preview', fn: () -> previewOne(f), tooltip: 'Play this effect now in the preview'},
         {caption: 'Duplicate', fn: duplicateSelection}, {caption: 'Delete', fn: deleteSelection}
       ]);
-      if (ti?.native != null && ti.native != 'golden-lua') inspector.addButtons([
-        {caption: 'Convert to chart event', fn: () -> convertToChartEvent(f), tooltip: 'Move it into the chart as the FNF "${ti.native}" event'}
-      ]);
+      inspector.addText('Preset name', () -> presetName, v -> presetName = v);
+      inspector.addButtons([{caption: 'Save as preset', fn: () -> saveAsPreset(presetName), tooltip: 'Reusable in any song (My presets)'}]);
+      inspector.addToggle('Show advanced settings', () -> showAdvanced, v ->
+      {
+        showAdvanced = v;
+        inspectorDirty = true;
+      });
+      if (showAdvanced)
+      {
+        inspector.addHeader('Advanced');
+        inspector.addChoice('Easing', () -> FxModel.EASES, () -> f.ease, v -> editFx(() -> f.ease = v));
+        inspector.addToggle('Enabled', () -> f.enabled != false, v -> editFx(() -> f.enabled = v));
+        inspector.addNote('Track: ${f.track}. Effect id: ${f.id}');
+        if (ti?.native != null && ti.native != 'golden-lua') inspector.addButtons([
+          {caption: 'Convert to chart event', fn: () -> convertToChartEvent(f), tooltip: 'Move it into the chart as the FNF "${ti.native}" event'}
+        ]);
+      }
       return;
     }
     if (selNotes.length > 0)
@@ -1136,6 +1305,11 @@ class EventSystemState extends GoldenEditorState
       return;
     }
     // Song panel
+    if (!cutsceneMode)
+    {
+      inspector.addHeader('How to');
+      inspector.addNote('1. Pick a tab on the left (Camera, Screen FX, Text...).\n2. Click an effect to add it at the red playhead, or drag it onto the timeline.\n3. Click it on the timeline to change it here.\n4. Space plays the preview; Bot Preview plays the real game.');
+    }
     inspector.addHeader('Song');
     inspector.addChoice('Song', () -> SongRegistry.instance.listEntryIds(), () -> songId, v -> confirmThen(() -> loadSong(v, difficulty)));
     inspector.addChoice('Difficulty', () ->
@@ -1178,6 +1352,21 @@ class EventSystemState extends GoldenEditorState
   }
 
   var newExtraChar:String = 'pico';
+
+  function addExtraCharacter():Void
+  {
+    if (fx.characters == null) fx.characters = [];
+    var cl:Array<Dynamic> = fx.characters;
+    editExtras(() ->
+    {
+      // Default spot: between the opponent and the player.
+      var bfp = stage?.getBoyfriend(), dad = stage?.getDad();
+      var x = (bfp != null && dad != null) ? (bfp.x + bfp.width / 2 + dad.x + dad.width / 2) / 2 : 600;
+      var y = bfp != null ? bfp.y + bfp.height : 800;
+      cl.push({id: newExtraChar, x: Math.round(x) + 0.0, y: Math.round(y) + 0.0, scale: 1.0, flipX: false, layer: 'behind', sings: 'none', start: 0.0, end: -1.0});
+      trace('[GOLDEN EDITOR] Event System: extra character "$newExtraChar" added');
+    });
+  }
   var newPropImage:String = '';
 
   /** Song panel: extra characters and stage props (saved with the effects, spawned by the game). */
@@ -1209,15 +1398,7 @@ class EventSystemState extends GoldenEditorState
     inspector.addButtons([
       {
         caption: 'Add character',
-        fn: () -> editExtras(() ->
-        {
-          // Default spot: between the opponent and the player.
-          var bfp = stage?.getBoyfriend(), dad = stage?.getDad();
-          var x = (bfp != null && dad != null) ? (bfp.x + bfp.width / 2 + dad.x + dad.width / 2) / 2 : 600;
-          var y = bfp != null ? bfp.y + bfp.height : 800;
-          cl.push({id: newExtraChar, x: Math.round(x) + 0.0, y: Math.round(y) + 0.0, scale: 1.0, flipX: false, layer: 'behind', sings: 'none', start: 0.0, end: -1.0});
-          trace('[GOLDEN EDITOR] Event System: extra character "$newExtraChar" added');
-        })
+        fn: addExtraCharacter
       }
     ]);
     inspector.addHeader('Stage props');
@@ -1355,6 +1536,7 @@ class EventSystemState extends GoldenEditorState
     tlDirty = false;
     var b = tlBmp;
     b.fillRect(b.rect, 0xFF1B1820);
+    clipLabel = 0;
     var w = FlxG.width;
     // ruler: beats and bars
     b.fillRect(new Rectangle(NAME_W, 0, w - NAME_W, RULER - 1), 0xFF2A2633);
@@ -1437,9 +1619,22 @@ class EventSystemState extends GoldenEditorState
           var x0 = msToX(f.time), x1 = msToX(f.time + Math.max(f.duration, 0));
           if (x1 < NAME_W || x0 > w) continue;
           var wpx = Math.max(4, x1 - x0);
-          var col = f == selFx ? 0xFFFFC83D : (f.enabled == false ? 0xFF4A4458 : 0xFFC9A040);
-          b.fillRect(new Rectangle(Math.max(NAME_W, x0), y + 1, wpx - Math.max(0, NAME_W - x0), ROW - 3), col);
-          b.fillRect(new Rectangle(Math.max(NAME_W, x0 + wpx - 2), y + 1, 2, ROW - 3), 0xFF8A6410);
+          // one colour per track (like clips in a video editor); selected = bright with a white edge
+          var base = TRACK_COLORS.get(name) ?? 0xFFC9A040;
+          var col = f.enabled == false ? 0xFF4A4458 : base;
+          var cx0 = Math.max(NAME_W, x0), cw = wpx - Math.max(0, NAME_W - x0);
+          if (f == selFx) b.fillRect(new Rectangle(cx0 - 1, y, cw + 2, ROW - 1), 0xFFFFFFFF);
+          b.fillRect(new Rectangle(cx0, y + 1, cw, ROW - 3), col);
+          b.fillRect(new Rectangle(Math.max(NAME_W, x0 + wpx - 2), y + 1, 2, ROW - 3), 0x66000000);
+          if (cw > 34 && clipLabel < tlClips.length)
+          {
+            var lt = tlClips[clipLabel++];
+            lt.text = FxModel.typeInfo(f.type)?.title ?? f.type;
+            lt.x = cx0 + 3;
+            lt.y = tlTop() + HEAD + y;
+            lt.fieldWidth = cw - 5;
+            lt.visible = true;
+          }
         }
       }
       EditorUI.mapLog('track:$name', NAME_W, tlTop() + HEAD + y, w - NAME_W, ROW);
@@ -1448,8 +1643,11 @@ class EventSystemState extends GoldenEditorState
     // playhead
     var px = msToX(playhead);
     if (px >= NAME_W && px < w) b.fillRect(new Rectangle(px - 1, 0, 2, b.height), 0xFFFF5C5C);
-    tlInfo.text = '${songId} [$difficulty]  ${FxModel.fmtTime(playhead)}  beat ${Math.floor(playhead / beatMs())}  step ${Math.floor(playhead / stepMs())}  '
-      + '${Math.round(bpm)} BPM  snap: $snap' + (playing ? '  PLAYING' : '');
+    tlTime.text = '${FxModel.fmtTime(playhead)} / ${FxModel.fmtTime(songLength)}';
+    for (i in clipLabel...tlClips.length)
+      tlClips[i].visible = false;
+    tlInfo.text = 'beat ${Math.floor(playhead / beatMs())}  ${Math.round(bpm)} BPM';
+    if (snapButton.caption != 'Snap: $snap') snapButton.setCaption('Snap: $snap');
     EditorUI.mapLog('timeline:ruler', NAME_W, tlTop() + HEAD, w - NAME_W, RULER);
   }
 
@@ -1602,7 +1800,8 @@ class EventSystemState extends GoldenEditorState
     if (!ctrl && FlxG.keys.justPressed.LEFT) setPlayhead(playhead - stepMs());
     if (!ctrl && FlxG.keys.justPressed.RIGHT) setPlayhead(playhead + stepMs());
     if (FlxG.keys.justPressed.HOME) setPlayhead(0);
-    if (FlxG.keys.justPressed.ESCAPE) {}
+    if (!ctrl && FlxG.keys.justPressed.S) splitSelection();
+    if (!ctrl && FlxG.keys.justPressed.F) fitPreview();
     if (selNotes.length > 0 && (FlxG.keys.justPressed.UP || FlxG.keys.justPressed.DOWN))
     {
       var dir = FlxG.keys.justPressed.UP ? -1 : 1;
@@ -1614,6 +1813,7 @@ class EventSystemState extends GoldenEditorState
   {
     super.update(elapsed);
     if (leaving) return;
+    if (playButton != null && playButton.caption != (playing ? 'PAUSE' : 'PLAY')) playButton.setCaption(playing ? 'PAUSE' : 'PLAY');
     if (subState == null && armed) timelineMouse();
     if (playing && cutsceneMode)
     {

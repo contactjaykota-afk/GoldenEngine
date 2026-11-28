@@ -80,7 +80,17 @@ Animate characters from separate body-part PNGs, without Adobe Animate.
   nextFrame, firstFrame, lastFrame, key, deleteKey, onion, layerUp, layerDown, rotLeft, rotRight, focus).
 
 ## Event System (replaces the Camera Editor)
-Visual song editing on a timeline, played by the real game.
+Visual song editing on a timeline, played by the real game, laid out like a simple video editor:
+effects on the left (tabs **All / Camera / Screen FX / Text & Images / Characters / Audio & Scripts /
+Presets**), the stage preview in the middle, the selected item's settings on the right and the timeline
+at the bottom with its toolbar: **Undo, Redo, Split** (S: cuts the selected clip in two at the playhead),
+**Dup, Del, +Event** on the left; start / step back / **PLAY-PAUSE** / step forward and the time
+(`current / length`) in the middle; **Snap** (beat/step/off), **Zoom -/+** and **Fit** (whole song) on
+the right. Clips are coloured per track and show their names. The preview zooms with the mouse wheel
+(or its **- / +** buttons), pans with right/middle drag or Space + drag, and **Game view** (F) frames it
+like the game camera. Effect settings show the common options first; *Show advanced settings* reveals
+easing, enable/disable and *Convert to chart event*. With nothing selected the panel starts with a short
+*How to*.
 
 - Pick the song/difficulty in the properties (nothing selected). Its chart (notes, sustains, FNF
   events), characters and stage load; the preview shows the real stage and characters.
