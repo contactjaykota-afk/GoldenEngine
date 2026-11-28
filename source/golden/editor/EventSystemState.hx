@@ -1335,7 +1335,7 @@ class EventSystemState extends GoldenEditorState
     inspector.addNote('${notes().length} notes, ${events().length} chart events, ${fx.effects.length} effects. ${Math.round(bpm)} BPM.');
     inspector.addNote('Characters: ' + [for (k => c in chars) '$k=${c.characterId}'].join(', '));
     if (!cutsceneMode) inspectExtras();
-    inspector.addHeader('Tracks');
+    inspector.addHeader('Tracks', true);
     inspector.addNote('Original notes and chart events start locked. Click a lock in the timeline (or here) to edit them.');
     for (name in ['Player notes', 'Opponent notes', 'Chart events'].concat(FxModel.TRACKS))
     {
@@ -1347,7 +1347,7 @@ class EventSystemState extends GoldenEditorState
         trace('[GOLDEN EDITOR] Event System: track "$name" ${v ? "locked" : "unlocked"}');
       });
     }
-    inspector.addHeader('Saved into');
+    inspector.addHeader('Saved into', true);
     inspector.addNote('Effects: mods/<mod>/data/golden/events/$songId.json\nChart edits: mods/<mod>/data/songs/$songId/$songId-chart.json (the original is untouched).');
   }
 

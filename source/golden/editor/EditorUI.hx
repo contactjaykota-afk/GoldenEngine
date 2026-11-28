@@ -30,6 +30,12 @@ class EditorUI
 
   static var mapEnabled:Null<Bool> = null;
 
+  public static function uiMapOn():Bool
+  {
+    if (mapEnabled == null) mapEnabled = #if sys Sys.getEnv('GOLDEN_UI_MAP') == '1' #else false #end;
+    return mapEnabled;
+  }
+
   public static function mapLog(id:String, x:Float, y:Float, w:Float, h:Float):Void
   {
     if (mapEnabled == null) mapEnabled = #if sys Sys.getEnv('GOLDEN_UI_MAP') == '1' #else false #end;
@@ -365,7 +371,8 @@ class Inspector extends FlxSpriteGroup
    */
   public function addHeader(title:String, startFolded:Bool = false):Void
   {
-    if (startFolded && !collapsed.exists(title)) collapsed.set(title, true);
+    // (automated UI runs, GOLDEN_UI_MAP=1, start everything unfolded so tests reach every control)
+    if (startFolded && !collapsed.exists(title) && (!EditorUI.uiMapOn() #if sys || Sys.getEnv('GOLDEN_UI_FOLD') == '1' #end)) collapsed.set(title, true);
     var g = new FlxSpriteGroup();
     g.add(EditorUI.rect(0, 2, pw, 22, EditorUI.PANEL2));
     var folded = collapsed.get(title) == true;

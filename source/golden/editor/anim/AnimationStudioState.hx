@@ -1106,7 +1106,7 @@ class AnimationStudioState extends GoldenEditorState
     }
     else
     {
-      inspector.addHeader('Generate a character');
+      inspector.addHeader('Generate a character', true);
       inspector.addNote('Make a new character from generated body parts in these colours (Presets > Generate a new character).');
       inspector.addText('Skin colour', () -> genSkin, v -> genSkin = v.trim());
       inspector.addText('Clothes colour', () -> genClothes, v -> genClothes = v.trim());
@@ -1221,7 +1221,7 @@ class AnimationStudioState extends GoldenEditorState
       }
     }
 
-    inspector.addHeader('Onion skin');
+    inspector.addHeader('Onion skin', true);
     inspector.addToggle('Onion skin', () -> onion, v ->
     {
       onion = v;
@@ -1248,7 +1248,7 @@ class AnimationStudioState extends GoldenEditorState
     inspector.addNumber('Brush size', () -> brushSize, v -> brushSize = Std.int(v), 1, 1, 64);
     inspector.addButtons([{caption: 'Undo stroke', fn: undoStroke, tooltip: 'Paint strokes have their own undo'}]);
 
-    inspector.addHeader('Sprite sheet export');
+    inspector.addHeader('Sprite sheet export', true);
     inspector.addNumber('Frame spacing (px)', () -> RigExport.spacing, v -> RigExport.spacing = Std.int(v), 1, 0, 32);
     inspector.addToggle('Replace original', () -> appendReplace, v -> appendReplace = v);
     inspector.addNote('Add to existing: pick a Sparrow PNG (XML next to it). Replace = overwrite after a timestamped .bak backup; off = write <name>-golden.png/.xml.');
