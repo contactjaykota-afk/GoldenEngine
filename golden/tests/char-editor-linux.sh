@@ -17,7 +17,7 @@ itop; iclick "button:Colour from icon"; wait_for "health colour from icon #" 1 5
 read cx cy <<<"640 420"; drag 640 420 670 430; wait_for "Character Editor: moved to offset" 1 5; check "dragging the character changes its offset" $?
 click "button:New"; wait_for 'Character Editor: tab "New"' 1 5; check "New tab" $?
 iclick "field:New character id"; combo ctrl+a; typetext "mybf"; key Return; sleep 0.3
-iclick "button:Choose sprite sheet..."; dialog_path "Character sprite sheet" "$SHEET/mybf.png"
+iclick "button:Choose sprite sheet..."; sleep 0.8; key y; dialog_path "Character sprite sheet" "$SHEET/mybf.png"
 wait_for 'Character Editor: new character "mybf"' 1 30; check "a new character is made from a Sparrow sheet" $?
 clean_log | grep 'new character "mybf"' | grep -q "idle" && clean_log | grep 'new character "mybf"' | grep -q "singLEFT"; check "animations are named from the prefixes (idle, singLEFT...)" $?
 wait_for 'Character Editor: opened "mybf"' 1 15; check "the new character opens in the editor" $?

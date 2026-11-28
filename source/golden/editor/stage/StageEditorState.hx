@@ -119,12 +119,12 @@ class StageEditorState extends GoldenEditorState
     bx += 14;
     for (c in CHARS)
     {
-      ui(new EButton(bx, by + 24, 70, 22, 'Focus ' + (c == 'bf' ? 'BF' : (c == 'dad' ? 'Opp' : 'GF')), () ->
+      ui(new EButton(bx, by + 24, 88, 22, 'Focus ' + (c == 'bf' ? 'BF' : (c == 'dad' ? 'Opp' : 'GF')), () ->
       {
         cameraTarget = c;
         setCameraView(true);
       }, 'Preview the gameplay camera on ${CHAR_LABEL.get(c)}'));
-      bx += 74;
+      bx += 92;
     }
     ui(new EButton(bx, by + 24, 26, 22, '-', () -> zoomView(1 / 1.2), 'Zoom out (wheel)'));
     ui(new EButton(bx + 30, by + 24, 26, 22, '+', () -> zoomView(1.2), 'Zoom in (wheel)'));

@@ -251,7 +251,13 @@ private typedef InspectorRow =
   h:Float,
   ?refresh:Void->Void,
   ?id:String,
-  ?rel:Array<{dx:Float, dy:Float, w:Float, h:Float, id:String}>
+  ?rel:Array<{dx:Float, dy:Float, w:Float, h:Float, id:String}>,
+  /** Section (header title) the row belongs to; headers have `header` set. */
+  ?section:String,
+  ?header:String,
+  /** Tooltip shown when the mouse is over the row's label. */
+  ?tip:String,
+  ?labelW:Float
 }
 
 /**
@@ -284,6 +290,49 @@ class Inspector extends FlxSpriteGroup
   public static function fmt(v:Float):String
     return Std.string(Math.round(v * 1000) / 1000);
 
+  /**
+   * Plain-language names for technical labels (the technical name stays in the tooltip, and in the UI map
+   * ids, so nothing that refers to a control changes).
+   */
+  static final FRIENDLY:Array<{r:EReg, to:String, why:String}> = [
+    {r: ~/^(.*)\bAlpha\b(.*)$/, to: '$1Transparency$2', why: 'how see-through it is (0 = invisible, 1 = solid)'},
+    {r: ~/^(.*)\bScroll ([XY])$/, to: '$1Background movement $2', why: 'how much it moves when the camera moves (0 = stays still, 1 = normal, less = far away)'},
+    {r: ~/^(#\d+ )Scroll$/, to: '$1Background movement', why: 'how much it moves with the camera (scroll factor)'},
+    {r: ~/^Pivot ([XY])$/, to: 'Rotation point $1', why: 'the point it turns and scales around (pivot)'},
+    {r: ~/^Tween \(key at frame\)$/, to: 'Smooth animation (from this key)', why: 'how it moves to the next key: linear, ease in/out, bounce... or hold (tween / easing)'},
+    {r: ~/^Easing$/, to: 'Motion style (easing)', why: 'how the movement speeds up and slows down'},
+    {r: ~/^Anim offset ([XY])$/, to: 'Animation position fix $1', why: 'moves this animation so it lines up with the others (animation offset)'},
+    {r: ~/^Offset ([XY])$/, to: 'Position fix $1', why: 'moves the whole character (offset)'},
+    {r: ~/^FPS$/, to: 'Speed (frames per second)', why: 'frames per second'},
+    {r: ~/^Frame indices$/, to: 'Frames to use', why: 'frame indices, e.g. 0,1,2,3 (empty = all frames)'},
+    {r: ~/^Prefix$/, to: 'Frame name (prefix)', why: 'the frame name in the sprite sheet XML, without its number (prefix)'},
+    {r: ~/^Blend$/, to: 'Mix mode (blend)', why: 'how it mixes with what is behind it (blend mode)'},
+    {r: ~/^Sing time$/, to: 'Sing hold time', why: 'how long the sing pose holds before going back to idle (steps)'},
+    {r: ~/^Pixel(.*)$/, to: 'Pixel art$1', why: 'turns off smoothing (antialiasing) for pixel art'}
+  ];
+
+  public static function friendly(label:String):{text:String, tip:Null<String>}
+  {
+    for (f in FRIENDLY)
+      if (f.r.match(label)) return {text: f.r.replace(label, f.to), tip: '$label: ${f.why}'};
+    return {text: label, tip: null};
+  }
+
+  /** Collapsed sections, remembered while the game runs (by header title). */
+  static var collapsed:Map<String, Bool> = [];
+
+  var currentSection:Null<String> = null;
+  var hoverTip:Null<String> = null;
+
+  /** Label of a row: friendly name, wraps if long (the row grows to fit). */
+  function labelRow(g:FlxSpriteGroup, text:String):{h:Float, tip:Null<String>}
+  {
+    var f = friendly(text);
+    var t = EditorUI.text(8, 4, labelW - 8, f.text, 13, EditorUI.MUTED);
+    g.add(t);
+    return {h: Math.max(26, t.height + 8), tip: f.tip};
+  }
+
   public function clearRows():Void
   {
     EditorUI.mapLog('inspector:cleared', 0, 0, 0, 0);
@@ -294,32 +343,41 @@ class Inspector extends FlxSpriteGroup
     }
     rows = [];
     contentH = 0;
+    currentSection = null;
     // (scroll position is kept across rebuilds; clamped in update() once the rows exist)
   }
 
-  function addRow(g:FlxSpriteGroup, h:Float, ?refresh:Void->Void, ?rel:Array<{dx:Float, dy:Float, w:Float, h:Float, id:String}>):Void
+  function addRow(g:FlxSpriteGroup, h:Float, ?refresh:Void->Void, ?rel:Array<{dx:Float, dy:Float, w:Float, h:Float, id:String}>, ?tip:String,
+      ?header:String):Void
   {
     EButton.suppressLog = false;
     g.scrollFactor.set();
-    rows.push({group: g, h: h, refresh: refresh, rel: rel});
+    rows.push({group: g, h: h, refresh: refresh, rel: rel, section: header != null ? null : currentSection, header: header, tip: tip, labelW: labelW});
     add(g);
     g.cameras = cameras;
     contentH += h;
     layout();
   }
 
-  public function addHeader(title:String):Void
+  /**
+   * Section header; click it to fold / unfold the section. `startFolded`: an advanced section that starts
+   * folded the first time it is shown.
+   */
+  public function addHeader(title:String, startFolded:Bool = false):Void
   {
+    if (startFolded && !collapsed.exists(title)) collapsed.set(title, true);
     var g = new FlxSpriteGroup();
     g.add(EditorUI.rect(0, 2, pw, 22, EditorUI.PANEL2));
-    g.add(EditorUI.text(8, 5, pw - 16, title.toUpperCase(), 13, EditorUI.ACCENT));
-    addRow(g, 28);
+    var folded = collapsed.get(title) == true;
+    g.add(EditorUI.text(8, 5, pw - 16, (folded ? '+ ' : '- ') + title.toUpperCase(), 13, EditorUI.ACCENT));
+    currentSection = title;
+    addRow(g, 28, null, [{dx: 0, dy: 2, w: pw, h: 22, id: 'header:$title'}], folded ? 'Click to show this section' : 'Click to fold this section', title);
   }
 
   public function addNote(str:String, color:FlxColor = EditorUI.MUTED):FlxText
   {
     var g = new FlxSpriteGroup();
-    var t = EditorUI.text(8, 2, pw - 16, str, 12, color);
+    var t = EditorUI.text(8, 2, pw - 16, str, 13, color);
     g.add(t);
     addRow(g, t.height + 6);
     return t;
@@ -328,11 +386,11 @@ class Inspector extends FlxSpriteGroup
   public function addText(label:String, get:Void->String, set:String->Void):EField
   {
     var g = new FlxSpriteGroup();
-    g.add(EditorUI.text(8, 4, labelW - 8, label, 13, EditorUI.MUTED));
+    var lb = labelRow(g, label);
     var f = new EField(labelW, 1, pw - labelW - 8, get());
     f.onCommit = v -> set(v);
     g.add(f);
-    addRow(g, 26, () -> f.text = get(), [{dx: labelW, dy: 1, w: pw - labelW - 8, h: 20, id: 'field:$label'}]);
+    addRow(g, lb.h, () -> f.text = get(), [{dx: labelW, dy: 1, w: pw - labelW - 8, h: 20, id: 'field:$label'}], lb.tip);
     return f;
   }
 
@@ -340,7 +398,7 @@ class Inspector extends FlxSpriteGroup
   {
     EButton.suppressLog = true;
     var g = new FlxSpriteGroup();
-    g.add(EditorUI.text(8, 4, labelW - 8, label, 13, EditorUI.MUTED));
+    var lb = labelRow(g, label);
     var fw = pw - labelW - 8 - 52;
     var f = new EField(labelW, 1, fw, fmt(get()));
     function apply(v:Float)
@@ -358,11 +416,11 @@ class Inspector extends FlxSpriteGroup
     g.add(f);
     g.add(minus);
     g.add(plus);
-    addRow(g, 26, () -> f.text = fmt(get()), [
+    addRow(g, lb.h, () -> f.text = fmt(get()), [
       {dx: labelW, dy: 1, w: fw, h: 20, id: 'field:$label'},
       {dx: labelW + fw + 4, dy: 1, w: 22, h: 20, id: 'button:$label -'},
       {dx: labelW + fw + 28, dy: 1, w: 22, h: 20, id: 'button:$label +'}
-    ]);
+    ], lb.tip);
     return f;
   }
 
@@ -370,7 +428,7 @@ class Inspector extends FlxSpriteGroup
   {
     EButton.suppressLog = true;
     var g = new FlxSpriteGroup();
-    g.add(EditorUI.text(8, 4, labelW - 8, label, 13, EditorUI.MUTED));
+    var lb = labelRow(g, label);
     var b:EButton = null;
     b = new EButton(labelW, 1, 70, 20, get() ? 'ON' : 'OFF', () ->
     {
@@ -380,11 +438,11 @@ class Inspector extends FlxSpriteGroup
     });
     b.toggled = get();
     g.add(b);
-    addRow(g, 26, () ->
+    addRow(g, lb.h, () ->
     {
       b.setCaption(get() ? 'ON' : 'OFF');
       b.toggled = get();
-    }, [{dx: labelW, dy: 1, w: 70, h: 20, id: 'toggle:$label'}]);
+    }, [{dx: labelW, dy: 1, w: 70, h: 20, id: 'toggle:$label'}], lb.tip);
     return b;
   }
 
@@ -393,7 +451,7 @@ class Inspector extends FlxSpriteGroup
   {
     EButton.suppressLog = true;
     var g = new FlxSpriteGroup();
-    g.add(EditorUI.text(8, 4, labelW - 8, label, 13, EditorUI.MUTED));
+    var lb = labelRow(g, label);
     var vw = pw - labelW - 8 - 48;
     var valueText = EditorUI.text(labelW + 24, 4, vw, get(), 13, EditorUI.TEXT);
     valueText.alignment = CENTER;
@@ -411,10 +469,10 @@ class Inspector extends FlxSpriteGroup
     g.add(valueText);
     g.add(new EButton(labelW, 1, 22, 20, '<', () -> step(-1)));
     g.add(new EButton(labelW + 26 + vw, 1, 22, 20, '>', () -> step(1)));
-    addRow(g, 26, () -> valueText.text = get(), [
+    addRow(g, lb.h, () -> valueText.text = get(), [
       {dx: labelW, dy: 1, w: 22, h: 20, id: 'button:$label <'},
       {dx: labelW + 26 + vw, dy: 1, w: 22, h: 20, id: 'button:$label >'}
-    ]);
+    ], lb.tip);
   }
 
   /** One or more buttons on a row, sharing the width. */
@@ -446,8 +504,16 @@ class Inspector extends FlxSpriteGroup
   function layout():Void
   {
     var yy = 4 - scrollY;
+    var total = 0.0;
     for (r in rows)
     {
+      var folded = r.section != null && collapsed.get(r.section) == true;
+      if (folded)
+      {
+        r.group.visible = false;
+        r.group.active = false;
+        continue;
+      }
       r.group.x = x;
       r.group.y = y + yy;
       var inside = yy >= -2 && yy + r.h <= ph + 2;
@@ -456,7 +522,27 @@ class Inspector extends FlxSpriteGroup
       if (inside && r.rel != null) for (e in r.rel)
         EditorUI.mapLog(e.id, x + e.dx, y + yy + e.dy, e.w, e.h);
       yy += r.h;
+      total += r.h;
     }
+    contentH = total;
+  }
+
+  /** Fold / unfold a section by its header title. */
+  public function toggleSection(title:String):Void
+  {
+    collapsed.set(title, collapsed.get(title) != true);
+    // redraw the header's +/- sign
+    for (r in rows)
+      if (r.header == title)
+        for (m in r.group.members)
+          if (Std.isOfType(m, FlxText))
+          {
+            var t:FlxText = cast m;
+            t.text = (collapsed.get(title) ? '+ ' : '- ') + title.toUpperCase();
+          }
+    EditorUI.mapLog('inspector:layout', 0, 0, 0, 0);
+    layout();
+    trace('[GOLDEN EDITOR] Section "$title" ${collapsed.get(title) ? "folded" : "shown"}');
   }
 
   override function update(elapsed:Float):Void
@@ -467,6 +553,41 @@ class Inspector extends FlxSpriteGroup
       scrollY = maxScroll;
       EditorUI.mapLog('inspector:layout', 0, 0, 0, 0);
       layout();
+    }
+    // header click = fold; label hover = tooltip with the technical name
+    if (EditorUI.mouseOver(camera, x, y, pw, ph))
+    {
+      var m = FlxG.mouse.getViewPosition(camera);
+      var tip:Null<String> = null;
+      for (r in rows)
+      {
+        if (!r.group.visible) continue;
+        var ry = r.group.y;
+        if (m.y < ry || m.y >= ry + r.h) continue;
+        if (r.header != null)
+        {
+          if (FlxG.mouse.justPressed)
+          {
+            toggleSection(r.header);
+            break;
+          }
+          tip = r.tip;
+        }
+        else if (r.tip != null && m.x < x + (r.labelW ?? labelW)) tip = r.tip;
+        break;
+      }
+      m.put();
+      if (tip != hoverTip)
+      {
+        if (hoverTip != null) EditorTooltip.hide(hoverTip);
+        if (tip != null) EditorTooltip.show(tip);
+        hoverTip = tip;
+      }
+    }
+    else if (hoverTip != null)
+    {
+      EditorTooltip.hide(hoverTip);
+      hoverTip = null;
     }
     if (FlxG.mouse.wheel != 0 && EditorUI.mouseOver(camera, x, y, pw, ph) && contentH > ph)
     {
