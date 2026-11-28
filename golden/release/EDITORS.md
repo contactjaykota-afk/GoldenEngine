@@ -3,7 +3,7 @@
 Open them from **Main menu → Editors** (Developer Mode; you are asked to turn it on). The Editors list
 groups them by what they are for: **Characters and Art** (Character Editor, Animation Studio, Note Skin
 Editor), **Level and Gameplay** (Stage Editor, Chart Editor, Event System, Cutscene Editor), **Story and
-Presentation** (Week, Game Over and Main Menu editors) and **Development** (Script Editor, 3D Model
+Presentation** (Week, Song, Game Over and Main Menu editors) and **Development** (Script Editor, 3D Model
 Viewer, Mod Asset Manager, FNF's classic tools). Arrows move within and between the columns.
 
 Properties panels use plain names (Transparency, Background movement, Rotation point, Smooth animation,
@@ -236,6 +236,14 @@ copies a file there), retry music, death sound, background colour/image, camera 
 has a *Remove* button (back to FNF's). *New Setup* adds more setups; turn on **Per-song setups** and
 *Assign* them to songs. *Play Death* / *Retry* preview. Saved as `data/golden/gameover.json`, used by the
 real Game Over screen.
+
+## Song Editor
+How a song shows up in **Freeplay** and what it plays with: song name, artist, charter, album (Freeplay
+album art), star rating per difficulty, the list of difficulties, the Freeplay preview clip (start/end),
+player / opponent / girlfriend, stage and note style. The preview shows the name in FNF lettering with the
+album art and stars. Saving writes a copy of the song's metadata into the mod
+(`data/songs/<id>/<id>-metadata.json`; the original stays) and *Open Freeplay* shows it. New songs
+(audio + notes) are made in the Chart Editor (*New song* button); weeks in the Week Editor.
 
 ## Week Editor
 Story Mode weeks (`data/levels/<id>.json`): name, title graphic, background (colour or image), menu
