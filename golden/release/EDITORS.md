@@ -262,6 +262,22 @@ Chart Editor (with Golden: purple menubar + info panel, File → Import MIDI…,
 notes' sustain by one snap step (hold to repeat), **Shift+E** = extend by a beat, **Q** = shorten (never
 below zero); one undo step each), Stage Editor (FNF) and Offset Editor are FNF's own.
 
+## Script Editor
+Edit your mod's Lua and Haxe (HScript `.hxc`) scripts, JSON and XML inside the game; no other program is
+needed (you can still use one). File list on the left, tabs, line numbers, syntax highlighting, bracket
+matching, auto-indent, undo/redo.
+
+- **F1** explains the function under the cursor (every Golden Lua function and callback, with examples,
+  and the common HScript module callbacks). **Ctrl+Space** completes the word you are typing (press again
+  for the next suggestion).
+- **Ctrl+S** saves (with a backup in `mods/.trash/backups/`) and **checks the file**: Lua with the Lua
+  compiler, `.hxc` with the same HScript parser the game uses, JSON and XML; the line with the error is
+  shown in red and named in the status bar.
+- **Ctrl+F** find (Enter = next), **Ctrl+H** replace (Enter = next, Shift+Enter = all),
+  **Ctrl+Shift+F** search every script of the mod (**F4** jumps to each result).
+- **Ctrl+N** new file from a template, **F9** saves, reloads mods and plays a song (F9 again returns),
+  **Ctrl+R** reloads mods.
+
 ## Freeplay search
 In Freeplay press **Ctrl+F** (or F3): type to search (name, id or artist), Up/Down to choose a row,
 Left/Right to change *From* (all / base game / a mod) and *Sort* (week order / A-Z / recently played),

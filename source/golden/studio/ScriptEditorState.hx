@@ -64,6 +64,16 @@ class ScriptEditorState extends MusicBeatState
   var status:FlxText;
   var findField:FlxInputText;
   var findLabel:FlxText;
+  var replaceField:FlxInputText;
+  var replaceLabel:FlxText;
+  var helpBox:FlxText;
+  var helpBg:FlxSprite;
+  /** Line (1-based) with a syntax error after the last save, highlighted in red; -1 = none. */
+  var errorLine:Int = -1;
+  var errorFormat:FlxTextFormat;
+  var completion:{prefixStart:Int, list:Array<String>, index:Int, inserted:String} = null;
+  var searchHits:Array<{path:String, line:Int, pos:Int, len:Int}> = [];
+  var searchIndex:Int = -1;
   var highlightDirty:Bool = false;
   var highlightTimer:Float = 0;
   var lastUndoPush:Float = 0;
@@ -84,7 +94,8 @@ class ScriptEditorState extends MusicBeatState
     add(GoldenUI.panel(0, 0, FlxG.width, FlxG.height, 0xFF120E18));
     add(GoldenUI.text(12, 8, 600, 'GOLDEN STUDIO  -  Script Editor  -  $modDir', 20, GoldenUI.GOLD));
     add(GoldenUI.text(12, 34, FlxG.width - 24,
-      'F9 play  Ctrl+S save  Ctrl+Z/Y undo/redo  Ctrl+F find  Ctrl+N new  Ctrl+W close  Ctrl+Tab next  Ctrl+R reload mods  Esc back', 12, GoldenUI.MUTED));
+      'F1 help  Ctrl+Space complete  Ctrl+S save+check  Ctrl+F find  Ctrl+H replace  Ctrl+Shift+F search all (F4)  Ctrl+N new  F9 play  Esc back',
+      12, GoldenUI.MUTED));
 
     add(GoldenUI.panel(0, TOP - 4, TREE_W, FlxG.height - TOP - 24, 0xFF1A1522));
     treeText = GoldenUI.text(8, TOP, TREE_W - 12, '', 13);
@@ -118,6 +129,18 @@ class ScriptEditorState extends MusicBeatState
     findLabel.visible = findField.visible = false;
     add(findLabel);
     add(findField);
+    replaceLabel = GoldenUI.text(FlxG.width - 330, 32, 70, 'Replace:', 14, GoldenUI.MUTED);
+    replaceField = new FlxInputText(FlxG.width - 260, 30, 250, '', 14, FlxColor.WHITE, 0xFF2C2436);
+    replaceField.font = Paths.font('vcr.ttf');
+    replaceLabel.visible = replaceField.visible = false;
+    add(replaceLabel);
+    add(replaceField);
+    helpBg = new FlxSprite(FlxG.width - 470, FlxG.height - 210).makeGraphic(460, 180, 0xEE1E1828);
+    helpBox = GoldenUI.text(FlxG.width - 460, FlxG.height - 202, 440, '', 13, GoldenUI.TEXT);
+    helpBg.visible = helpBox.visible = false;
+    add(helpBg);
+    add(helpBox);
+    errorFormat = new FlxTextFormat(0xFFFF4D5E, true); // the error line is drawn in bold red
     bracketFormat = new FlxTextFormat(0xFF000000, false, false, 0xFFFFC83D);
 
     scanFiles();
@@ -322,6 +345,17 @@ class ScriptEditorState extends MusicBeatState
     if (t.length > MAX_HIGHLIGHT_CHARS) return; // very large files: plain text keeps typing fast
     for (s in SyntaxHighlighter.highlight(t, SyntaxHighlighter.languageFor(docs[current].path)))
       editor.addFormat(new FlxTextFormat(s.color), s.start, s.end);
+    if (errorLine > 0)
+    {
+      var lines = t.split('\n');
+      if (errorLine <= lines.length)
+      {
+        var start = 0;
+        for (i in 0...errorLine - 1)
+          start += lines[i].length + 1;
+        editor.addFormat(errorFormat, start, start + Std.int(Math.max(1, lines[errorLine - 1].length)));
+      }
+    }
     var caret = editor.caretIndex;
     for (p in [caret, caret - 1])
     {
@@ -384,15 +418,17 @@ class ScriptEditorState extends MusicBeatState
     d.saved = d.text;
     redrawTabs();
     redrawTree();
+    errorLine = problem != null ? problemLine(problem) : -1;
+    highlightDirty = true;
     if (problem != null)
     {
-      setStatus('Saved ${d.path}, but: $problem', GoldenUI.WARN);
+      setStatus('Saved ${d.path}, but: $problem' + (errorLine > 0 ? '  (line $errorLine is marked in red)' : ''), GoldenUI.WARN);
       trace('[GOLDEN] Script editor: saved ${d.path} with problem: $problem');
       UISound.play(Error);
     }
     else
     {
-      setStatus('Saved ${d.path}' + (SyntaxHighlighter.languageFor(d.path) == 'haxe' ? ' (HScript is checked when mods reload: Ctrl+R, errors in F8)' : ' (valid)'), GoldenUI.OK);
+      setStatus('Saved ${d.path} (no syntax errors)', GoldenUI.OK);
       trace('[GOLDEN] Script editor: saved ${d.path} (valid)');
       UISound.play(Select);
     }
@@ -417,9 +453,188 @@ class ScriptEditorState extends MusicBeatState
         #if FEATURE_LUA
         return golden.lua.LuaScript.checkSyntax(text, path);
         #end
+      case 'haxe':
+        // the same HScript parser Polymod uses to load .hxc scripts
+        try
+        {
+          var p = new polymod.hscript._internal.Parser();
+          p.allowTypes = true;
+          p.allowMetadata = true;
+          p.allowJSON = true;
+          if (path.toLowerCase().endsWith('.hxc')) p.parseModule(text, path) else p.parseString(text, path);
+        }
+        catch (e:polymod.hscript._internal.Expr.Error)
+        {
+          return 'line ${e.line}: ${e.toString()}';
+        }
+        catch (e:Dynamic)
+        {
+          return 'syntax error: $e';
+        }
       default:
     }
     return null;
+  }
+
+  /** Line number in a validation message ("line 12: ..." or Lua's "file:12: ..."). */
+  static function problemLine(problem:String):Int
+  {
+    var r = ~/line (\d+)/;
+    if (r.match(problem)) return Std.parseInt(r.matched(1));
+    var r2 = ~/:(\d+):/;
+    if (r2.match(problem)) return Std.parseInt(r2.matched(1));
+    return -1;
+  }
+
+  function showHelp(text:Null<String>):Void
+  {
+    helpBg.visible = helpBox.visible = text != null;
+    if (text != null) helpBox.text = text;
+  }
+
+  function wordAt(pos:Int):{start:Int, end:Int, word:String}
+  {
+    var t = editor.text;
+    var a = pos, b = pos;
+    var isW = (c:String) -> ~/[A-Za-z0-9_]/.match(c);
+    while (a > 0 && isW(t.charAt(a - 1)))
+      a--;
+    while (b < t.length && isW(t.charAt(b)))
+      b++;
+    return {start: a, end: b, word: t.substring(a, b)};
+  }
+
+  /** F1: explain the function under the cursor. */
+  function helpAtCaret():Void
+  {
+    if (current < 0) return;
+    var w = wordAt(editor.caretIndex).word;
+    var e = ScriptHelp.find(w, ScriptHelp.langOf(docs[current].path));
+    if (e == null)
+    {
+      showHelp('No help for "$w".\nLua functions: ' + [for (x in ScriptHelp.ENTRIES) if (x.lang == 'lua' && !x.name.startsWith('on')) x.name].join(', ')
+        + '\nCallbacks: ' + [for (x in ScriptHelp.ENTRIES) if (x.lang == 'lua' && x.name.startsWith('on')) x.name].join(', '));
+      trace('[GOLDEN] Script editor: no help for "$w"');
+      return;
+    }
+    showHelp('${e.sig}\n\n${e.help}' + (e.example != null ? '\n\nExample:\n${e.example}' : ''));
+    trace('[GOLDEN] Script editor: help for "${e.name}"');
+  }
+
+  /** Ctrl+Space: complete the word before the cursor (press again for the next suggestion). */
+  function complete():Void
+  {
+    if (current < 0) return;
+    var lang = ScriptHelp.langOf(docs[current].path);
+    if (completion != null && editor.caretIndex == completion.prefixStart + completion.inserted.length
+      && editor.text.substr(completion.prefixStart, completion.inserted.length) == completion.inserted)
+    {
+      completion.index = (completion.index + 1) % completion.list.length;
+    }
+    else
+    {
+      var w = wordAt(editor.caretIndex);
+      var prefix = editor.text.substring(w.start, editor.caretIndex);
+      var list = ScriptHelp.complete(prefix, lang);
+      if (list.length == 0)
+      {
+        setStatus(prefix == '' ? 'Type the start of a word, then Ctrl+Space.' : 'No suggestions for "$prefix".', GoldenUI.MUTED);
+        return;
+      }
+      completion = {prefixStart: w.start, list: list, index: 0, inserted: prefix};
+    }
+    var word = completion.list[completion.index];
+    editor.setSelection(completion.prefixStart, completion.prefixStart + completion.inserted.length);
+    editor.replaceSelectedText(word);
+    completion.inserted = word;
+    var e = ScriptHelp.find(word, lang);
+    setStatus('${completion.index + 1}/${completion.list.length}: ' + (e != null ? '${e.sig} - ${e.help}' : word) + '   (Ctrl+Space = next)', GoldenUI.TEXT);
+    trace('[GOLDEN] Script editor: completed "$word"');
+    storeCurrent();
+    highlightDirty = true;
+  }
+
+  /** Replace the next match of the Find text (or all of them). */
+  function replaceText(all:Bool):Void
+  {
+    var q = findField.text, r = replaceField.text;
+    if (q == '' || current < 0) return;
+    var t = editor.text;
+    if (all)
+    {
+      var n = t.split(q).length - 1;
+      if (n == 0)
+      {
+        setStatus('"$q" not found', GoldenUI.WARN);
+        return;
+      }
+      editor.text = t.split(q).join(r);
+      storeCurrent();
+      onEdited(editor.text, 'replace');
+      highlightDirty = true;
+      setStatus('Replaced $n x "$q"', GoldenUI.OK);
+      trace('[GOLDEN] Script editor: replaced $n occurrence(s)');
+      return;
+    }
+    var selected = t.substring(editor.selectionBeginIndex, editor.selectionEndIndex);
+    if (selected == q)
+    {
+      editor.replaceSelectedText(r);
+      storeCurrent();
+      highlightDirty = true;
+      trace('[GOLDEN] Script editor: replaced 1 occurrence');
+    }
+    findNext();
+  }
+
+  /** Ctrl+Shift+F: find the Find text in every script of the mod. */
+  function searchAll():Void
+  {
+    var q = findField.text;
+    if (q == '')
+    {
+      findLabel.visible = findField.visible = true;
+      findField.startFocus();
+      setStatus('Type what to search, then Ctrl+Shift+F again.', GoldenUI.MUTED);
+      return;
+    }
+    searchHits = [];
+    #if sys
+    for (f in files)
+    {
+      var full = Path.join([root, f]);
+      if (!FileSystem.exists(full) || FileSystem.isDirectory(full)) continue;
+      var lang = SyntaxHighlighter.languageFor(f);
+      if (lang != 'lua' && lang != 'haxe' && lang != 'json' && lang != 'xml') continue;
+      var text = File.getContent(full).replace('\r\n', '\n');
+      var lines = text.split('\n');
+      var pos = 0;
+      for (i in 0...lines.length)
+      {
+        var k = lines[i].indexOf(q);
+        if (k >= 0) searchHits.push({path: f, line: i + 1, pos: pos + k, len: q.length});
+        pos += lines[i].length + 1;
+      }
+    }
+    #end
+    searchIndex = -1;
+    var shown = [for (h in searchHits.slice(0, 9)) '${h.path}:${h.line}'];
+    showHelp('Search "$q": ${searchHits.length} result(s) in the mod\n' + shown.join('\n') + (searchHits.length > 9 ? '\n...' : '') + '\n\nF4 = go to the next result');
+    trace('[GOLDEN] Script editor: search "$q" found ${searchHits.length} result(s)');
+  }
+
+  function nextSearchHit():Void
+  {
+    if (searchHits.length == 0) return;
+    searchIndex = (searchIndex + 1) % searchHits.length;
+    var h = searchHits[searchIndex];
+    openFile(h.path);
+    editor.startFocus();
+    editor.setSelection(h.pos, h.pos + h.len);
+    editor.scrollV = Std.int(Math.max(1, h.line - 5));
+    updateGutter();
+    setStatus('Result ${searchIndex + 1}/${searchHits.length}: ${h.path} line ${h.line}', GoldenUI.TEXT);
+    trace('[GOLDEN] Script editor: result ${searchIndex + 1} at ${h.path}:${h.line}');
   }
 
   #if sys
@@ -646,6 +861,16 @@ class ScriptEditorState extends MusicBeatState
     }
 
     if (FlxG.keys.justPressed.F9) play();
+    else if (FlxG.keys.justPressed.F1) helpAtCaret();
+    else if (FlxG.keys.justPressed.F4) nextSearchHit();
+    else if (ctrl && FlxG.keys.pressed.SHIFT && FlxG.keys.justPressed.F) searchAll();
+    else if (ctrl && FlxG.keys.justPressed.SPACE) complete();
+    else if (ctrl && FlxG.keys.justPressed.H)
+    {
+      findLabel.visible = findField.visible = replaceLabel.visible = replaceField.visible = true;
+      (findField.text == '' ? findField : replaceField).startFocus();
+    }
+    else if (replaceField.hasFocus && FlxG.keys.justPressed.ENTER) replaceText(FlxG.keys.pressed.SHIFT);
     else if (ctrl && FlxG.keys.justPressed.S) saveCurrent();
     else if (ctrl && FlxG.keys.justPressed.Z) applyUndo(false);
     else if (ctrl && FlxG.keys.justPressed.Y) applyUndo(true);
@@ -660,9 +885,11 @@ class ScriptEditorState extends MusicBeatState
       findField.setSelection(0, findField.text.length);
     }
     else if (findField.hasFocus && FlxG.keys.justPressed.ENTER) findNext();
-    else if (findField.hasFocus && FlxG.keys.justPressed.ESCAPE)
+    else if (helpBox.visible && FlxG.keys.justPressed.ESCAPE) showHelp(null);
+    else if ((findField.hasFocus || replaceField.hasFocus) && FlxG.keys.justPressed.ESCAPE)
     {
-      findLabel.visible = findField.visible = false;
+      findLabel.visible = findField.visible = replaceLabel.visible = replaceField.visible = false;
+      replaceField.endFocus();
       findField.endFocus();
       editor.startFocus();
     }
@@ -671,7 +898,7 @@ class ScriptEditorState extends MusicBeatState
       editor.replaceSelectedText('  ');
     }
     else if (FlxG.keys.justPressed.ESCAPE) leave();
-    else if (!editor.hasFocus && !findField.hasFocus)
+    else if (!editor.hasFocus && !findField.hasFocus && !replaceField.hasFocus)
     {
       // File list navigation when the editor does not have focus (click the list, or Esc focus).
       if (controls.UI_UP_P && files.length > 0)
