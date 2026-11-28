@@ -281,6 +281,9 @@ matching, auto-indent, undo/redo.
   shown in red and named in the status bar.
 - **Ctrl+F** find (Enter = next), **Ctrl+H** replace (Enter = next, Shift+Enter = all),
   **Ctrl+Shift+F** search every script of the mod (**F4** jumps to each result).
+- **F2 examples**: commented, working scripts created with one key: camera effects, character behaviour,
+  gameplay rules (Lua, every song), one song only (`data/songs/bopeebo/`), a stage interaction and a
+  character module (Haxe). Read the comments, change them, Ctrl+S, F9.
 - **Ctrl+N** new file from a template, **F9** saves, reloads mods and plays a song (F9 again returns),
   **Ctrl+R** reloads mods.
 

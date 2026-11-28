@@ -104,4 +104,38 @@ class ScriptHelp
       if (k.startsWith(lp) && k != prefix && !out.contains(k)) out.push(k);
     return out;
   }
+
+  /** Ready-to-use, commented example scripts (Script Editor: F2). */
+  public static final EXAMPLES:Array<{title:String, path:String, code:String}> = [
+    {
+      title: 'Camera effects (Lua)',
+      path: 'scripts/lua/example-camera.lua',
+      code: '-- Camera effects for every song of this mod.\n-- Lua scripts in scripts/lua/ run in every song.\n\nfunction onBeatHit(beat)\n  -- every 4th beat: a small zoom pulse\n  if beat % 4 == 0 then\n    setCameraZoom(1.08)\n  else\n    setCameraZoom(1.0)\n  end\n  -- every 16th beat: a white flash\n  if beat % 16 == 0 then\n    cameraFlash("#FFFFFF", 0.3)\n  end\nend\n'
+    },
+    {
+      title: 'Character behaviour (Lua)',
+      path: 'scripts/lua/example-character.lua',
+      code: '-- Make characters react during the song.\n\nfunction onBeatHit(beat)\n  -- Boyfriend says "hey" every 32 beats\n  if beat > 0 and beat % 32 == 0 then\n    playAnimation("bf", "hey")\n  end\nend\n\nfunction onNoteHit(direction, mustHit, kind)\n  -- when the opponent sings, Girlfriend cheers now and then\n  if not mustHit and direction == 2 then\n    playAnimation("gf", "cheer")\n  end\nend\n'
+    },
+    {
+      title: 'Gameplay rules (Lua)',
+      path: 'scripts/lua/example-gameplay.lua',
+      code: '-- Change how the game plays.\n\nfunction onNoteMiss(direction)\n  -- missing shakes the screen\n  cameraShake(0.01, 0.2)\nend\n\nfunction onNoteHit(direction, mustHit, kind)\n  -- the opponent\'s notes drain a little health (never below 0.2)\n  if not mustHit and getHealth() > 0.2 then\n    addHealth(-0.01)\n  end\nend\n'
+    },
+    {
+      title: 'One song only (Lua)',
+      path: 'data/songs/bopeebo/example-song.lua',
+      code: '-- Lua scripts in data/songs/<song>/ run only in that song (here: Bopeebo).\n\nfunction onSongStart()\n  print("Bopeebo started: " .. getDifficulty())\n  setVar("hits", 0)\nend\n\nfunction onNoteHit(direction, mustHit, kind)\n  if mustHit then\n    setVar("hits", getVar("hits") + 1)\n    if getVar("hits") == 50 then\n      cameraFlash("#FFC83D", 0.5) -- 50 notes hit!\n    end\n  end\nend\n'
+    },
+    {
+      title: 'Stage interaction (Haxe module)',
+      path: 'scripts/modules/ExampleStage.hxc',
+      code: 'import funkin.modding.module.Module;\nimport funkin.modding.events.ScriptEvent;\nimport funkin.play.PlayState;\n\n// A Haxe (HScript) module: the stage background bounces on every beat.\nclass ExampleStage extends Module\n{\n  public function new()\n  {\n    super("ExampleStage");\n  }\n\n  override function onBeatHit(event:SongTimeScriptEvent):Void\n  {\n    super.onBeatHit(event);\n    var stage = PlayState.instance?.currentStage;\n    if (stage == null) return;\n    // props have the names given in the Stage Editor (Main Stage: stageBack, stageFront...)\n    var back = stage.getNamedProp("stageBack");\n    if (back != null && event.beat % 2 == 0) back.y -= 6;\n    else if (back != null) back.y += 6;\n  }\n}\n'
+    },
+    {
+      title: 'Character module (Haxe module)',
+      path: 'scripts/modules/ExampleCharacter.hxc',
+      code: 'import funkin.modding.module.Module;\nimport funkin.modding.events.ScriptEvent;\nimport funkin.play.PlayState;\n\n// The opponent turns a little more see-through each time the player misses.\nclass ExampleCharacter extends Module\n{\n  public function new()\n  {\n    super("ExampleCharacter");\n  }\n\n  override function onNoteMiss(event:NoteScriptEvent):Void\n  {\n    super.onNoteMiss(event);\n    var dad = PlayState.instance?.currentStage?.getDad();\n    if (dad != null && dad.alpha > 0.3) dad.alpha -= 0.05;\n  }\n}\n'
+    }
+  ];
 }

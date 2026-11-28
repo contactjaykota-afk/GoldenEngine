@@ -1,6 +1,7 @@
 package golden.studio;
 
 import flixel.FlxSprite;
+import flixel.input.keyboard.FlxKey;
 import flixel.text.FlxInputText;
 import flixel.text.FlxInputText.FlxInputTextChange;
 import flixel.text.FlxText;
@@ -74,6 +75,35 @@ class ScriptEditorState extends MusicBeatState
   var completion:{prefixStart:Int, list:Array<String>, index:Int, inserted:String} = null;
   var searchHits:Array<{path:String, line:Int, pos:Int, len:Int}> = [];
   var searchIndex:Int = -1;
+  var examplesShown:Bool = false;
+
+  /** F2: list the example scripts; a number key creates and opens one. */
+  function showExamples():Void
+  {
+    var lines = [for (i in 0...ScriptHelp.EXAMPLES.length) '${i + 1}  ${ScriptHelp.EXAMPLES[i].title}  ->  ${ScriptHelp.EXAMPLES[i].path}'];
+    showHelp('EXAMPLE SCRIPTS (press a number to create one)\n\n' + lines.join('\n') + '\n\nEsc = close');
+    examplesShown = true;
+    trace('[GOLDEN] Script editor: examples listed');
+  }
+
+  function createExample(i:Int):Void
+  {
+    examplesShown = false;
+    showHelp(null);
+    var ex = ScriptHelp.EXAMPLES[i];
+    #if sys
+    var full = Path.join([root, ex.path]);
+    if (!FileSystem.exists(full))
+    {
+      createDirs(Path.directory(full));
+      File.saveContent(full, ex.code);
+      scanFiles();
+    }
+    #end
+    openFile(ex.path);
+    setStatus('Example "${ex.title}" in ${ex.path}: read the comments, change it, Ctrl+S, F9 to try it.', GoldenUI.OK);
+    trace('[GOLDEN] Script editor: example ${ex.path} created');
+  }
   var highlightDirty:Bool = false;
   var highlightTimer:Float = 0;
   var lastUndoPush:Float = 0;
@@ -94,7 +124,7 @@ class ScriptEditorState extends MusicBeatState
     add(GoldenUI.panel(0, 0, FlxG.width, FlxG.height, 0xFF120E18));
     add(GoldenUI.text(12, 8, 600, 'GOLDEN STUDIO  -  Script Editor  -  $modDir', 20, GoldenUI.GOLD));
     add(GoldenUI.text(12, 34, FlxG.width - 24,
-      'F1 help  Ctrl+Space complete  Ctrl+S save+check  Ctrl+F find  Ctrl+H replace  Ctrl+Shift+F search all (F4)  Ctrl+N new  F9 play  Esc back',
+      'F1 help  F2 examples  Ctrl+Space complete  Ctrl+S save+check  Ctrl+F find  Ctrl+H replace  Ctrl+Shift+F search all (F4)  Ctrl+N new  F9 play  Esc back',
       12, GoldenUI.MUTED));
 
     add(GoldenUI.panel(0, TOP - 4, TREE_W, FlxG.height - TOP - 24, 0xFF1A1522));
@@ -486,6 +516,27 @@ class ScriptEditorState extends MusicBeatState
     return -1;
   }
 
+  /** 0-5 when a digit key 1-6 was just pressed, else -1. */
+  function exampleKey():Int
+  {
+    var keys:Array<FlxKey> = [FlxKey.ONE, FlxKey.TWO, FlxKey.THREE, FlxKey.FOUR, FlxKey.FIVE, FlxKey.SIX];
+    for (i in 0...keys.length)
+      if (FlxG.keys.anyJustPressed([keys[i]])) return i;
+    return -1;
+  }
+
+  function applyUndoIfDigit():Void
+  {
+    // the editor may have received the digit typed to pick an example: take it back out
+    var c = editor.caretIndex;
+    if (c > 0 && ~/[1-6]/.match(editor.text.charAt(c - 1)))
+    {
+      editor.setSelection(c - 1, c);
+      editor.replaceSelectedText('');
+      storeCurrent();
+    }
+  }
+
   function showHelp(text:Null<String>):Void
   {
     helpBg.visible = helpBox.visible = text != null;
@@ -862,6 +913,14 @@ class ScriptEditorState extends MusicBeatState
 
     if (FlxG.keys.justPressed.F9) play();
     else if (FlxG.keys.justPressed.F1) helpAtCaret();
+    else if (FlxG.keys.justPressed.F2) showExamples();
+    else if (examplesShown && helpBox.visible && exampleKey() >= 0)
+    {
+      var k = exampleKey();
+      // the digit may also have gone into the text: remove it
+      if (editor.hasFocus) applyUndoIfDigit();
+      createExample(k);
+    }
     else if (FlxG.keys.justPressed.F4) nextSearchHit();
     else if (ctrl && FlxG.keys.pressed.SHIFT && FlxG.keys.justPressed.F) searchAll();
     else if (ctrl && FlxG.keys.justPressed.SPACE) complete();
@@ -885,7 +944,11 @@ class ScriptEditorState extends MusicBeatState
       findField.setSelection(0, findField.text.length);
     }
     else if (findField.hasFocus && FlxG.keys.justPressed.ENTER) findNext();
-    else if (helpBox.visible && FlxG.keys.justPressed.ESCAPE) showHelp(null);
+    else if (helpBox.visible && FlxG.keys.justPressed.ESCAPE)
+    {
+      showHelp(null);
+      examplesShown = false;
+    }
     else if ((findField.hasFocus || replaceField.hasFocus) && FlxG.keys.justPressed.ESCAPE)
     {
       findLabel.visible = findField.visible = replaceLabel.visible = replaceField.visible = false;
