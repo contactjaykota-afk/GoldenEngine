@@ -68,7 +68,7 @@ class GoldenMainMenu
     var col:String = c.backgroundColor ?? '';
     if (col != '') bg.color = FlxColor.fromString(col) ?? FlxColor.WHITE;
     // position / size set with the mouse in the editor
-    var bs:Float = c.bgScale ?? 1;
+    var bs:Float = c.bgScale ?? 1.0;
     if (bs != 1)
     {
       var cx = bg.x + bg.width / 2, cy = bg.y + bg.height / 2;
@@ -77,8 +77,8 @@ class GoldenMainMenu
       bg.x = cx - bg.width / 2;
       bg.y = cy - bg.height / 2;
     }
-    bg.x += c.bgX ?? 0;
-    bg.y += c.bgY ?? 0;
+    bg.x += c.bgX ?? 0.0;
+    bg.y += c.bgY ?? 0.0;
   }
 
   /** Per-entry style from the editor: {dx, dy, scale, color}. */
@@ -94,9 +94,9 @@ class GoldenMainMenu
   {
     var st = styleFor(name);
     if (st == null) return;
-    item.x += st.dx ?? 0;
-    item.y += st.dy ?? 0;
-    var sc:Float = st.scale ?? 1;
+    item.x += st.dx ?? 0.0;
+    item.y += st.dy ?? 0.0;
+    var sc:Float = st.scale ?? 1.0;
     if (sc != 1)
     {
       item.scale.set(sc, sc);
@@ -119,11 +119,11 @@ class GoldenMainMenu
     var c = config;
     if (c == null || c.logo == null || c.logo == '' || !Assets.exists(Paths.image(c.logo))) return null;
     var s = new FlxSprite().loadGraphic(Paths.image(c.logo));
-    var sc:Float = c.logoScale ?? 1;
+    var sc:Float = c.logoScale ?? 1.0;
     s.scale.set(sc, sc);
     s.updateHitbox();
     s.x = (c.logoX ?? FlxG.width / 2) - s.width / 2;
-    s.y = (c.logoY ?? 100) - s.height / 2;
+    s.y = (c.logoY ?? 100.0) - s.height / 2;
     s.scrollFactor.set();
     return s;
   }

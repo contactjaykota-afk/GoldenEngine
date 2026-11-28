@@ -176,7 +176,7 @@ class GoldenFxModule extends Module
     cutHost = new PlayFxHost(ps);
     cutscene = new FxRuntime(proj, cutHost);
     cutTime = 0;
-    cutLength = raw.length ?? 6000;
+    cutLength = raw.length ?? 6000.0;
     trace('[GOLDEN FX] Cutscene for "$id" started (${proj.effects.length} effects, ${Math.round(cutLength)} ms)');
   }
 

@@ -19,7 +19,10 @@ import flixel.util.FlxColor;
  */
 class GoldenGameOver
 {
-  public static final FIELDS:Array<String> = ['character', 'music', 'musicEnd', 'sound', 'background', 'backgroundImage', 'backgroundAlpha', 'cameraZoom', 'text', 'textColor'];
+  public static final FIELDS:Array<String> = [
+    'character', 'music', 'musicEnd', 'sound', 'background', 'backgroundImage', 'backgroundAlpha', 'cameraZoom', 'text', 'textColor', 'retryImage', 'retryX',
+    'retryY', 'retryScale', 'titleImage', 'titleY', 'titleScale', 'overlayImage', 'overlayAlpha'
+  ];
 
   public static function defaultSetup():Dynamic
     return {
@@ -32,7 +35,16 @@ class GoldenGameOver
       backgroundAlpha: 1,
       cameraZoom: 1,
       text: '',
-      textColor: '#FFFFFF'
+      textColor: '#FFFFFF',
+      retryImage: '',
+      retryX: 640.0,
+      retryY: 600.0,
+      retryScale: 1.0,
+      titleImage: '',
+      titleY: 110.0,
+      titleScale: 1.0,
+      overlayImage: '',
+      overlayAlpha: 1.0
     };
 
   public static function defaultConfig():Dynamic
@@ -106,6 +118,62 @@ class GoldenGameOver
       spr.alpha = Std.parseFloat(str(s, 'backgroundAlpha')) ?? 1;
       state.insert(state.members.indexOf(bg) + 1, spr);
     }
+    return s;
+  }
+
+  static function num(s:Dynamic, f:String, def:Float):Float
+  {
+    var v = Std.parseFloat(str(s, f));
+    return Math.isNaN(v) ? def : v;
+  }
+
+  /** Overlay, title and retry button sprites of a setup (also used by the editor preview). */
+  public static function extraSprites(s:Dynamic):Array<FlxSprite>
+  {
+    var out:Array<FlxSprite> = [];
+    var ov = str(s, 'overlayImage');
+    if (ov != '' && Assets.exists(Paths.image(ov)))
+    {
+      var o = new FlxSprite().loadGraphic(Paths.image(ov));
+      o.setGraphicSize(FlxG.width, FlxG.height);
+      o.updateHitbox();
+      o.alpha = num(s, 'overlayAlpha', 1);
+      out.push(o);
+    }
+    var ti = str(s, 'titleImage');
+    if (ti != '' && Assets.exists(Paths.image(ti)))
+    {
+      var t = new FlxSprite().loadGraphic(Paths.image(ti));
+      var k = num(s, 'titleScale', 1);
+      t.scale.set(k, k);
+      t.updateHitbox();
+      t.x = FlxG.width / 2 - t.width / 2;
+      t.y = num(s, 'titleY', 110) - t.height / 2;
+      t.antialiasing = true;
+      out.push(t);
+    }
+    var ri = str(s, 'retryImage');
+    if (ri != '' && Assets.exists(Paths.image(ri)))
+    {
+      var r = new PulseSprite(Paths.image(ri), num(s, 'retryScale', 1));
+      r.x = num(s, 'retryX', 640) - r.width / 2;
+      r.y = num(s, 'retryY', 600) - r.height / 2;
+      out.push(r);
+      trace('[GOLDEN] Game Over retry button "$ri"');
+    }
+    return out;
+  }
+
+  /** Overlay, title, retry button and text: added after the character so they are drawn on top. */
+  public static function applyForeground(state:flixel.FlxState, songId:Null<String>):Void
+  {
+    var s = setupFor(songId);
+    if (s == null) return;
+    for (sp in extraSprites(s))
+    {
+      sp.scrollFactor.set();
+      state.add(sp);
+    }
     var text = str(s, 'text');
     if (text != '')
     {
@@ -114,7 +182,6 @@ class GoldenGameOver
       t.scrollFactor.set();
       state.add(t);
     }
-    return s;
   }
 
   /** Character id to use instead of the player's, or null. */
@@ -128,5 +195,30 @@ class GoldenGameOver
   {
     var z = Std.parseFloat(str(setupFor(songId), 'cameraZoom'));
     return Math.isNaN(z) || z <= 0 ? 1 : z;
+  }
+}
+
+/** A retry button that gently pulses. */
+class PulseSprite extends FlxSprite
+{
+  var base:Float;
+  var t:Float = 0;
+
+  public function new(path:String, scale:Float)
+  {
+    super();
+    loadGraphic(path);
+    base = scale;
+    this.scale.set(scale, scale);
+    updateHitbox();
+    antialiasing = true;
+  }
+
+  override function update(elapsed:Float):Void
+  {
+    super.update(elapsed);
+    t += elapsed;
+    var k = base * (1 + 0.045 * Math.sin(t * 5));
+    scale.set(k, k);
   }
 }

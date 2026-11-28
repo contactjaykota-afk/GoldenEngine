@@ -234,7 +234,7 @@ class WeekEditorState extends GoldenEditorState
       }
       else
         s.loadGraphic(Paths.image(path));
-      s.scale.set(pd.scale ?? 1, pd.scale ?? 1);
+      s.scale.set(pd.scale ?? 1.0, pd.scale ?? 1.0);
       s.updateHitbox();
       var off:Array<Float> = pd.offsets ?? [0.0, 0.0];
       s.x = (FlxG.width * 0.25) * (1 + i) - 150 + off[0];

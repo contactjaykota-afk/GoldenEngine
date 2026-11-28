@@ -509,7 +509,7 @@ class NoteSkinEditorState extends GoldenEditorState
       if (p == null) continue;
       inspector.addHeader(pn == 'note' ? 'Notes' : (pn == 'noteStrumline' ? 'Receptors' : 'Hold notes / ends'));
       inspector.addText('$pn asset', () -> p.assetPath, v -> edit(() -> p.assetPath = v.trim()));
-      inspector.addNumber('$pn scale', () -> p.scale ?? 1, v -> edit(() -> p.scale = v), 0.05, 0.05, 5);
+      inspector.addNumber('$pn scale', () -> p.scale ?? 1.0, v -> edit(() -> p.scale = v), 0.05, 0.05, 5);
       inspector.addButtons([{caption: 'Import $pn texture...', fn: () -> importPart(pn)}]);
       if (pn == 'note') for (d in DIRS)
       {

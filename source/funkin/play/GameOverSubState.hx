@@ -192,6 +192,9 @@ class GameOverSubState extends MusicBeatSubState
       }
     }
 
+    // Golden Engine: overlay / title / retry button / text drawn over the character.
+    golden.GoldenGameOver.applyForeground(this, goldenSongId);
+
     setCameraTarget();
     // Golden Engine: Game Over camera zoom from the Game Over Editor.
     var goldenZoom = golden.GoldenGameOver.zoomFor(goldenSongId);

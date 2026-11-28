@@ -29,6 +29,47 @@ class GameOverEditorState extends GoldenEditorState
   var previewChar:Null<BaseCharacter> = null;
   var music:Null<FunkinSound> = null;
   var assignSong:String = 'bopeebo';
+  var library:Null<Array<GameOverAssets.GameOverAsset>> = null;
+  var libThumbs:Map<String, openfl.display.BitmapData> = [];
+  var libraryOpened:Bool = false;
+
+  /** Put a library asset into the mod and use it in the current setup. */
+  function useAsset(id:String):Void
+  {
+    var a = library.find(x -> x.id == id);
+    if (a == null) return;
+    var key = 'gameover/library/$id';
+    var path = EditorFiles.modPath('images/$key.png');
+    if (path == null)
+    {
+      notify('No mod to save into.', 0xFFFF5C5C);
+      return;
+    }
+    if (!EditorFiles.exists(path))
+    {
+      var b = a.make();
+      var err = EditorFiles.saveBytes(path, golden.editor.anim.RigExport.png(b));
+      b.dispose();
+      if (err != null)
+      {
+        notify(err, 0xFFFF5C5C);
+        return;
+      }
+      EditorFiles.reloadGameContent();
+    }
+    var s:Dynamic = setup();
+    switch (a.kind)
+    {
+      case 'retry': s.retryImage = key;
+      case 'title': s.titleImage = key;
+      case 'background': s.backgroundImage = key;
+      default: s.overlayImage = key;
+    }
+    changed();
+    inspectorDirty = true;
+    trace('[GOLDEN EDITOR] Game Over Editor: library ${a.kind} "$id" used in setup "$current"');
+    notify('Using "${a.label}" (images/$key.png in the mod). Adjust it on the right.');
+  }
   var assignSetup:String = 'default';
 
   public function new()
@@ -43,9 +84,14 @@ class GameOverEditorState extends GoldenEditorState
     if (cfg == null) cfg = golden.GoldenGameOver.defaultConfig();
     if (cfg.setups == null) cfg.setups = {};
     if (cfg.songs == null) cfg.songs = {};
-    browser = ui(new Browser(0, GoldenEditorState.TOP, leftW, FlxG.height - GoldenEditorState.TOP - GoldenEditorState.BOTTOM));
+    browser = ui(new Browser(0, GoldenEditorState.TOP, leftW, FlxG.height - GoldenEditorState.TOP - GoldenEditorState.BOTTOM, 44));
     browser.onSelect = it ->
     {
+      if (it.data.asset != null)
+      {
+        useAsset(it.data.asset);
+        return;
+      }
       current = it.data.name;
       inspectorDirty = true;
       refreshPreview();
@@ -75,7 +121,25 @@ class GameOverEditorState extends GoldenEditorState
       items.push({folder: 'Setups', label: n == 'default' ? 'Default (all songs)' : n, data: {name: n}});
     for (song in Reflect.fields(cfg.songs))
       items.push({folder: 'Song assignments', label: '$song -> ${Reflect.field(cfg.songs, song)}', data: {name: Reflect.field(cfg.songs, song)}});
+    if (library == null)
+    {
+      library = GameOverAssets.all();
+      var t0 = haxe.Timer.stamp();
+      for (a in library)
+      {
+        var b = a.make();
+        libThumbs.set(a.id, GameOverAssets.thumb(b, 44));
+        b.dispose();
+      }
+      trace('[GOLDEN EDITOR] Game Over Editor: asset library ready (${library.length} assets, ${Math.round((haxe.Timer.stamp() - t0) * 1000)} ms)');
+    }
+    var folderOf = ['retry' => 'Library: retry buttons', 'title' => 'Library: titles', 'background' => 'Library: backgrounds', 'overlay' => 'Library: overlays'];
+    for (a in library)
+      items.push({folder: folderOf.get(a.kind), label: a.label, thumb: libThumbs.get(a.id), data: {asset: a.id}});
     browser.setItems(items);
+    for (f in folderOf)
+      if (!libraryOpened) browser.collapse(f);
+    libraryOpened = true;
   }
 
   function newSetup():Void
@@ -130,7 +194,7 @@ class GameOverEditorState extends GoldenEditorState
       var spr = new FlxSprite().loadGraphic(Paths.image(img));
       spr.setGraphicSize(FlxG.width, FlxG.height);
       spr.updateHitbox();
-      spr.alpha = s.backgroundAlpha ?? 1;
+      spr.alpha = s.backgroundAlpha ?? 1.0;
       preview.add(spr);
     }
     var charId:String = (s.character ?? '') == '' ? 'bf' : s.character;
@@ -147,6 +211,8 @@ class GameOverEditorState extends GoldenEditorState
       preview.add(previewChar);
       if (previewChar.hasAnimation('deathLoop')) previewChar.playAnimation('deathLoop', true);
     }
+    for (sp in golden.GoldenGameOver.extraSprites(s))
+      preview.add(sp);
     var text:String = s.text ?? '';
     if (text != '')
     {
@@ -154,7 +220,7 @@ class GameOverEditorState extends GoldenEditorState
       t.setFormat(Paths.font('vcr.ttf'), 40, FlxColor.fromString(s.textColor ?? '#FFFFFF') ?? FlxColor.WHITE, CENTER, OUTLINE, FlxColor.BLACK);
       preview.add(t);
     }
-    var z:Float = s.cameraZoom ?? 1;
+    var z:Float = s.cameraZoom ?? 1.0;
     camWorld.zoom = 0.6 * (z > 0 ? z : 1);
   }
 
@@ -248,16 +314,26 @@ class GameOverEditorState extends GoldenEditorState
     asset('Death sound', 'sound', 'sounds/<key>.ogg; empty = FNF sound');
     asset('Background', 'background', 'Colour #RRGGBB');
     asset('Background image', 'backgroundImage', 'images/<key>.png');
-    inspector.addNumber('Image opacity', () -> s.backgroundAlpha ?? 1, v ->
+    inspector.addNumber('Image opacity', () -> s.backgroundAlpha ?? 1.0, v ->
     {
       s.backgroundAlpha = v;
       changed();
     }, 0.05, 0, 1);
-    inspector.addNumber('Camera zoom', () -> s.cameraZoom ?? 1, v ->
+    inspector.addNumber('Camera zoom', () -> s.cameraZoom ?? 1.0, v ->
     {
       s.cameraZoom = v;
       changed();
     }, 0.05, 0.2, 4);
+    inspector.addHeader('Pictures (from the library on the left, or your own images/...)');
+    asset('Retry button', 'retryImage', 'images/<key>.png; it pulses on the Game Over screen');
+    inspector.addNumber('Retry X', () -> s.retryX ?? 640.0, v -> edit(() -> s.retryX = v), 10);
+    inspector.addNumber('Retry Y', () -> s.retryY ?? 600.0, v -> edit(() -> s.retryY = v), 10);
+    inspector.addNumber('Retry size', () -> s.retryScale ?? 1.0, v -> edit(() -> s.retryScale = v), 0.05, 0.1, 5);
+    asset('Title', 'titleImage', 'Big picture at the top (GAME OVER...)');
+    inspector.addNumber('Title Y', () -> s.titleY ?? 110.0, v -> edit(() -> s.titleY = v), 10);
+    inspector.addNumber('Title size', () -> s.titleScale ?? 1.0, v -> edit(() -> s.titleScale = v), 0.05, 0.1, 5);
+    asset('Overlay', 'overlayImage', 'Full-screen picture on top (vignette, scanlines...)');
+    inspector.addNumber('Overlay opacity', () -> s.overlayAlpha ?? 1.0, v -> edit(() -> s.overlayAlpha = v), 0.05, 0, 1);
     asset('Text', 'text', 'Shown at the bottom');
     inspector.addText('Text colour', () -> s.textColor ?? '#FFFFFF', v ->
     {
@@ -296,6 +372,12 @@ class GameOverEditorState extends GoldenEditorState
         changed();
         rebuildBrowser();
       }}]);
+  }
+
+  function edit(fn:Void->Void):Void
+  {
+    fn();
+    changed();
   }
 
   override public function changed(?what:String):Void

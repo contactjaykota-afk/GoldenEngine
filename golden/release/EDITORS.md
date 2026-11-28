@@ -185,6 +185,14 @@ preview with the character's icon, and the controls: **W/S** previous/next anima
   when you leave without saving). *Test Play* plays a song with the character (F9 returns).
 
 ## Game Over Editor
+**Asset library** (left, with thumbnails), for when you would rather not draw: 36 **retry buttons**
+(RETRY, RETRY?, TRY AGAIN, PRESS ENTER, ONE MORE TIME, CONTINUE? in FNF's bold menu font, gold, red, a red
+button, neon and pixel styles), 18 **titles** (GAME OVER, YOU DIED, BLUE BALLED…), 10 **backgrounds**
+(gradients and spotlights) and 6 **overlays** (vignettes, scanlines, film grain, cinema bars, cracked
+screen). Click one to use it in the current setup; it is written into the mod as
+`images/gameover/library/<name>.png`. The setup's *Pictures* section has the retry button (X, Y, size;
+it pulses in game), the title (Y, size) and the overlay (opacity); your own images work there too.
+
 Opens with the **default setup** ready to edit: character, music (`music/<key>.ogg`, *Import music…*
 copies a file there), retry music, death sound, background colour/image, camera zoom, text. Each asset
 has a *Remove* button (back to FNF's). *New Setup* adds more setups; turn on **Per-song setups** and
