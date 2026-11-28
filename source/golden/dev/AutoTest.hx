@@ -72,6 +72,12 @@ class AutoTest extends FlxBasic
       Open('golden.editor.EventSystemState'), WaitState('EventSystemState', 60), Delay(5), Log('event system reached'),
       Open('golden.editor.WeekEditorState'), WaitState('WeekEditorState', 30), Delay(3), Log('week editor reached'),
       Open('golden.editor.GameOverEditorState'), WaitState('GameOverEditorState', 30), Delay(3), Log('game over editor reached'),
+      Open('golden.editor.stage.StageEditorState'), WaitState('StageEditorState', 60), Delay(4), Log('stage editor reached'),
+      Open('golden.editor.CharacterEditorState'), WaitState('CharacterEditorState', 60), Delay(3), Log('character editor reached'),
+      Open('golden.editor.NoteSkinEditorState'), WaitState('NoteSkinEditorState', 30), Delay(3), Log('note skin editor reached'),
+      Open('golden.editor.MainMenuEditorState'), WaitState('MainMenuEditorState', 30), Delay(3), Log('main menu editor reached'),
+      Open('golden.editor.SongEditorState'), WaitState('SongEditorState', 30), Delay(3), Log('song editor reached'),
+      Open('golden.editor.ModelViewerState'), WaitState('ModelViewerState', 30), Delay(3), Log('3d model viewer reached'),
       Open('golden.editor.EditorHubState'), WaitState('EditorHubState', 30), Delay(2),
       Log('done')
     ]);

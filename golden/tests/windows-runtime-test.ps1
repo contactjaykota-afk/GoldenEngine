@@ -97,7 +97,7 @@ $playText = Log-Text
 if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
 Start-Sleep -Seconds 2
 
-# --- Route "editors": Editors hub -> Animation Studio (BF from the atlas) -> Event System -> Week -> Game Over --
+# --- Route "editors": hub -> Animation Studio (BF from the atlas) -> Event System -> Week -> Game Over -> Stage -> Character -> Note Skin -> Main Menu -> Song -> 3D --
 $p = Run-Route 'editors'
 Record 'editors_hub_opens' (Wait-For 'AUTOTEST  editors hub reached' 300) ''
 Record 'animation_studio_opens' (Wait-For 'AUTOTEST  animation studio reached' 90) ''
@@ -109,6 +109,14 @@ $m = Save-Shot '06-event-system'
 Record 'event_system_not_black' ($m -gt 12) "mean=$m"
 Record 'week_editor_opens' (Wait-For 'AUTOTEST  week editor reached' 60) ''
 Record 'game_over_editor_opens' (Wait-For 'AUTOTEST  game over editor reached' 60) ''
+Record 'stage_editor_opens' (Wait-For 'AUTOTEST  stage editor reached' 90) ''
+$m = Save-Shot '07-stage-editor'
+Record 'stage_editor_not_black' ($m -gt 12) "mean=$m"
+Record 'character_editor_opens' (Wait-For 'AUTOTEST  character editor reached' 60) ''
+Record 'note_skin_editor_opens' (Wait-For 'AUTOTEST  note skin editor reached' 60) ''
+Record 'main_menu_editor_opens' (Wait-For 'AUTOTEST  main menu editor reached' 60) ''
+Record 'song_editor_opens' (Wait-For 'AUTOTEST  song editor reached' 60) ''
+Record 'model_viewer_opens' (Wait-For 'AUTOTEST  3d model viewer reached' 60) ''
 Record 'editors_route_done' (Wait-For 'AUTOTEST  done' 60) ''
 
 $text = $modsText + $playText + (Log-Text)
