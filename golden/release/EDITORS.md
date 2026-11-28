@@ -92,6 +92,9 @@ Animate characters from separate body-part PNGs, without Adobe Animate.
 - **Open from the Character Editor**: *Open in Animation Studio* opens the character's saved Studio project,
   or imports an Animate-atlas character (like BF) as editable parts. Sparrow characters are whole-body
   drawings per frame and cannot be split automatically.
+- **Properties order**: Character, the selected **body part** (everyday transform first; role, parent,
+  drawing/variant, tint and rotation point under the folded *Part details*), Symbol, Pose / Animation,
+  **AI pose generation** (its own section), Onion skin, Paint / erase, Sprite sheet export.
 - **AI pose generation is not available**: no image-generation model or API is included or reachable in this
   build. *Generate* is rule-based (it moves and rotates the parts you have); it does not draw new art.
 - **Export** writes a normal FNF character into the mod: `images/characters/<id>.png/.xml`
@@ -160,7 +163,11 @@ preview is a real FNF stage with real characters, built from the same data the g
   over it. Wheel = zoom, right/middle drag or Space + drag = pan. **Grid** (G) and **Snap** (N, 50 px).
   **Camera View** (C) / *Focus BF / Opp / GF* frames the preview like the gameplay camera and draws the
   camera's view (blue box); *Reset view* (Home) frames everything.
-- **Right: properties.** Name, image (or colour for a colour box), X/Y, scale X/Y or width/height in
+- **Right: properties**, in sections: **Object** (name, image, position, size, rotation, transparency,
+  visible, layer order, duplicate/delete/reset), **Background movement** (parallax presets), **Animation**,
+  and **Advanced** (folded: scale X/Y, scroll factors, smoothing, mix mode, flips, tint, lock, folder).
+  Characters: **Character**, **Camera**, **Advanced**. H hides / shows and L locks the selection. In detail:
+  name, image (or colour for a colour box), X/Y, scale X/Y or width/height in
   pixels, rotation, opacity, *Reset transform*; visible, locked (ignores the mouse), layer (*Bring forward*
   / *Send back*, PageUp/PageDown), smooth (antialiasing), blend mode, flip X/Y, tint; parallax scroll X/Y
   with presets (Static 0, Far 0.3, Slow 0.6, Normal 1, Fast front 1.3); animations (sheet type

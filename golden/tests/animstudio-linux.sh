@@ -61,8 +61,8 @@ pick "Character/Poses/Sing LEFT" "Sing LEFT"; sleep 0.8
 read ax ay <<<"$(where part:hand)"; click_at "$ax" "$ay"; key v
 drag "$ax" "$ay" $((ax - 30)) $((ay - 20))
 wait_for "Animation Studio: move hand (pose)" 1 5; check "the mic hand (arm) of the Sing LEFT pose can be moved" $?
-click "button:Save as new pose"; wait_for 'Saved as new pose "Sing LEFT (edited)"' 1 5; check "Save as new pose keeps the original and adds the edited copy" $?
-click "button:Export pose"; wait_for "Pose exported to" 1 5; check "Export pose writes a .pose.json" $?
+iclick "button:Save as new pose"; wait_for 'Saved as new pose "Sing LEFT (edited)"' 1 5; check "Save as new pose keeps the original and adds the edited copy" $?
+iclick "button:Export pose"; wait_for "Pose exported to" 1 5; check "Export pose writes a .pose.json" $?
 click "field:browser search"; typetext "miss"; sleep 1
 wait_for "item:Character/Poses/Miss/Sing LEFT Miss" 1 4; check "pose search filters the browser (miss poses listed)" $?
 shot 06b-search >/dev/null

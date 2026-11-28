@@ -975,6 +975,103 @@ class AnimationStudioState extends GoldenEditorState
       changed();
     }, 0.05, 0.05, 10);
 
+    var part = selectedPart != null ? RigData.part(project, selectedPart) : null;
+    if (part != null)
+    {
+      var id = part.id;
+      inspector.addHeader('Part: ${part.name}');
+      inspector.addText('Part name', () -> part.name, v ->
+      {
+        part.name = v;
+        changed();
+      });
+      inspector.addNumber('X', () -> partT(id).x, v -> editT(id, t -> t.x = v), 1);
+      inspector.addNumber('Y', () -> partT(id).y, v -> editT(id, t -> t.y = v), 1);
+      inspector.addNumber('Rotation', () -> partT(id).r, v -> editT(id, t -> t.r = v), 1);
+      inspector.addNumber('Scale X', () -> partT(id).sx, v -> editT(id, t -> t.sx = v), 0.05);
+      inspector.addNumber('Scale Y', () -> partT(id).sy, v -> editT(id, t -> t.sy = v), 0.05);
+      inspector.addNumber('Alpha', () -> partT(id).a, v -> editT(id, t -> t.a = v), 0.1, 0, 1);
+      inspector.addNote('Layer ${project.parts.indexOf(part) + 1} of ${project.parts.length} (1 = back)');
+      inspector.addButtons([
+        {caption: 'Layer up', fn: () -> moveLayer(1), tooltip: 'Draw in front (PageUp)'},
+        {caption: 'Layer down', fn: () -> moveLayer(-1), tooltip: 'Draw behind (PageDown)'}
+      ]);
+      inspector.addButtons([
+        {caption: 'Add variant', fn: importVariant, tooltip: 'Extra image (open mouth, closed eyes...) swapped by keyframes'},
+        {caption: 'Replace image', fn: replaceImage}
+      ]);
+      inspector.addButtons([{caption: 'Generate open mouth', fn: () ->
+        {
+          var v = addOpenMouth(part);
+          if (v == 0) return;
+          changed();
+          browserDirty = inspectorDirty = needsRender = true;
+          notify('Open mouth added as drawing $v of "${part.name}". Repaint it with the Brush (B) if you like, and key "Variant" to use it.');
+        }, tooltip: 'Draw an open mouth (on a mouth, face or head part) as a new drawing of this part'}]);
+      inspector.addButtons([
+        {caption: hidden.exists(id) ? 'Show layer' : 'Hide layer', fn: () ->
+          {
+            if (hidden.exists(id)) hidden.remove(id) else hidden.set(id, true);
+            inspectorDirty = needsRender = true;
+          }},
+        {caption: 'Duplicate part', fn: () -> duplicatePart(id)},
+        {caption: 'Delete part', fn: () -> openSubState(new golden.ui.GoldenDialogs.GoldenConfirmSubState('Delete part "${part.name}"? (Children are kept and unparented.)', () -> deletePart(id)))}
+      ]);
+      inspector.addHeader('Part details', true);
+      inspector.addChoice('Variant', () -> ['0 base'].concat([for (i in 0...part.variants.length) '${i + 1} ${part.variants[i]}']),
+        () -> partT(id).v == 0 ? '0 base' : '${partT(id).v} ${part.variants[partT(id).v - 1] ?? ""}', v -> editT(id, t -> t.v = Std.parseInt(v.split(' ')[0])));
+      inspector.addText('Tint (hex)', () -> StringTools.hex(partT(id).c, 6), v ->
+      {
+        var c = Std.parseInt('0x' + v.replace('#', ''));
+        if (c != null) editT(id, t -> t.c = c & 0xFFFFFF);
+      });
+      inspector.addNumber('Pivot X', () -> part.pivotX, v -> movePivot(id, v - part.pivotX, 0), 1);
+      inspector.addNumber('Pivot Y', () -> part.pivotY, v -> movePivot(id, 0, v - part.pivotY), 1);
+      inspector.addChoice('Role', () -> ['body', 'head', 'hair', 'face', 'eyes', 'mouth', 'armL', 'armR', 'handL', 'handR', 'legL', 'legR', 'shoeL', 'shoeR', 'other'],
+        () -> part.role, v ->
+        {
+          part.role = v;
+          changed();
+        });
+      inspector.addChoice('Parent', () -> ['(none)'].concat([for (x in project.parts) if (x.id != id) x.id]), () -> part.parent ?? '(none)', v ->
+      {
+        RigData.setParent(project, id, v == '(none)' ? null : v);
+        changed();
+        inspector.refresh();
+      });
+
+      inspector.addHeader('Symbol');
+      if (part.sym != null)
+      {
+        var root = RigData.instanceRoot(project, id);
+        var count = [for (x in project.parts) if (x.sym == part.sym) x.symInst].filter(n -> n != null);
+        var insts = new Map<Int, Bool>();
+        for (n in count)
+          insts.set(n, true);
+        inspector.addNote('Instance ${part.symInst} of symbol "${part.sym}" (${Lambda.count(insts)} placed). Root part: ${root?.name}.');
+        inspector.addButtons([
+          {caption: 'Apply to all instances', fn: () -> applySymbol(id), tooltip: 'Copy this instance\'s images, pivots and inner layout to the symbol and every instance'},
+          {caption: 'Place another', fn: () -> placeSymbol(part.sym)}
+        ]);
+        inspector.addButtons([
+          {caption: 'Delete symbol', fn: () -> openSubState(new golden.ui.GoldenDialogs.GoldenConfirmSubState('Delete symbol "${part.sym}" from the library?\n(Placed parts stay as normal parts.)', () ->
+            {
+              var nm = part.sym;
+              RigData.deleteSymbol(project, nm);
+              changed();
+              inspectorDirty = browserDirty = true;
+              notify('Symbol "$nm" deleted (its parts stay).');
+            }))}
+        ]);
+      }
+      else
+      {
+        inspector.addNote('A symbol is a reusable group: this part and its children. Place it again from Browser > Symbols.');
+        inspector.addText('Symbol name', () -> newSymbolName, v -> newSymbolName = v);
+        inspector.addButtons([{caption: 'Make symbol', fn: () -> makeSymbol(id)}]);
+      }
+    }
+
     var an = currentAnim();
     var pose = currentPose();
     if (an != null)
@@ -1126,100 +1223,11 @@ class AnimationStudioState extends GoldenEditorState
       ]);
     }
 
-    var part = selectedPart != null ? RigData.part(project, selectedPart) : null;
-    if (part != null)
-    {
-      var id = part.id;
-      inspector.addHeader('Part: ${part.name}');
-      inspector.addText('Part name', () -> part.name, v ->
-      {
-        part.name = v;
-        changed();
-      });
-      inspector.addChoice('Role', () -> ['body', 'head', 'hair', 'face', 'eyes', 'mouth', 'armL', 'armR', 'handL', 'handR', 'legL', 'legR', 'shoeL', 'shoeR', 'other'],
-        () -> part.role, v ->
-        {
-          part.role = v;
-          changed();
-        });
-      inspector.addChoice('Parent', () -> ['(none)'].concat([for (x in project.parts) if (x.id != id) x.id]), () -> part.parent ?? '(none)', v ->
-      {
-        RigData.setParent(project, id, v == '(none)' ? null : v);
-        changed();
-        inspector.refresh();
-      });
-      inspector.addNumber('X', () -> partT(id).x, v -> editT(id, t -> t.x = v), 1);
-      inspector.addNumber('Y', () -> partT(id).y, v -> editT(id, t -> t.y = v), 1);
-      inspector.addNumber('Rotation', () -> partT(id).r, v -> editT(id, t -> t.r = v), 1);
-      inspector.addNumber('Scale X', () -> partT(id).sx, v -> editT(id, t -> t.sx = v), 0.05);
-      inspector.addNumber('Scale Y', () -> partT(id).sy, v -> editT(id, t -> t.sy = v), 0.05);
-      inspector.addNumber('Alpha', () -> partT(id).a, v -> editT(id, t -> t.a = v), 0.1, 0, 1);
-      inspector.addChoice('Variant', () -> ['0 base'].concat([for (i in 0...part.variants.length) '${i + 1} ${part.variants[i]}']),
-        () -> partT(id).v == 0 ? '0 base' : '${partT(id).v} ${part.variants[partT(id).v - 1] ?? ""}', v -> editT(id, t -> t.v = Std.parseInt(v.split(' ')[0])));
-      inspector.addText('Tint (hex)', () -> StringTools.hex(partT(id).c, 6), v ->
-      {
-        var c = Std.parseInt('0x' + v.replace('#', ''));
-        if (c != null) editT(id, t -> t.c = c & 0xFFFFFF);
-      });
-      inspector.addNumber('Pivot X', () -> part.pivotX, v -> movePivot(id, v - part.pivotX, 0), 1);
-      inspector.addNumber('Pivot Y', () -> part.pivotY, v -> movePivot(id, 0, v - part.pivotY), 1);
-      inspector.addNote('Layer ${project.parts.indexOf(part) + 1} of ${project.parts.length} (1 = back)');
-      inspector.addButtons([
-        {caption: 'Layer up', fn: () -> moveLayer(1), tooltip: 'Draw in front (PageUp)'},
-        {caption: 'Layer down', fn: () -> moveLayer(-1), tooltip: 'Draw behind (PageDown)'}
-      ]);
-      inspector.addButtons([
-        {caption: 'Add variant', fn: importVariant, tooltip: 'Extra image (open mouth, closed eyes...) swapped by keyframes'},
-        {caption: 'Replace image', fn: replaceImage}
-      ]);
-      inspector.addButtons([{caption: 'Generate open mouth', fn: () ->
-        {
-          var v = addOpenMouth(part);
-          if (v == 0) return;
-          changed();
-          browserDirty = inspectorDirty = needsRender = true;
-          notify('Open mouth added as drawing $v of "${part.name}". Repaint it with the Brush (B) if you like, and key "Variant" to use it.');
-        }, tooltip: 'Draw an open mouth (on a mouth, face or head part) as a new drawing of this part'}]);
-      inspector.addButtons([
-        {caption: hidden.exists(id) ? 'Show layer' : 'Hide layer', fn: () ->
-          {
-            if (hidden.exists(id)) hidden.remove(id) else hidden.set(id, true);
-            inspectorDirty = needsRender = true;
-          }},
-        {caption: 'Duplicate part', fn: () -> duplicatePart(id)},
-        {caption: 'Delete part', fn: () -> openSubState(new golden.ui.GoldenDialogs.GoldenConfirmSubState('Delete part "${part.name}"? (Children are kept and unparented.)', () -> deletePart(id)))}
-      ]);
-      inspector.addHeader('Symbol');
-      if (part.sym != null)
-      {
-        var root = RigData.instanceRoot(project, id);
-        var count = [for (x in project.parts) if (x.sym == part.sym) x.symInst].filter(n -> n != null);
-        var insts = new Map<Int, Bool>();
-        for (n in count)
-          insts.set(n, true);
-        inspector.addNote('Instance ${part.symInst} of symbol "${part.sym}" (${Lambda.count(insts)} placed). Root part: ${root?.name}.');
-        inspector.addButtons([
-          {caption: 'Apply to all instances', fn: () -> applySymbol(id), tooltip: 'Copy this instance\'s images, pivots and inner layout to the symbol and every instance'},
-          {caption: 'Place another', fn: () -> placeSymbol(part.sym)}
-        ]);
-        inspector.addButtons([
-          {caption: 'Delete symbol', fn: () -> openSubState(new golden.ui.GoldenDialogs.GoldenConfirmSubState('Delete symbol "${part.sym}" from the library?\n(Placed parts stay as normal parts.)', () ->
-            {
-              var nm = part.sym;
-              RigData.deleteSymbol(project, nm);
-              changed();
-              inspectorDirty = browserDirty = true;
-              notify('Symbol "$nm" deleted (its parts stay).');
-            }))}
-        ]);
-      }
-      else
-      {
-        inspector.addNote('A symbol is a reusable group: this part and its children. Place it again from Browser > Symbols.');
-        inspector.addText('Symbol name', () -> newSymbolName, v -> newSymbolName = v);
-        inspector.addButtons([{caption: 'Make symbol', fn: () -> makeSymbol(id)}]);
-      }
-    }
+    // AI pose generation: its own clearly marked section, honest about what exists today
+    inspector.addHeader('AI pose generation', true);
+    inspector.addNote('Not available in this version: it needs an image-generation model or online service, and none is included or connected. Nothing here draws new art with AI.', 0xFFFFB347);
+    inspector.addNote('What works now: rule-based generation moves and rotates your parts into standard poses (idle, sing, miss, hey, death) and makes open-mouth drawings for talking. All results stay editable.');
+    inspector.addButtons([{caption: 'Generate poses (rule-based)', fn: () -> generate(false), tooltip: 'Adds missing standard poses and animations; never overwrites yours'}]);
 
     inspector.addHeader('Onion skin', true);
     inspector.addToggle('Onion skin', () -> onion, v ->
@@ -2032,8 +2040,8 @@ class Timeline extends flixel.group.FlxSpriteGroup
   var dragKey:Null<{id:String, from:Int}> = null;
 
   static inline var NAME_W:Int = 118;
-  static inline var CELL:Int = 14;
-  static inline var ROW:Int = 15;
+  static inline var CELL:Int = 16;
+  static inline var ROW:Int = 19;
   static inline var CTRL_H:Int = 28;
   static inline var RULER_H:Int = 16;
 
@@ -2070,13 +2078,13 @@ class Timeline extends flixel.group.FlxSpriteGroup
     add(grid);
     for (i in 0...12)
     {
-      var t = EditorUI.text(16, CTRL_H + RULER_H + i * ROW, NAME_W - 18, '', 11, EditorUI.TEXT);
+      var t = EditorUI.text(16, CTRL_H + RULER_H + i * ROW + 2, NAME_W - 18, '', 13, EditorUI.TEXT);
       names.push(t);
       add(t);
     }
     for (i in 0...12)
     {
-      var t = EditorUI.text(0, CTRL_H + 1, 30, '', 10, EditorUI.MUTED);
+      var t = EditorUI.text(0, CTRL_H + 1, 34, '', 11, EditorUI.MUTED);
       rulerNums.push(t);
       add(t);
     }
