@@ -163,11 +163,26 @@ game). Same effects (images, text, character animations, camera, sounds, fades).
 "Play before the song" in the properties. Saved as `data/golden/cutscenes/<song>.json`.
 
 ## Character Editor
-Opens any character (base game, mods, Studio exports) with the real game character as preview:
-animations (prefix, frame rate, loop, per-animation offsets — arrow keys nudge, Shift = 10), position
-and camera offsets, scale, flip, sing time, pixel mode, health icon, and a **health bar colour**.
-Space plays the animation. Saves a copy into the mod (`data/characters/<id>.json`); health colours go to
-`data/golden/healthcolors.json`. *Test Play* plays a song with the character.
+Opens any character (base game, mods, Studio exports) as the real game character, standing on the Main
+Stage where Boyfriend stands (*Stage background* can be turned off). Over the preview: every animation
+with its offsets (the current one marked), the current animation's name in big letters, a health bar
+preview with the character's icon, and the controls: **W/S** previous/next animation, **Space** play,
+**arrows** animation offset (Shift = 10), **drag** the character to change its position offset,
+**E/Q** zoom, **I/J/K/L** move the camera.
+
+- **Character** tab: name, image file (+ *Reload image*), health icon, sing time, flip X, scale, pixel (no
+  antialiasing), position and camera offsets, health bar colour (hex or red/green/blue, *Colour from icon*
+  picks the icon's main colour, *FNF default*).
+- **Animations** tab: pick an animation; prefix (typed or picked from the frame prefixes found in the
+  sheet's XML), frame indices, frame rate, loop, offsets, *Apply (reload)*, *Remove*; **Add animation**
+  from any prefix in the sheet (the name is suggested: idle, singLEFT…).
+- **New** tab: **New character from a sprite sheet** (Sparrow PNG + XML): the files are copied into the mod
+  (`images/characters/<id>.png/.xml`) and the animations are named from their frame prefixes (idle,
+  singLEFT/DOWN/UP/RIGHT, …miss, hey, death); then adjust offsets and save. *Save As* saves a copy under a
+  new id.
+- Saves a copy into the mod (`data/characters/<id>.json`); health colours go to
+  `data/golden/healthcolors.json`. The preview uses unsaved edits without writing files (they are dropped
+  when you leave without saving). *Test Play* plays a song with the character (F9 returns).
 
 ## Game Over Editor
 Opens with the **default setup** ready to edit: character, music (`music/<key>.ogg`, *Import music…*
