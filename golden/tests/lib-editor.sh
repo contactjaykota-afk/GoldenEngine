@@ -56,7 +56,7 @@ dialog_path() { local w="" end=$((SECONDS + 15))
 
 editor_setup() { # $1 = results subdir; creates a valid test mod "edit-test" as the editor target with Developer Mode on
   OUT="$ROOT/golden/tests/results/$1"; rm -rf "$OUT"; mkdir -p "$OUT"; LOG="$OUT/game.log"
-  Xvfb "$DISPLAY" -screen 0 1280x720x24 -nolisten tcp >/dev/null 2>&1 & XVFB=$!
+  Xvfb "$DISPLAY" -screen 0 ${GOLDEN_TEST_RES:-1280x720}x24 -nolisten tcp >/dev/null 2>&1 & XVFB=$!
   sleep 1; openbox >/dev/null 2>&1 & WM=$!
   pulseaudio --check 2>/dev/null || pulseaudio -D --exit-idle-time=-1 -n --load=module-native-protocol-unix --load="module-null-sink sink_name=golden_test" >/dev/null 2>&1
   BACKUP="$OUT/user-backup"; mkdir -p "$BACKUP"

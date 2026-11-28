@@ -64,3 +64,12 @@ Status words: **DONE** (implemented, built, screenshot-checked and covered by an
    section that clearly says it is not available, timeline readability.
 4. (DONE) Main Menu Editor: entries list with selection synced to the preview, Undo/Redo in the toolbar.
 5. Script Editor output panel; Character Editor library thumbnails; Week/Game Over review.
+
+## Window sizes (checked)
+
+FNF scales the whole game window uniformly (keeping 16:9 content, wider windows get more room), so the
+editors keep their layout at other sizes. Checked with screenshots at 960x560 (smaller than the default
+1280x720): Stage Editor, Animation Studio, Event System, Main Menu Editor and the Mods screen show every
+panel with no overlap or cut-off controls; text gets proportionally smaller, so very small windows
+(below about 1000 px wide) are harder to read. Larger windows than the 1280x720 test display were not
+checked here (the virtual test display could not be driven reliably at 1920x1080).
