@@ -925,6 +925,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     if (splashFrames != null && !force) return splashFrames;
 
     splashFrames = Paths.getSparrowAtlas(splashAssetPath, getAssetLibrary(getSplashAssetPath(true)));
+    trace('[GOLDEN] Note splashes for "$id": $splashAssetPath (${splashFrames?.numFrames ?? 0} frames)'); // Golden Engine: which sheet is used
     splashFrames.parent.persist = true;
     if (splashFrames == null)
     {

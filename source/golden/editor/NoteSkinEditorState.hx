@@ -86,9 +86,9 @@ class NoteSkinEditorState extends GoldenEditorState
     addTool('Press / Confirm', () ->
     {
       pressed = !pressed;
-      previewMode = (previewMode + 1) % 3;
+      previewMode = (previewMode + 1) % 4;
       refreshPreview();
-      trace('[GOLDEN EDITOR] Note Skin Editor: receptors shown ${["static", "pressed", "confirm (glow)"][previewMode]}');
+      trace('[GOLDEN EDITOR] Note Skin Editor: receptors shown ${["static", "pressed", "confirm (glow)", "with note splashes"][previewMode]}');
     }, 'Show the receptors static / pressed / confirm (glow)');
     camWorld.zoom = 0.8;
     centerWorkspaceOn(FlxG.width / 2, FlxG.height / 2);
@@ -168,6 +168,8 @@ class NoteSkinEditorState extends GoldenEditorState
       if (e1 == null) e1 = EditorFiles.saveBytes(EditorFiles.modPath('images/$dir/strumline.png', mod), png(pk.strum));
       if (e1 == null) e1 = EditorFiles.saveText(EditorFiles.modPath('images/$dir/strumline.xml', mod), pk.strumXml);
       if (e1 == null) e1 = EditorFiles.saveBytes(EditorFiles.modPath('images/$dir/hold.png', mod), png(pk.hold));
+      if (e1 == null) e1 = EditorFiles.saveBytes(EditorFiles.modPath('images/$dir/splashes.png', mod), png(pk.splash));
+      if (e1 == null) e1 = EditorFiles.saveText(EditorFiles.modPath('images/$dir/splashes.xml', mod), pk.splashXml);
       // the parts stay editable: keep them next to the skin
       if (e1 == null) for (k => b in parts)
       {
@@ -187,7 +189,24 @@ class NoteSkinEditorState extends GoldenEditorState
     if (err != null) return err;
     clearColors();
     EditorFiles.reloadGameContent();
+    if (parts != null) checkSplashesInGame();
     return null;
+  }
+
+  /** Ask FNF to build a note splash from the saved style: proves the game reads the generated sheet. */
+  function checkSplashesInGame():Void
+  {
+    try
+    {
+      var ns = funkin.data.notestyle.NoteStyleRegistry.instance.fetchEntry(styleId);
+      if (ns == null) return;
+      var sp = new funkin.play.notes.NoteSplash(ns);
+      var anims = sp.animation.getAnimationList().length;
+      trace('[GOLDEN EDITOR] Note Skin Editor: FNF builds note splashes for "$styleId" with $anims animations');
+      sp.destroy();
+    }
+    catch (e:Dynamic)
+      trace('[GOLDEN EDITOR] Note Skin Editor: note splash check failed: $e');
   }
 
   /** Write a copy of the song's metadata into the mod with this note style. */
@@ -258,6 +277,7 @@ class NoteSkinEditorState extends GoldenEditorState
     for (k in NoteSkinGenerator.partKeys())
     {
       var b = golden.editor.anim.RigExport.loadImage(haxe.io.Path.join([dir, '$k.png']));
+      if (b == null && k.startsWith('splash')) continue; // skins saved before splashes existed
       if (b == null) return;
       m.set(k, b);
     }
@@ -309,7 +329,7 @@ class NoteSkinEditorState extends GoldenEditorState
     {
       var d = DIRS[i];
       var x = 280 + i * 180.0;
-      var rkey = previewMode == 0 ? 'static-$d' : (previewMode == 1 ? 'press-$d' : 'confirm-$d-0');
+      var rkey = previewMode == 0 ? 'static-$d' : (previewMode == 1 ? 'press-$d' : (previewMode == 2 ? 'confirm-$d-0' : 'splash-$d-0-1'));
       var rows:Array<{key:String, y:Float, sc:Float}> = [{key: rkey, y: 90, sc: 0.7}, {key: 'note-$d', y: 300, sc: 0.7}];
       for (r in rows)
       {

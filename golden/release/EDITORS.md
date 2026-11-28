@@ -240,11 +240,13 @@ beaten; `data/golden/weeks.json`). Live story-menu preview. *Open Story Mode* sa
 **Make a skin from ONE note image:** *Import note image...* (a PNG of one arrow; white/grey colours best),
 say which way *the arrow points*, set the four note colours (FNF's by default) or *Keep the image's
 colours*, and the glow strength. The editor generates the four directions, coloured notes, receptors
-(grey static, darker pressed, a 4-frame glowing confirm) and hold pieces + ends. *Press / Confirm* shows
+(grey static, darker pressed, a 4-frame glowing confirm), hold pieces + ends and **note splashes** (two
+4-frame bursts per direction; *Press / Confirm* also shows them). *Press / Confirm* shows
 the receptors static / pressed / glowing. **Draw on the skin:** pick the brush or eraser, a colour and a
 size and paint on any receptor, note or hold in the preview (*Undo stroke*); *Generate skin* again to
 start over. Saving packs everything into normal FNF sheets in the mod
-(`images/notestyles/<id>/notes.png/.xml`, `strumline.png/.xml`, the 8-column `hold.png`) and points the
+(`images/notestyles/<id>/notes.png/.xml`, `strumline.png/.xml`, the 8-column `hold.png`,
+`splashes.png/.xml`) and points the
 note style at them; the separate parts are kept in `golden/noteskins/<id>/parts/` so you can open and
 repaint the skin later.
 

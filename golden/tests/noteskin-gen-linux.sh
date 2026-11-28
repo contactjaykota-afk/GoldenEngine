@@ -12,7 +12,7 @@ to_hub; check "Editors hub opens" $?
 open_editor "Note Skin Editor"; check "Note Skin Editor opens" $?
 wait_for 'Note Skin Editor: new skin from "funkin" as "golden-notes1"' 1 10
 itop; iclick "button:Import note image..."; dialog_path "One note image" "$NOTE"
-wait_for "Note Skin Editor: generated 36 parts" 1 20; check "one note image generates all 36 parts" $?
+wait_for "Note Skin Editor: generated 68 parts" 1 20; check "one note image generates all 68 parts (incl. note splashes)" $?
 sleep 0.8; m=$(shot 01-generated); not_black "$m"; check "generated receptors, notes and holds render (mean=$m)" $?
 click "button:Press / Confirm"; click "button:Press / Confirm"; wait_for "receptors shown confirm (glow)" 1 5; check "confirm (glow) receptors preview" $?
 sleep 0.5; shot 02-glow >/dev/null
@@ -32,10 +32,14 @@ assert a['note']['assetPath']=='notestyles/golden-notes1/notes' and a['noteStrum
 w,h=struct.unpack('>II', open(sys.argv[2],'rb').read()[16:24]); assert (w,h)==(416,87), (w,h)
 PY
 grep -c 'name="confirmLeft000' "$D/strumline.xml" | grep -q 4; check "4-frame confirm glow per direction" $?
-[ $(ls "$MOD/golden/noteskins/golden-notes1/parts" | wc -l) -eq 36 ]; check "parts kept for later editing" $?
+[ $(ls "$MOD/golden/noteskins/golden-notes1/parts" | wc -l) -eq 68 ]; check "parts kept for later editing" $?
+[ -f "$D/splashes.png" ] && grep -c "name=\"splash" "$D/splashes.xml" | grep -q 32; check "note splash sheet: 2 variants x 4 frames x 4 directions" $?
+python3 -c "import json; d=json.load(open('$MOD/data/notestyles/golden-notes1.json')); s=d['assets']['noteSplash']; assert s['assetPath']=='notestyles/golden-notes1/splashes' and s['data']['leftSplashes'][1]['prefix']=='splash2 left0', s"; check "note style uses the splashes" $?
 iclick "button:Use in song"; wait_for "Note Skin Editor: bopeebo uses golden-notes1" 1 15; check "Bopeebo uses the new skin" $?
 click_at 640 712; click "button:Editors"; sleep 1; key y; wait_for "Editors hub ready for input" 2 20; sleep 1
 open_editor "Event System"; wait_for 'Event System: loaded "bopeebo"' 1 20
 click "button:Bot Preview"; wait_for "started song at" 1 60; check "the song starts with the generated skin" $?
-sleep 4; m=$(shot 04-gameplay); not_black "$m"; check "gameplay renders (mean=$m)" $?
+clean_log | grep -q "Note splashes for \"golden-notes1\": notestyles/golden-notes1/splashes (32 frames)"; check "FNF loads the generated splash sheet (32 frames)" $?
+clean_log | grep -q "FNF builds note splashes for \"golden-notes1\" with 8 animations"; check "...with 2 splash animations per direction" $?
+sleep 1; m=$(shot 04-gameplay); not_black "$m"; check "gameplay renders (mean=$m)" $?
 finish

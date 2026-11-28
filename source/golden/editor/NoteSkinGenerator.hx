@@ -29,6 +29,11 @@ class NoteSkinGenerator
 
   public static inline var HOLD_H:Int = 87;
 
+  /** Note splash frames: 260 x 260, 4 frames, 2 variants per direction. */
+  public static inline var SPLASH:Int = 260;
+
+  public static inline var SPLASH_FRAMES:Int = 4;
+
   static final ANGLE:Map<String, Int> = ['up' => 0, 'right' => 90, 'down' => 180, 'left' => 270];
 
   /** All part keys, in packing order. */
@@ -44,6 +49,9 @@ class NoteSkinGenerator
         out.push('confirm-$d-$i');
       out.push('hold-$d');
       out.push('end-$d');
+      for (v in 0...2)
+        for (f in 0...SPLASH_FRAMES)
+          out.push('splash-$d-$v-$f');
     }
     return out;
   }
@@ -185,6 +193,41 @@ class NoteSkinGenerator
     return b;
   }
 
+  /** One frame of a splash: an expanding ring and droplets in the direction's colour, fading out. */
+  static function splashFrame(color:Int, variant:Int, frame:Int):BitmapData
+  {
+    var b = new BitmapData(SPLASH, SPLASH, true, 0);
+    var cx = SPLASH / 2, cy = SPLASH / 2;
+    var t = (frame + 1) / SPLASH_FRAMES;
+    var r = 30 + t * 85;
+    var thick = 18 * (1 - t) + 4;
+    var a = Std.int(255 * (1 - t * 0.75));
+    var light = lighten(color, 0.35);
+    var col = (a << 24) | light;
+    var r2o = r * r, r2i = Math.max(0, r - thick) * Math.max(0, r - thick);
+    for (y in 0...SPLASH)
+      for (x in 0...SPLASH)
+      {
+        var dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+        var d2 = dx * dx + dy * dy;
+        if (d2 <= r2o && d2 >= r2i) b.setPixel32(x, y, col);
+      }
+    // droplets flying out
+    var n = 8;
+    for (i in 0...n)
+    {
+      var ang = (i / n) * Math.PI * 2 + (variant == 1 ? Math.PI / n : 0);
+      var dist = r + 14 + t * 20;
+      var px = cx + Math.cos(ang) * dist, py = cy + Math.sin(ang) * dist;
+      var pr = 9 * (1 - t) + 3;
+      var dcol = (a << 24) | (variant == 1 ? 0xFFFFFF : light);
+      for (y in Std.int(py - pr)...Std.int(py + pr) + 1)
+        for (x in Std.int(px - pr)...Std.int(px + pr) + 1)
+          if (x >= 0 && y >= 0 && x < SPLASH && y < SPLASH && (x - px) * (x - px) + (y - py) * (y - py) <= pr * pr) b.setPixel32(x, y, dcol);
+    }
+    return b;
+  }
+
   /**
    * Generate all parts. `pointsTo` = the direction the source image's arrow points in. `colors` = the four
    * direction colours (0xRRGGBB); with `keepColors` the notes keep the image's own colours (only rotated).
@@ -211,6 +254,9 @@ class NoteSkinGenerator
       }
       parts.set('hold-$d', holdPart(c, false));
       parts.set('end-$d', holdPart(c, true));
+      for (v in 0...2)
+        for (f in 0...SPLASH_FRAMES)
+          parts.set('splash-$d-$v-$f', splashFrame(c, v, f));
     }
     return parts;
   }
@@ -222,7 +268,8 @@ class NoteSkinGenerator
    * Pack parts into FNF assets: notes sheet + XML (noteLeft0000...), receptor sheet + XML (staticLeft0000,
    * pressLeft0000, confirmLeft0000-0003...) and the 8-column hold strip.
    */
-  public static function pack(parts:Map<String, BitmapData>):{notes:BitmapData, notesXml:String, strum:BitmapData, strumXml:String, hold:BitmapData}
+  public static function pack(parts:Map<String, BitmapData>):{notes:BitmapData, notesXml:String, strum:BitmapData, strumXml:String, hold:BitmapData,
+    splash:BitmapData, splashXml:String}
   {
     // notes: 4 frames in a row
     var notes = new BitmapData(CELL * 4, CELL, true, 0);
@@ -260,7 +307,22 @@ class NoteSkinGenerator
       hold.copyPixels(parts.get('hold-${DIRS[i]}'), new Rectangle(0, 0, HOLD_W, HOLD_H), new Point(i * 2 * HOLD_W, 0));
       hold.copyPixels(parts.get('end-${DIRS[i]}'), new Rectangle(0, 0, HOLD_W, HOLD_H), new Point((i * 2 + 1) * HOLD_W, 0));
     }
-    return {notes: notes, notesXml: nx.toString(), strum: strum, strumXml: sx.toString(), hold: hold};
+    // splashes: one row per direction, 2 variants x 4 frames ("splash1 left0000"...)
+    var splash = new BitmapData(SPLASH * 2 * SPLASH_FRAMES, SPLASH * 4, true, 0);
+    var px = new StringBuf();
+    px.add('<?xml version="1.0" encoding="utf-8"?>\n<TextureAtlas imagePath="splashes.png">\n');
+    for (i in 0...4)
+      for (v in 0...2)
+        for (f in 0...SPLASH_FRAMES)
+        {
+          var bmp = parts.get('splash-${DIRS[i]}-$v-$f');
+          if (bmp == null) continue;
+          var x = (v * SPLASH_FRAMES + f) * SPLASH, y = i * SPLASH;
+          splash.copyPixels(bmp, new Rectangle(0, 0, SPLASH, SPLASH), new Point(x, y));
+          px.add('  <SubTexture name="splash${v + 1} ${DIRS[i]}000$f" x="$x" y="$y" width="$SPLASH" height="$SPLASH"/>\n');
+        }
+    px.add('</TextureAtlas>\n');
+    return {notes: notes, notesXml: nx.toString(), strum: strum, strumXml: sx.toString(), hold: hold, splash: splash, splashXml: px.toString()};
   }
 
   /** Note-style JSON parts pointing at packed assets in images/<dir>/. */
@@ -281,5 +343,9 @@ class NoteSkinGenerator
     }
     style.assets.noteStrumline = {assetPath: '$dir/strumline', scale: 0.7, offsets: [0, 0], data: sd};
     style.assets.holdNote = {assetPath: '$dir/hold', scale: 0.7, data: {}};
+    var spd:Dynamic = {enabled: true};
+    for (d in DIRS)
+      Reflect.setField(spd, '${d}Splashes', [{prefix: 'splash1 ${d}0'}, {prefix: 'splash2 ${d}0'}]);
+    style.assets.noteSplash = {assetPath: '$dir/splashes', alpha: 0.85, offsets: [-25, -25], data: spd};
   }
 }
