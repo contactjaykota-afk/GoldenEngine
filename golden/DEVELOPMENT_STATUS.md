@@ -50,6 +50,15 @@ GL); none of it is verified on Windows hardware (GE-015).
 | AI pose generation | BLOCKED (no model/API key) | GE-016 |
 | Symbols / layer folders / FLA import-export | NOT STARTED | GE-017 |
 
+### Windows release run (GitHub Actions 46121749629, commit 9a27906)
+build-windows, unit-tests, windows-runtime-test (all checks incl. editors route: hub, Animation Studio with BF from
+the atlas, Event System, Week, Game Over) and release all succeeded on a GitHub-hosted Windows Server 2022 runner
+(software GL, no audio output, in-game generated input). Published: v0.2.0-alpha pre-release,
+GoldenEngine-v0.2.0-alpha-windows-x64.zip (846,303,558 bytes, SHA-256
+34008ad3aaa1dccd485c6ea1bba3ce632038e2fb5680fe3b24ba1a9d71845589); downloaded, checksum OK, archive tests OK,
+BUILD_COMMIT = 9a27906. The first attempt (run 46118989946) was blocked by the runtime test because the version
+constant still said 0.1.0-alpha; fixed in 9a27906.
+
 ### Final Linux run before the 0.2.0-alpha release (latest build)
 smoke 22/22 · mod-enable 23/23 · golden-ui 48/48 · lua 18/18 · studio 26/26 · mods-extra 29/29 · chart-midi 7/7 ·
 autotest 16/16 · animstudio 46/46 · studio2 18/18 · eventsystem 32/32 · scripts-presets 16/16 · editors2 27/27 ·
