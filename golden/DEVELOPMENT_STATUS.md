@@ -12,6 +12,36 @@ Last full run: 2026-11-27, Linux x64 release build (`haxelib run lime build linu
 Mesa llvmpipe software GL under Xvfb. **No Windows build has been run by the developer (see GE-004).**
 
 
+## Since 0.2.0-alpha (golden-engine branch, unreleased) — checklist (2026-11-29)
+
+Same statuses as below. VERIFIED = end-to-end Linux runtime test of the real workflow passed (real X11
+input, software GL), including the result in real gameplay / the real menu where it applies.
+Counts are from the full regression run listed under "Full regression" below.
+
+| Item | Status | Evidence |
+|---|---|---|
+| Stage Editor (Golden): hierarchy, mouse move/scale/rotate, properties sections, parallax, animated props, characters, camera view, save as FNF stage, Test Stage | VERIFIED | stage-editor-linux.sh |
+| Song Editor (Freeplay presentation + song settings) | VERIFIED | song-editor-linux.sh (Freeplay finds the renamed song) |
+| 3D foundation: OBJ loader, CPU renderer, 3D Model Viewer, Model3DSprite from HScript in a song | VERIFIED | ThreeTest (12 unit), model3d-linux.sh |
+| Event System: extra characters / props per song | VERIFIED | extras-linux.sh |
+| Event System: video-editor layout, split, preview zoom, character swap, Stage Object Move / Fade | VERIFIED | eventsystem-ux-linux.sh |
+| Animation Studio: exact atlas import (14 characters, 0 px) | VERIFIED | studio3-linux.sh + ascheck run (all 14) |
+| Animation Studio: symbols | VERIFIED | symbols-linux.sh, RigTest |
+| Animation Studio: generated animations / characters / open mouths / auto talk | VERIFIED | studio3-linux.sh, RigTest |
+| Animation Studio: AI pose generation | BLOCKED (no model / key) | GE-016; own UI section says so |
+| Character Editor redesign + new character from Sparrow sheet + library thumbnails | VERIFIED | char-editor-linux.sh, editors3-linux.sh |
+| Note Skin Editor: skin from one note image, paint, splashes | VERIFIED (splash on-screen position: see GE-018) | noteskin-gen-linux.sh |
+| Main Menu Editor: drag/resize/tint, imports, rename, Undo/Redo, sections | VERIFIED | menu-mouse-linux.sh, menu-gameover-import-linux.sh, editors4-linux.sh |
+| Game Over Editor: asset library, own imports, real Game Over screen | VERIFIED | gameover-assets-linux.sh, menu-gameover-import-linux.sh |
+| Script Editor: help, examples, completion, HScript check, replace, search all, output panel | VERIFIED | script-editor2-linux.sh, script-examples-linux.sh |
+| Mods screen: Activate / Deactivate, status badge | VERIFIED | mods-simple-linux.sh |
+| Editors hub: categories, artwork, OPEN; Esc to main menu; menu music stops | VERIFIED | every editor test; autotest |
+| Editor kit: friendly labels + tooltips, rows fit labels, foldable sections | VERIFIED | ui-kit-linux.sh |
+| Window sizes | VERIFIED at 960x560 (screenshots); larger NOT CHECKED | GE-019 |
+| Performance profile | TESTED (measured) | golden/PERFORMANCE.md, profile-linux.sh |
+| Chart Editor redesign / extra characters / embedded preview | NOT STARTED | GE-020 |
+| Windows: every commit builds on windows-2022 and passes the Windows runtime test (now opening every Golden editor) | VERIFIED on CI | golden-build.yml runs; not on Windows hardware (GE-015) |
+
 ## 0.2.0-alpha checklist (2026-11-28)
 
 Statuses: NOT STARTED · IN PROGRESS · IMPLEMENTED (code exists) · TESTED (automated test exercised it) ·

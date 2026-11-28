@@ -2,6 +2,42 @@
 
 Only features that were built **and** tested are listed as done.
 
+## Unreleased (golden-engine branch, after 0.2.0-alpha)
+
+Built and tested on Linux x64 (automated runtime tests, real X11 input, software OpenGL). Not yet released.
+
+- **New editors**: **Stage Editor** (visual FNF stage building, Psych-style; saves real FNF stage files;
+  Test Stage), **Song Editor** (Freeplay name/artist/album/stars/difficulties/characters/stage/note style),
+  **3D Model Viewer** (OBJ models, CPU renderer, `Model3DSprite` for scripts). FNF's stage editor stays as
+  *Stage Editor (FNF)*.
+- **Editors hub** grouped into Characters and Art / Level and Gameplay / Story and Presentation /
+  Development, with FNF artwork on each card; Esc in an editor returns to the main menu; the menu music
+  stops while editing.
+- **All Golden editors**: plain-language labels with technical names in tooltips, rows that fit their
+  labels, foldable sections (advanced ones start folded).
+- **Event System**: video-editor layout (tabs, timeline toolbar with split/transport/fit, coloured named
+  clips, preview zoom/pan, Game view); extra characters and stage props per song; swap a character mid-song;
+  Stage Object Move / Fade.
+- **Animation Studio**: exact Animate-atlas import (skew, re-parenting) checked frame by frame (all 14 FNF
+  atlas characters, 0 px error); symbols; generated animations (bounce, nod, wave, jump, shake, breathe),
+  generated characters, open mouths and automatic talk animations; labelled Tools panel; reorganised
+  properties with its own (honest) AI section; larger timeline.
+- **Character Editor**: stage background, animation list overlay, health bar preview, W/S E/Q IJKL keys,
+  drag to move, tabs, prefix picker, add/remove animations, new character from a Sparrow sheet, library
+  thumbnails.
+- **Note Skin Editor**: whole skin from one note image (directions, colours, receptors with glow, holds,
+  note splashes), paint/erase.
+- **Main Menu Editor**: drag/resize/tint entries, import background/logo/button art, rename built-in
+  entries (FNF lettering), Undo/Redo, sections.
+- **Game Over Editor**: 70 ready-made assets (retry buttons, titles, backgrounds, overlays) and your own
+  imports, shown by the real Game Over screen.
+- **Script Editor**: F1 help, F2 examples, Ctrl+Space completion, HScript error check with the line
+  marked, replace, search all scripts, Output / Problems panel.
+- **Mods screen**: Activate / Deactivate first, ACTIVE / OFF badge, tools under "More tools".
+- **Performance**: measured profile (golden/PERFORMANCE.md); performance monitor uses real frame time.
+- Fixes: Dynamic `?? 1` defaults read as Int (scales/opacity truncated), centred menu items after resizing,
+  Game Over extras drawn behind the character.
+
 ## 0.2.0-alpha
 
 Tested on Linux x64 with automated runtime tests (real X11 mouse/keyboard input on a virtual display,

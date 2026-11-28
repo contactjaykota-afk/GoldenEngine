@@ -18,10 +18,24 @@ A bug is only marked fixed after its regression test has been re-run.
   in this build environment, so nothing was implemented or faked. The Studio's *Generate* is rule-based
   (transforms existing parts). A future integration needs a chosen provider and a key.
 
-### GE-017 — Symbols, layer folders and FLA compatibility not implemented — medium
-- The Studio has parts (with variants), per-part keyframes, eased tweens, onion skin and paint/erase, but no
-  reusable nested symbols or layer folders, and no Adobe Animate (.fla/.xfl) import/export. It imports FNF's
-  Animate *texture atlases* (Animation.json + spritemap) and exports Sparrow sheets.
+### GE-017 — Layer folders and FLA compatibility not implemented — medium (symbols done)
+- Symbols exist now (part + children as a reusable group, instances kept in sync by *Apply to all
+  instances*; instances are copies, not live links). Still missing: layer folders in the timeline and Adobe
+  Animate (.fla/.xfl) import/export. FNF Animate *texture atlases* import exactly; Sparrow sheets export.
+
+### GE-018 — Generated note splashes not checked on screen with real input — low
+- FNF's Bot Play never shows note splashes, so automated gameplay cannot display them. Verified instead:
+  FNF loads the generated splash sheet (32 frames) and builds 2 splash animations per direction from the
+  note style. Their exact position over the receptors (offsets -25, -25) was not seen during a real hit.
+
+### GE-019 — Larger windows not checked — low
+- Editors were screenshot-checked at 1280x720 and 960x560 (no overlap, all controls reachable; text smaller
+  in small windows). Windows larger than the 1280x720 test display were not checked.
+
+### GE-020 — Chart Editor layout unchanged — low (by design for now)
+- The Chart Editor is FNF's own HaxeUI editor; Golden adds a menubar colour, an info panel, sustain keys and
+  MIDI import but did not redesign its layout. Extra characters per song and an embedded gameplay preview
+  are not in it (extra characters are in the Event System).
 
 ### GE-014 — Event System preview has no scrolling notes — low
 - The in-editor preview shows the real stage/characters/cameras/effects and characters sing on notes,
@@ -56,7 +70,7 @@ A bug is only marked fixed after its regression test has been re-run.
 - Logged by `PlayState` when the conductor falls back from audio-time sync. Gameplay continued normally.
   To re-measure on real Windows hardware before deciding whether action is needed.
 
-### GE-003 — Memory usage ~1.1 GB RSS after visiting gameplay + Chart Editor — medium (to investigate)
+### GE-003 — Memory usage ~1.1 GB RSS in gameplay — medium (measured, see golden/PERFORMANCE.md)
 - Measured by `golden/tests/smoke-linux.sh` (1121–1140 MB). Includes software-renderer texture copies;
   must be re-measured on a real GPU on Windows before optimizing.
 
