@@ -85,6 +85,16 @@ class AnimationStudioState extends GoldenEditorState
 
   override function buildEditor():Void
   {
+    #if sys
+    // Test hook: GOLDEN_ATLAS_CHECK="shared:characters/dad,..." imports each atlas and logs its fidelity check.
+    var atlasCheck = Sys.getEnv('GOLDEN_ATLAS_CHECK');
+    if (atlasCheck != null && atlasCheck != '')
+      for (ap in atlasCheck.split(','))
+        try
+          AnimateAtlasImport.loadAtlas(StringTools.trim(ap), 'check', 'check', new RigRenderer())
+        catch (e:Dynamic)
+          trace('[GOLDEN EDITOR] Import check "$ap" failed: $e');
+    #end
     loadKeymap();
     renderer = new RigRenderer();
     if (keep != null)

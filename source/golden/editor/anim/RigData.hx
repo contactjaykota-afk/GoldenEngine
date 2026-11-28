@@ -27,7 +27,9 @@ typedef PartT =
   sy:Float,
   a:Float,
   v:Int,
-  c:Int
+  c:Int,
+  /** Shear (skew) applied after scaling: x += k * y. Animate matrices can have it; 0 for most parts. */
+  ?k:Float
 }
 
 typedef RigPart =
@@ -150,11 +152,25 @@ class Affine
     return {x: a * x + c * y + tx, y: b * x + d * y + ty};
 
   /** Translate * Rotate(deg) * Scale. */
-  public static function trs(x:Float, y:Float, rDeg:Float, sx:Float, sy:Float):Affine
+  public static function trs(x:Float, y:Float, rDeg:Float, sx:Float, sy:Float, k:Float = 0):Affine
   {
+    // translate * rotate * shear(k) * scale
     var r = rDeg * Math.PI / 180;
     var cs = Math.cos(r), sn = Math.sin(r);
-    return new Affine(cs * sx, sn * sx, -sn * sy, cs * sy, x, y);
+    var c = k * sy;
+    return new Affine(cs * sx, sn * sx, cs * c - sn * sy, sn * c + cs * sy, x, y);
+  }
+
+  /** Split into translate * rotate * shear * scale (the inverse of `trs`). */
+  public function decompose():{x:Float, y:Float, r:Float, sx:Float, sy:Float, k:Float}
+  {
+    var sx = Math.sqrt(a * a + b * b);
+    if (sx == 0) return {x: tx, y: ty, r: 0, sx: 0, sy: 1, k: 0};
+    var r = Math.atan2(b, a) * 180 / Math.PI;
+    var m = (a * c + b * d) / sx;
+    var sy = (a * d - b * c) / sx;
+    var k = sy == 0 ? 0 : m / sy;
+    return {x: tx, y: ty, r: r, sx: sx, sy: sy, k: k};
   }
 
   /** Rotation of the x axis in degrees. */
@@ -170,7 +186,11 @@ class RigData
     return {x: x, y: y, r: r, sx: sx, sy: sy, a: a, v: v, c: c};
 
   public static function copyT(s:PartT):PartT
-    return {x: s.x, y: s.y, r: s.r, sx: s.sx, sy: s.sy, a: s.a, v: s.v, c: s.c};
+  {
+    var o:PartT = {x: s.x, y: s.y, r: s.r, sx: s.sx, sy: s.sy, a: s.a, v: s.v, c: s.c};
+    if (s.k != null && s.k != 0) o.k = s.k;
+    return o;
+  }
 
   public static function emptyProject(id:String, name:String):RigProject
     return {version: VERSION, id: id, name: name, parts: [], rest: new DynamicAccess(), poses: [], anims: [], flipX: false, scale: 1, healthColor: '#FFC83D'};
@@ -240,7 +260,7 @@ class RigData
     for (x in parentFirst(p))
     {
       var tt = tm.get(x.id) ?? p.rest.get(x.id) ?? t();
-      var local = Affine.trs(tt.x, tt.y, tt.r, tt.sx, tt.sy);
+      var local = Affine.trs(tt.x, tt.y, tt.r, tt.sx, tt.sy, tt.k ?? 0.0);
       var par = x.parent != null ? out.get(x.parent) : null;
       out.set(x.id, par != null ? par.mul(local) : local);
     }
@@ -291,25 +311,61 @@ class RigData
       var w = before.get(id);
       var local = pw != null ? pw.invert().mul(w) : w;
       var tt = full.get(id);
-      var sx = Math.sqrt(local.a * local.a + local.b * local.b);
-      var det = local.a * local.d - local.b * local.c;
-      var sy = sx == 0 ? 1 : det / sx;
-      if (tm.exists(id)) tm.set(id, {x: local.tx, y: local.ty, r: local.rotation(), sx: sx, sy: sy, a: tt.a, v: tt.v, c: tt.c});
+      var dc = local.decompose();
+      if (tm.exists(id))
+      {
+        var nt:PartT = {x: dc.x, y: dc.y, r: dc.r, sx: dc.sx, sy: dc.sy, a: tt.a, v: tt.v, c: tt.c};
+        if (Math.abs(dc.k) > 1e-9) nt.k = dc.k;
+        tm.set(id, nt);
+      }
     }
     convert(p.rest);
     for (pose in p.poses)
       convert(pose.t);
+    // Animations: the part's local transform must change wherever it OR any of its old/new parents has a
+    // key, so convert it at the union of those frames (values sampled before the change).
+    function chain(start:Null<String>):Array<String>
+    {
+      var out:Array<String> = [];
+      var cur = start != null ? part(p, start) : null;
+      var g = 0;
+      while (cur != null && g++ < 64)
+      {
+        out.push(cur.id);
+        cur = cur.parent != null ? part(p, cur.parent) : null;
+      }
+      return out;
+    }
+    var related = chain(parent).concat(chain(x.parent));
     for (an in p.anims)
     {
       var keys = an.tracks.get(id);
       if (keys == null) continue;
-      for (k in keys)
+      var frames:Array<Int> = [for (k in keys) k.f];
+      for (r in related)
+        for (k in (an.tracks.get(r) ?? []))
+          if (!frames.contains(k.f)) frames.push(k.f);
+      frames.sort((a, b) -> a - b);
+      var newKeys:Array<RigKey> = [];
+      for (f in frames)
       {
-        var tm = sample(p, an, k.f);
-        tm.set(id, k.t);
+        var tm = sample(p, an, f);
+        var existing = keyAt(an, id, f);
+        if (existing != null) tm.set(id, existing.t);
         convert(tm);
-        k.t = tm.get(id);
+        var nk:RigKey = {f: f, t: tm.get(id)};
+        if (existing != null && existing.e != null) nk.e = existing.e;
+        else
+        {
+          // a new key inherits the easing of the key it falls after
+          var before:Null<RigKey> = null;
+          for (k in keys)
+            if (k.f < f && (before == null || k.f > before.f)) before = k;
+          if (before != null && before.e != null) nk.e = before.e;
+        }
+        newKeys.push(nk);
       }
+      an.tracks.set(id, newKeys);
     }
     x.parent = parent;
   }
@@ -345,7 +401,8 @@ class RigData
       sy: lerp(a.sy, b.sy, k),
       a: lerp(a.a, b.a, k),
       v: k < 1 ? a.v : b.v,
-      c: lerpColor(a.c, b.c, k)
+      c: lerpColor(a.c, b.c, k),
+      k: lerp(a.k ?? 0.0, b.k ?? 0.0, k)
     };
 
   public static final EASES:Array<String> = [

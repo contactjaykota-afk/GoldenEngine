@@ -352,9 +352,10 @@ class AnimateAtlasImport
       var v = part.image == file ? 0 : part.variants.indexOf(file) + 1;
       var im = leafImage(l.key);
       var m = l.m.mul(new Affine(1, 0, 0, 1, im.ox, im.oy)).mul(new Affine(1, 0, 0, 1, part.pivotX, part.pivotY));
-      var sx = Math.sqrt(m.a * m.a + m.b * m.b);
-      var sy = sx == 0 ? 1 : (m.a * m.d - m.b * m.c) / sx;
-      return RigData.t(m.tx, m.ty, m.rotation(), sx, sy, 1, v < 0 ? 0 : v);
+      var dc = m.decompose(); // keeps skew: Animate matrices can be sheared
+      var t = RigData.t(dc.x, dc.y, dc.r, dc.sx, dc.sy, 1, v < 0 ? 0 : v);
+      if (Math.abs(dc.k) > 1e-9) t.k = dc.k;
+      return t;
     }
     function tmAt(f:Int, prev:Null<DynamicAccess<PartT>>):DynamicAccess<PartT>
     {
@@ -397,6 +398,9 @@ class AnimateAtlasImport
     // 5. Normalise: feet at (0, 0), centred, using the idle pose bounds.
     var b = renderer.bounds(p, rest);
     var dx = -(b.x + b.width / 2), dy = -b.bottom;
+    shiftX = dx;
+    shiftY = dy;
+    slotPart = [for (s => part in partOf) s => part.id];
     function shift(tm:DynamicAccess<PartT>)
       for (k in tm.keys())
       {
@@ -441,9 +445,57 @@ class AnimateAtlasImport
     return p;
   }
 
+  var shiftX:Float = 0;
+  var shiftY:Float = 0;
+  var slotPart:Map<String, String> = [];
+
+  /**
+   * Check the imported rig against the original Animate data: for every frame of every animation, the
+   * corners of every drawing are computed from the atlas matrices and from the rig (sampled animation,
+   * part hierarchy, pivots); returns the largest distance in pixels and the frames that differ.
+   */
+  public function verify(p:RigProject):{frames:Int, maxErr:Float, bad:Array<String>, wrongImage:Int}
+  {
+    var maxErr = 0.0, frames = 0, wrongImage = 0;
+    var bad:Array<String> = [];
+    for (lab in labels())
+    {
+      var an = p.anims.find(a -> a.name == lab.name);
+      if (an == null) continue;
+      for (i in 0...lab.length)
+      {
+        frames++;
+        var tm = RigData.fill(p, RigData.sample(p, an, i));
+        var w = RigData.world(p, tm);
+        var frameErr = 0.0;
+        for (l in frameLeaves(lab.start + i))
+        {
+          var pid = slotPart.get(l.slot);
+          var part = pid != null ? RigData.part(p, pid) : null;
+          var im = leafImage(l.key);
+          if (part == null || im == null) continue;
+          var file = EditorFiles.safeId(l.key) + '.png';
+          var v = tm.get(pid).v;
+          var shown = v == 0 ? part.image : part.variants[v - 1];
+          if (shown != file) wrongImage++;
+          var exp = new Affine(1, 0, 0, 1, shiftX, shiftY).mul(l.m).mul(new Affine(1, 0, 0, 1, im.ox, im.oy));
+          var got = RigData.imageMatrix(part, w.get(pid));
+          for (c in [[0.0, 0.0], [im.bmp.width + 0.0, 0.0], [0.0, im.bmp.height + 0.0], [im.bmp.width + 0.0, im.bmp.height + 0.0]])
+          {
+            var a = exp.apply(c[0], c[1]), b = got.apply(c[0], c[1]);
+            frameErr = Math.max(frameErr, Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)));
+          }
+        }
+        maxErr = Math.max(maxErr, frameErr);
+        if (frameErr > 0.5 && bad.length < 12) bad.push('${lab.name}#$i (${Math.round(frameErr * 10) / 10} px)');
+      }
+    }
+    return {frames: frames, maxErr: maxErr, bad: bad, wrongImage: wrongImage};
+  }
+
   static function same(a:PartT, b:PartT):Bool
     return Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01 && Math.abs(a.r - b.r) < 0.01 && Math.abs(a.sx - b.sx) < 0.001
-      && Math.abs(a.sy - b.sy) < 0.001 && a.a == b.a && a.v == b.v;
+      && Math.abs(a.sy - b.sy) < 0.001 && Math.abs((a.k ?? 0.0) - (b.k ?? 0.0)) < 0.0001 && a.a == b.a && a.v == b.v;
 
   /**
    * Import any Animate-atlas character by its FNF asset path (e.g. "shared:characters/bf"), through the
@@ -464,6 +516,9 @@ class AnimateAtlasImport
     var imp = new AnimateAtlasImport(a, sm, png);
     var p = imp.build(id, name, renderer);
     RigData.autoRig(p);
+    var chk = imp.verify(p);
+    trace('[GOLDEN EDITOR] Import check "$assetPath": ${chk.frames} frames, max error ${Math.round(chk.maxErr * 100) / 100} px, wrong drawings ${chk.wrongImage}'
+      + (chk.bad.length > 0 ? ', off: ' + chk.bad.join(', ') : ''));
     trace('[GOLDEN EDITOR] Imported "$assetPath" from its Animate atlas: ${p.parts.length} parts, ${p.poses.length} poses, ${p.anims.length} animations');
     return p;
   }

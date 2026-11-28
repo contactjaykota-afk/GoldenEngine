@@ -145,6 +145,25 @@ class RigTest
     check('symbol: survives save/load', RigData.symbol(sj, 'Head') != null && RigData.part(sj, root2).sym == 'Head');
     check('symbol: delete keeps parts', RigData.deleteSymbol(sp, 'Head') && RigData.part(sp, root2) != null && RigData.part(sp, root2).sym == null && sp.symbols.length == 0);
 
+    // ---- skew (Animate matrices can be sheared)
+    var sk = new golden.editor.anim.RigData.Affine(1.2, 0.3, 0.9, 1.1, 10, -4);
+    var dc = sk.decompose();
+    var back = golden.editor.anim.RigData.Affine.trs(dc.x, dc.y, dc.r, dc.sx, dc.sy, dc.k);
+    check('skew: decompose -> trs round trip', near(back.a, sk.a, 1e-6) && near(back.b, sk.b, 1e-6) && near(back.c, sk.c, 1e-6) && near(back.d, sk.d, 1e-6), [back.a, back.b, back.c, back.d]);
+    var flip = new golden.editor.anim.RigData.Affine(-1, 0, 0.4, 1, 0, 0).decompose();
+    var fb = golden.editor.anim.RigData.Affine.trs(0, 0, flip.r, flip.sx, flip.sy, flip.k);
+    check('skew: flipped + sheared round trip', near(fb.a, -1, 1e-6) && near(fb.c, 0.4, 1e-6) && near(fb.d, 1, 1e-6), [fb.a, fb.b, fb.c, fb.d]);
+    var sp2 = project();
+    sp2.rest.get('arml').sx = 2.0; // non-uniform parent scale: a rotated child needs shear to stay in place
+    sp2.rest.get('arml').r = 30;
+    sp2.rest.get('handl').r = 40;
+    var before2 = golden.editor.anim.RigData.RigData.world(sp2, sp2.rest).get('handl');
+    golden.editor.anim.RigData.RigData.setParent(sp2, 'handl', 'arml');
+    var after2 = golden.editor.anim.RigData.RigData.world(sp2, sp2.rest).get('handl');
+    check('skew: re-parenting under a non-uniformly scaled parent keeps the part exactly in place',
+      near(before2.a, after2.a, 1e-6) && near(before2.b, after2.b, 1e-6) && near(before2.c, after2.c, 1e-6) && near(before2.d, after2.d, 1e-6) && near(before2.tx, after2.tx, 1e-6),
+      [before2.c, after2.c]);
+
     Sys.println('\n$passed passed, $failed failed');
     Sys.exit(failed == 0 ? 0 : 1);
   }
