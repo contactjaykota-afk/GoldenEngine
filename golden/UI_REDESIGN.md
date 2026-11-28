@@ -46,7 +46,7 @@ Status words: **DONE** (implemented, built, screenshot-checked and covered by an
 | Event System | CapCut-like: library tabs left, preview centre, timeline bottom, properties right | DONE (tabs, transport + split + fit toolbar, named coloured clips, preview zoom, "How to") |
 | Stage Editor | Psych-like: hierarchy left, preview centre, properties right in CHARACTER / OBJECT / CAMERA / ADVANCED, quick bar bottom | DONE (Object / Background movement / Animation / Advanced-folded; Character / Camera / Advanced; quick bar; H hide, L lock). Visibility is a row in the properties and H, not an eye icon in the list |
 | Animation Studio | Animate-like: library left, canvas, timeline bottom, properties right, AI section | DONE (labelled Tools panel; properties Character -> Body part (details folded) -> Symbol -> Pose/Animation -> AI pose generation (own section, says it is not available) -> Onion skin / Paint / Export; timeline rows 19 px, names 13 px) |
-| Main Menu Editor | Visual designer: entries left, preview centre, properties right, Add/Open/Save/Undo/Redo toolbar | PARTIAL (see batch 4) |
+| Main Menu Editor | Visual designer: entries left, preview centre, properties right, Add/Open/Save/Undo/Redo toolbar | DONE (list <-> preview selection, Undo/Redo, Selected / Background / Logo / Layout / Music sections, named colour swatches, readable entry names) |
 | Character Editor | Library left (thumbnails), preview centre, properties right (tabs), animation preview | PARTIAL (tabs, overlays, health bar; library thumbnails TODO) |
 | Game Over Editor | Asset library left, preview centre, properties right | PARTIAL (asset library with thumbnails exists; animation timeline TODO) |
 | Note Skin Editor | Asset library left, big preview, properties, animation preview | PARTIAL (generator + paint + preview modes) |
@@ -62,5 +62,5 @@ Status words: **DONE** (implemented, built, screenshot-checked and covered by an
    in the hierarchy.
 3. (DONE) Animation Studio: properties order (character, part, frame, animation, symbols, export), AI pose
    section that clearly says it is not available, timeline readability.
-4. Main Menu Editor: entries list with selection synced to the preview, Undo/Redo in the toolbar.
+4. (DONE) Main Menu Editor: entries list with selection synced to the preview, Undo/Redo in the toolbar.
 5. Script Editor output panel; Character Editor library thumbnails; Week/Game Over review.

@@ -56,10 +56,15 @@ class MainMenuEditorState extends GoldenEditorState
       var d:Dynamic = it.data;
       selItem = d.kind == 'item' ? d.index : -1;
       selCustom = d.kind == 'custom' ? d.index : -1;
+      // selecting an entry in the list also selects it in the preview (to drag / resize it)
+      var tid:Null<String> = d.kind == 'item' ? (cfg.items : Array<Dynamic>)[d.index].id : (d.kind == 'custom' ? 'golden-custom${d.index}' : null);
+      if (tid != null && targetSprite(tid) != null) select(tid);
       inspectorDirty = true;
     };
     inspector = ui(new Inspector(FlxG.width - rightW, GoldenEditorState.TOP, rightW, FlxG.height - GoldenEditorState.TOP - GoldenEditorState.BOTTOM));
     addTool('Add Entry', addCustom, 'Add a custom menu entry');
+    addTool('Undo', undo, 'Undo (Ctrl+Z)');
+    addTool('Redo', redo, 'Redo (Ctrl+Y)');
     addTool('Open Main Menu', () ->
     {
       if (dirty) doSave();
@@ -78,7 +83,7 @@ class MainMenuEditorState extends GoldenEditorState
     var items:Array<BrowserItem> = [];
     var list:Array<Dynamic> = cfg.items;
     for (i in 0...list.length)
-      items.push({folder: 'Entries (order)', label: '${i + 1}. ${list[i].id}' + (list[i].visible == false ? ' (hidden)' : ''), data: {kind: 'item', index: i}});
+      items.push({folder: 'Entries (order)', label: '${i + 1}. ${ENTRY_NAMES.get(list[i].id) ?? list[i].id}' + (list[i].visible == false ? ' (hidden)' : ''), data: {kind: 'item', index: i}});
     var cus:Array<Dynamic> = cfg.custom;
     for (i in 0...cus.length)
       items.push({folder: 'Custom entries', label: '${cus[i].label} -> ${cus[i].action}', data: {kind: 'custom', index: i}});
@@ -128,6 +133,11 @@ class MainMenuEditorState extends GoldenEditorState
   var drag:Null<{mode:String, id:String, mx:Float, my:Float, a:Float, b:Float, c:Float, cx:Float, cy:Float, d0:Float, sx:Float, sy:Float, ss:Float}> = null;
 
   static final COLORS:Array<String> = ['#FFFFFF', '#FFC83D', '#FF5C5C', '#FF9F43', '#5CFF8A', '#5CC8FF', '#B07CFF', '#FF7CE0', '#1A1424'];
+  static final COLOR_NAMES:Array<String> = ['None', 'Gold', 'Red', 'Orange', 'Green', 'Blue', 'Purple', 'Pink', 'Dark'];
+  static final ENTRY_NAMES:Map<String, String> = [
+    'storymode' => 'Story Mode', 'freeplay' => 'Freeplay', 'mods' => 'Mods', 'editors' => 'Editors', 'options' => 'Options', 'credits' => 'Credits',
+    'merch' => 'Merch'
+  ];
 
   override function rebuildPreview():Void
   {
@@ -288,6 +298,22 @@ class MainMenuEditorState extends GoldenEditorState
     if (selTarget == id) return;
     selTarget = id;
     inspectorDirty = true;
+    // keep the entries list in step with the preview
+    if (id != null && browser != null)
+    {
+      var list:Array<Dynamic> = cfg.items;
+      for (i in 0...list.length)
+        if (list[i].id == id)
+        {
+          selItem = i;
+          selCustom = -1;
+        }
+      if (id.startsWith('golden-custom'))
+      {
+        selCustom = Std.parseInt(id.substr(13));
+        selItem = -1;
+      }
+    }
     if (id != null) trace('[GOLDEN EDITOR] Main Menu Editor: selected $id');
   }
 
@@ -452,15 +478,14 @@ class MainMenuEditorState extends GoldenEditorState
       if (id != 'background' && id != 'logo')
       {
         inspector.addText('Tint colour', () -> style(id, false)?.color ?? '', v -> edit(() -> style(id).color = v.trim()));
-        inspector.addButtons([for (c in COLORS.slice(0, 5)) {caption: c == '#FFFFFF' ? 'None' : c, fn: () -> edit(() -> style(id).color = c == '#FFFFFF' ? '' : c)}]);
-        inspector.addButtons([for (c in COLORS.slice(5)) {caption: c, fn: () -> edit(() -> style(id).color = c)}]);
+        inspector.addButtons([for (i in 0...5) {caption: COLOR_NAMES[i], fn: () -> edit(() -> style(id).color = COLORS[i] == '#FFFFFF' ? '' : COLORS[i]), tooltip: COLORS[i]}]);
+        inspector.addButtons([for (i in 5...COLORS.length) {caption: COLOR_NAMES[i], fn: () -> edit(() -> style(id).color = COLORS[i]), tooltip: COLORS[i]}]);
         if (id.startsWith('golden-custom'))
         {
           var e:Dynamic = (cfg.custom : Array<Dynamic>)[Std.parseInt(id.substr(13))];
           inspector.addNote('Letter colours (generated label):');
           inspector.addText('Text colour', () -> e.textColor ?? '#FFFFFF', v -> edit(() -> e.textColor = v.trim()));
           inspector.addText('Selected colour', () -> e.selectedColor ?? '#FFC83D', v -> edit(() -> e.selectedColor = v.trim()));
-          inspector.addText('Outline colour', () -> e.outlineColor ?? '#1A1424', v -> edit(() -> e.outlineColor = v.trim()));
         }
         else
         {
@@ -481,19 +506,20 @@ class MainMenuEditorState extends GoldenEditorState
         {caption: 'Deselect', fn: () -> select(null)}
       ]);
     }
-    inspector.addHeader('Menu');
+    inspector.addHeader('Background');
     inspector.addText('Background image', () -> cfg.background ?? '', v -> edit(() -> cfg.background = v.trim()));
-    inspector.addButtons([
-      {caption: 'Import background...', fn: () -> importImage('background', k -> cfg.background = k), tooltip: 'Copy a PNG into the mod (images/mainmenu/golden/)'},
-      {caption: 'Import logo...', fn: () -> importImage('logo', k -> cfg.logo = k), tooltip: 'Copy a PNG into the mod and use it as the logo'}
-    ]);
     inspector.addText('Background tint', () -> cfg.backgroundColor ?? '', v -> edit(() -> cfg.backgroundColor = v.trim()));
+    inspector.addButtons([{caption: 'Import background...', fn: () -> importImage('background', k -> cfg.background = k), tooltip: 'Copy a PNG into the mod (images/mainmenu/golden/)'}]);
+    inspector.addHeader('Logo');
     inspector.addText('Logo image', () -> cfg.logo ?? '', v -> edit(() -> cfg.logo = v.trim()));
+    inspector.addButtons([{caption: 'Import logo...', fn: () -> importImage('logo', k -> cfg.logo = k), tooltip: 'Copy a PNG into the mod and use it as the logo'}]);
     inspector.addNumber('Logo X', () -> cfg.logoX ?? 640.0, v -> edit(() -> cfg.logoX = v), 10);
     inspector.addNumber('Logo Y', () -> cfg.logoY ?? 110.0, v -> edit(() -> cfg.logoY = v), 10);
     inspector.addNumber('Logo scale', () -> cfg.logoScale ?? 1.0, v -> edit(() -> cfg.logoScale = v), 0.05, 0.05, 10);
+    inspector.addHeader('Layout');
     inspector.addNumber('Spacing (0 = auto)', () -> cfg.spacing ?? 0.0, v -> edit(() -> cfg.spacing = v), 5, 0, 400);
     inspector.addNumber('Offset X', () -> cfg.offsetX ?? 0.0, v -> edit(() -> cfg.offsetX = v), 10);
+    inspector.addHeader('Music');
     inspector.addText('Music (music/<key>/)', () -> cfg.music ?? '', v -> edit(() -> cfg.music = v.trim()));
     var list:Array<Dynamic> = cfg.items;
     if (selItem >= 0 && selItem < list.length)

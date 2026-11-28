@@ -259,7 +259,9 @@ PNG + XML into the mod. Preview of all four directions (*Press / Confirm* toggle
 drag it to move it, drag the yellow corner square to resize it; arrow keys nudge (Shift = 10), + / -
 resize. The selected item's properties show *Move X/Y*, *Size*, a *Tint colour* (swatches or a hex
 colour; it multiplies the FNF artwork) and *Reset position/size*. Custom entries with a generated label
-also have **letter colours**: text, selected and outline colour. All of it is used by the real menu.
+also have **letter colours**: text and selected colour. All of it is used by the real menu. The entries
+list (left) and the preview select together; Undo / Redo are in the toolbar; the properties are split into
+Selected entry, Background, Logo, Layout and Music.
 
 *Import background...* / *Import logo...* copy your PNGs into the mod (`images/mainmenu/golden/`);
 custom entries can *Import button art...* (a Sparrow PNG + XML). Built-in entries can be **renamed**

@@ -10,7 +10,7 @@ to_hub; check "Editors hub opens" $?
 open_editor "Main Menu Editor"; check "Main Menu Editor opens" $?
 sleep 1; m=$(shot 01-menu-editor); not_black "$m"; check "live menu preview renders with the real menu art (mean=$m)" $?
 iclick "field:Background tint"; combo ctrl+a; typetext "#80FFFF"; key Return; sleep 0.3
-pick "Entries (order)" "6. credits" "credits"; sleep 0.4
+pick "Entries (order)" "6. Credits" "Credits"; sleep 0.4
 for i in 1 2 3 4 5; do iclick "button:Move up"; sleep 0.25; done
 click "button:Add Entry"; wait_for "Main Menu Editor: custom entry added" 1 5; check "a custom entry is added" $?
 iclick "field:Label"; combo ctrl+a; typetext "PLAY BOPEEBO"; key Return; sleep 0.4
