@@ -133,6 +133,17 @@ class SongExtras
     }
   }
 
+  /** An extra prop by its image key (or file name). */
+  public function propByName(name:String):Null<FlxSprite>
+  {
+    for (e in props)
+    {
+      var img:String = e.data.image;
+      if (img == name || haxe.io.Path.withoutDirectory(img) == name) return e.s;
+    }
+    return null;
+  }
+
   public function remove():Void
   {
     for (e in chars)

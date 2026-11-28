@@ -84,6 +84,13 @@ class PlayFxHost implements FxHost
     };
   }
 
+  public function prop(name:String):Null<FlxSprite>
+  {
+    var st = ps.currentStage;
+    var o:Null<FlxSprite> = st != null ? st.getNamedProp(name) : null;
+    return o ?? GoldenFxModule.currentExtras?.propByName(name);
+  }
+
   public function playerStrums():Null<FlxSpriteGroup>
     return ps.playerStrumline;
 
@@ -110,6 +117,7 @@ class PlayFxHost implements FxHost
 class GoldenFxModule extends Module
 {
   public static var runtime(default, null):Null<FxRuntime> = null;
+  public static var currentExtras(default, null):Null<SongExtras> = null;
 
   var host:Null<PlayFxHost> = null;
 
@@ -199,6 +207,7 @@ class GoldenFxModule extends Module
   {
     // The stage destroys its members itself when the state ends; only detach here.
     extras = null;
+    currentExtras = null;
     extrasRaw = null;
   }
 
@@ -263,6 +272,7 @@ class GoldenFxModule extends Module
     {
       extras = new SongExtras(ps.currentStage);
       extras.spawn(extrasRaw.characters, extrasRaw.props);
+      currentExtras = extras;
     }
     if (extras != null) extras.update(Conductor.instance.songPosition);
     if (runtime == null || ps == null) return;

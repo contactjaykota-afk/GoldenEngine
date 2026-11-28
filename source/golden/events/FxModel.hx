@@ -157,6 +157,8 @@ class FxModel
       params: [ch('target', 'boyfriend', ['boyfriend', 'dad', 'girlfriend']), t('anim', 'hey'), b('force', true)], native: 'PlayAnimation'},
     {type: 'charMove', title: 'Character Move / Fade', category: 'Characters & gameplay', track: 'Characters', description: 'Move, scale or fade a character over time.', duration: 1000,
       params: [ch('target', 'opponent', ['player', 'opponent', 'girlfriend']), n('moveX', 0, -3000, 3000, 10), n('moveY', 0, -3000, 3000, 10), n('alpha', 1, 0, 1, 0.05), n('scale', 1, 0.05, 5, 0.05)]},
+    {type: 'propMove', title: 'Stage Object Move / Fade', category: 'Stage objects', track: 'Characters', description: 'Move, resize, turn, show or hide a stage object (its Stage Editor name) or an extra prop (its image name).', duration: 1000,
+      params: [t('object', 'stageBack'), n('moveX', 0, -3000, 3000, 10), n('moveY', 0, -3000, 3000, 10), n('scale', 1, 0.05, 5, 0.05), n('angle', 0, -360, 360, 5), n('alpha', 1, 0, 1, 0.05)]},
     {type: 'layout', title: 'Note Layout', category: 'Characters & gameplay', track: 'Note Layout', description: 'Middle scroll, swap sides, or move the note lanes (notes follow).', duration: 1000,
       params: [ch('layout', 'middle', ['normal', 'middle', 'swap', 'offset']), n('x', 0, -1000, 1000, 10), n('y', 0, -600, 600, 10), n('opponentAlpha', 0.35, 0, 1, 0.05)]},
     {type: 'speed', title: 'Scroll Speed', category: 'Characters & gameplay', track: 'Note Layout', description: 'Change note scroll speed (FNF ScrollSpeed).', duration: 500,

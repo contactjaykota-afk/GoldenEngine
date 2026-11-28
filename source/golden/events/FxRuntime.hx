@@ -28,6 +28,8 @@ interface FxHost
   function addSprite(s:FlxBasic):Void;
   function removeSprite(s:FlxBasic):Void;
   function character(target:String):Null<FlxSprite>;
+  /** A stage object by its name (Stage Editor name) or an extra prop by its image name. */
+  function prop(name:String):Null<FlxSprite>;
   function playerStrums():Null<FlxSpriteGroup>;
   function opponentStrums():Null<FlxSpriteGroup>;
   /** Run an FNF song event (FocusCamera, ZoomCamera, ...). */
@@ -399,6 +401,19 @@ class FxRuntime
           var h = charHome.get(c);
           tweens.tween(c, {x: h.x + num(p, 'moveX'), y: h.y + num(p, 'moveY'), alpha: num(p, 'alpha', 1), 'scale.x': h.sx * num(p, 'scale', 1), 'scale.y': h.sy * num(p, 'scale', 1)},
             Math.max(0.01, dur), {ease: ease(f.ease)});
+        }
+      case 'propMove':
+        var name = str(p, 'object', 'stageBack');
+        var o = host.prop(name);
+        if (o == null) trace('[GOLDEN FX] No stage object "$name"');
+        else
+        {
+          if (!charHome.exists(o)) charHome.set(o, {x: o.x, y: o.y, a: o.alpha, sx: o.scale.x, sy: o.scale.y});
+          var h = charHome.get(o);
+          var props:Dynamic = {x: h.x + num(p, 'moveX'), y: h.y + num(p, 'moveY'), alpha: num(p, 'alpha', 1), angle: num(p, 'angle', 0), 'scale.x': h.sx * num(p, 'scale', 1),
+            'scale.y': h.sy * num(p, 'scale', 1)};
+          tweens.tween(o, props, Math.max(0.01, dur), {ease: ease(f.ease)});
+          trace('[GOLDEN FX] Stage object "$name" moves by ${num(p, 'moveX')}, ${num(p, 'moveY')} (alpha ${num(p, 'alpha', 1)})');
         }
       case 'layout':
         layout(p, dur, ease(f.ease));

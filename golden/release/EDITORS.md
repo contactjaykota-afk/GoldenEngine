@@ -108,8 +108,8 @@ Animate characters from separate body-part PNGs, without Adobe Animate.
 
 ## Event System (replaces the Camera Editor)
 Visual song editing on a timeline, played by the real game, laid out like a simple video editor:
-effects on the left (tabs **All / Camera / Screen FX / Text & Images / Characters / Audio & Scripts /
-Presets**), the stage preview in the middle, the selected item's settings on the right and the timeline
+effects on the left (tabs **All / Camera / Screen FX / Text & Images / Characters / Stage Objects /
+Audio & Scripts / Presets**), the stage preview in the middle, the selected item's settings on the right and the timeline
 at the bottom with its toolbar: **Undo, Redo, Split** (S: cuts the selected clip in two at the playhead),
 **Dup, Del, +Event** on the left; start / step back / **PLAY-PAUSE** / step forward and the time
 (`current / length`) in the middle; **Snap** (beat/step/off), **Zoom -/+** and **Fit** (whole song) on
@@ -141,6 +141,12 @@ easing, enable/disable and *Convert to chart event*. With nothing selected the p
   shown from Start to End ms, optionally *Sings with* the player or opponent: it copies their sing
   animations); *Add prop* places an image from `images/` (position, scale, angle, alpha, scroll factor,
   layer, show window). They appear in the preview and are spawned by the real game.
+- **Swap a character mid-song**: choose *Swap who* (player / opponent / girlfriend) and a *New character*,
+  move the playhead and press *Swap at playhead*: the new character appears where the old one stands from
+  then on (singing with the same side) and the original fades out. It is made of an extra character and a
+  Character Move / Fade effect, both editable.
+- **Stage Objects** tab: *Stage Object Move / Fade* moves, resizes, turns, shows or hides a stage object
+  over time (its Stage Editor name, e.g. `stageBack`) or an extra prop (its image name).
 - *Convert to chart event* turns a camera focus/zoom/bop/animation/speed effect into the FNF event.
 - **Bot Preview** saves and plays the real song with Bot Play from the playhead (practice + bot:
   no scores are saved); F9 returns. *Validate* lists missing images/sounds and conflicting effects.

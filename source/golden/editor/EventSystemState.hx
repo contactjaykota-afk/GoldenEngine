@@ -67,6 +67,12 @@ class PreviewFxHost implements FxHost
   public function character(target:String):Null<FlxSprite>
     return s.characterFor(target);
 
+  public function prop(name:String):Null<FlxSprite>
+  {
+    var o:Null<FlxSprite> = s.stage != null ? s.stage.getNamedProp(name) : null;
+    return o ?? s.extrasProp(name);
+  }
+
   public function playerStrums():Null<FlxSpriteGroup>
     return s.prevPlayerStrums;
 
@@ -565,7 +571,7 @@ class EventSystemState extends GoldenEditorState
 
   // ---- browser -----------------------------------------------------------------------------------
 
-  static final TABS:Array<String> = ['All', 'Camera', 'Screen FX', 'Text & Images', 'Characters', 'Audio & Scripts', 'Presets'];
+  static final TABS:Array<String> = ['All', 'Camera', 'Screen FX', 'Text & Images', 'Characters', 'Stage Objects', 'Audio & Scripts', 'Presets'];
 
   var tab:String = 'All';
   var tabButtons:Map<String, EButton> = [];
@@ -587,6 +593,7 @@ class EventSystemState extends GoldenEditorState
       case 'Effects/Screen effects' | 'Color grades': 'Screen FX';
       case 'Effects/Images & text' | 'Text styles': 'Text & Images';
       case 'Effects/Characters & gameplay' | 'Characters & stage': 'Characters';
+      case 'Effects/Stage objects' | 'Stage objects': 'Stage Objects';
       case 'Effects/Audio & scripts' | 'Scripts': 'Audio & Scripts';
       default: 'Presets';
     }
@@ -598,7 +605,7 @@ class EventSystemState extends GoldenEditorState
     if (!cutsceneMode)
     {
       items.push({folder: 'Characters & stage', label: 'Add extra character', data: {kind: 'addchar'}});
-      items.push({folder: 'Characters & stage', label: 'Add stage prop (image)', data: {kind: 'addprop'}});
+      items.push({folder: 'Stage objects', label: 'Add stage prop (image)', data: {kind: 'addprop'}});
     }
     for (t in FxModel.CATALOG)
       items.push({folder: 'Effects/' + t.category, label: t.title, data: {kind: 'fx', type: t.type}});
@@ -1353,6 +1360,51 @@ class EventSystemState extends GoldenEditorState
 
   var newExtraChar:String = 'pico';
 
+  var swapSide:String = 'opponent';
+
+  public function extrasProp(name:String):Null<FlxSprite>
+    return extras?.propByName(name);
+
+  /**
+   * Change a character mid-song: the New character appears where the old one stands from the playhead on
+   * (singing with the same side) and the old one fades out at that moment.
+   */
+  function swapCharacter():Void
+  {
+    if (fx.characters == null) fx.characters = [];
+    var key = swapSide == 'player' ? 'bf' : (swapSide == 'opponent' ? 'dad' : 'gf');
+    var old = chars.get(key);
+    if (old == null)
+    {
+      notify('No $swapSide character on this stage.', 0xFFFF5C5C);
+      return;
+    }
+    var cl:Array<Dynamic> = fx.characters;
+    var at = Math.round(playhead) + 0.0;
+    cl.push({
+      id: newExtraChar,
+      x: Math.round(old.x + old.width / 2) + 0.0,
+      y: Math.round(old.y + old.height) + 0.0,
+      scale: 1.0,
+      flipX: false,
+      layer: 'front',
+      sings: swapSide == 'girlfriend' ? 'none' : (swapSide == 'player' ? 'player' : 'opponent'),
+      start: at,
+      end: -1.0
+    });
+    var fade = FxModel.create('charMove', at);
+    Reflect.setField(fade.params, 'target', swapSide);
+    Reflect.setField(fade.params, 'alpha', 0.0);
+    fade.duration = 0;
+    fx.effects.push(fade);
+    FxModel.sortEffects(fx);
+    respawnExtras();
+    changed();
+    inspectorDirty = true;
+    trace('[GOLDEN EDITOR] Event System: $swapSide swapped to "$newExtraChar" at ${Math.round(at)} ms');
+    notify('From ${FxModel.fmtTime(at)} the $swapSide is "$newExtraChar" (the original fades out).');
+  }
+
   function addExtraCharacter():Void
   {
     if (fx.characters == null) fx.characters = [];
@@ -1401,6 +1453,8 @@ class EventSystemState extends GoldenEditorState
         fn: addExtraCharacter
       }
     ]);
+    inspector.addChoice('Swap who', () -> ['player', 'opponent', 'girlfriend'], () -> swapSide, v -> swapSide = v);
+    inspector.addButtons([{caption: 'Swap at playhead', fn: swapCharacter, tooltip: 'From the playhead on, the chosen character (New character) replaces this one: same spot, sings with the same side'}]);
     inspector.addHeader('Stage props');
     inspector.addNote('Images from the mod\'s images/ folder (key without .png), placed on the stage.');
     for (i in 0...pl.length)
@@ -1899,6 +1953,9 @@ class CaptureHost implements FxHost
   public function removeSprite(s:FlxBasic):Void {}
 
   public function character(target:String):Null<FlxSprite>
+    return null;
+
+  public function prop(name:String):Null<FlxSprite>
     return null;
 
   public function playerStrums():Null<FlxSpriteGroup>
