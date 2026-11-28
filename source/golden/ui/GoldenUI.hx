@@ -62,6 +62,7 @@ class GoldenButton extends FlxSpriteGroup
     label.y = Std.int((h - label.height) / 2);
     add(label);
     scrollFactor.set();
+    golden.editor.EditorUI.mapLog('gbutton:$caption', x, y, w, h);
   }
 
   function set_enabled(v:Bool):Bool

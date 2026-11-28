@@ -53,6 +53,31 @@ class ModManagerState extends MusicBeatState
   var emptyText:FlxText;
   var iconCache:Map<String, FlxGraphic> = [];
   var buttons:Array<GoldenButton> = [];
+  var toolButtons:Array<GoldenButton> = [];
+  var activateButton:GoldenButton;
+  var deactivateButton:GoldenButton;
+  var toolsShown:Bool = false;
+
+  function toggleTools():Void
+  {
+    toolsShown = !toolsShown;
+    for (b in toolButtons)
+      b.visible = toolsShown;
+    statusText.visible = !toolsShown;
+    UISound.play(Toggle);
+  }
+
+  /** Activate / deactivate the selected mod. */
+  function setSelected(on:Bool):Void
+  {
+    if (mods.length == 0) { UISound.play(Error); return; }
+    if (GoldenMods.getList().isEnabled(mods[selected].dir) == on)
+    {
+      setStatus('"${mods[selected].title}" is already ${on ? "active" : "off"}.', GoldenUI.MUTED);
+      return;
+    }
+    toggleSelected();
+  }
 
   /** Folder to select after the next refresh (e.g. a mod that was just created). */
   var pendingSelect:Null<String> = null;
@@ -100,7 +125,16 @@ class ModManagerState extends MusicBeatState
     statusText = GoldenUI.text(LIST_X, FlxG.height - 118, FlxG.width - 64, '', 16, GoldenUI.TEXT);
     add(statusText);
 
-    var labels:Array<{t:String, f:Void->Void}> = [
+    // Main actions (Psych-style: the Mods screen is for turning mods on and off) ...
+    var main:Array<{t:String, f:Void->Void}> = [
+      {t: 'Activate', f: () -> setSelected(true)},
+      {t: 'Deactivate', f: () -> setSelected(false)},
+      {t: 'Apply & Reload (R)', f: applyAndReload},
+      {t: 'More tools...', f: toggleTools},
+      {t: 'Back (Esc)', f: leave}
+    ];
+    // ... and everything else, one click away (keyboard shortcuts always work).
+    var more:Array<{t:String, f:Void->Void}> = [
       {t: 'Toggle (Space)', f: toggleSelected},
       {t: 'Enable all (A)', f: setAll.bind(true)},
       {t: 'Disable all (D)', f: setAll.bind(false)},
@@ -110,18 +144,23 @@ class ModManagerState extends MusicBeatState
       {t: 'Duplicate (C)', f: duplicateSelected},
       {t: 'Delete (Del)', f: deleteSelected},
       {t: 'Open folder (O)', f: openFolder},
-      {t: 'Reload (R)', f: applyAndReload},
-      {t: 'Scripts (S)', f: openScripts},
-      {t: 'Back (Esc)', f: leave}
+      {t: 'Scripts (S)', f: openScripts}
     ];
-    var bw = 146, bh = 36, gap = 8;
-    var perRow = 6;
-    for (i in 0...labels.length)
+    var bw = 176, bh = 40, gap = 10;
+    for (i in 0...main.length)
     {
-      var bx = LIST_X + (i % perRow) * (bw + gap);
-      var by = FlxG.height - 88 + Std.int(i / perRow) * (bh + 6);
-      var b = new GoldenButton(bx, by, bw, bh, labels[i].t, labels[i].f);
+      var b = new GoldenButton(LIST_X + i * (bw + gap), FlxG.height - 58, bw, bh, main[i].t, main[i].f);
       buttons.push(b);
+      add(b);
+    }
+    activateButton = buttons[0];
+    deactivateButton = buttons[1];
+    var mw = 116;
+    for (i in 0...more.length)
+    {
+      var b = new GoldenButton(LIST_X + i * (mw + 6), FlxG.height - 104, mw, 36, more[i].t, more[i].f);
+      b.visible = false;
+      toolButtons.push(b);
       add(b);
     }
 
@@ -203,8 +242,11 @@ class ModManagerState extends MusicBeatState
       row.setMod(m, GoldenMods.getList().isEnabled(m.dir), idx == selected, iconFor(m), problemLevel(m));
     }
     drawDetails();
-    for (b in [buttons[0], buttons[5], buttons[6], buttons[7]])
-      b.enabled = mods.length > 0;
+    var on = mods.length > 0 && GoldenMods.getList().isEnabled(mods[selected].dir);
+    activateButton.enabled = mods.length > 0 && !on;
+    deactivateButton.enabled = mods.length > 0 && on;
+    for (i in [0, 5, 6, 7])
+      toolButtons[i].enabled = mods.length > 0;
   }
 
   /** 0 = fine, 1 = warnings, 2 = will not load. */
@@ -550,6 +592,7 @@ class ModRow extends flixel.group.FlxSpriteGroup
   var icon:FlxSprite;
   var title:FlxText;
   var sub:FlxText;
+  var badge:FlxText;
 
   public function new(x:Float, y:Float, w:Int, h:Int)
   {
@@ -563,12 +606,15 @@ class ModRow extends flixel.group.FlxSpriteGroup
     add(checkMark);
     icon = new FlxSprite(52, 3);
     add(icon);
-    title = new FlxText(52 + h + 6, 6, w - h - 70, '', 20);
+    title = new FlxText(52 + h + 6, 6, w - h - 180, '', 20);
     title.setFormat(Paths.font('vcr.ttf'), 20, GoldenUI.TEXT, LEFT);
     add(title);
     sub = new FlxText(52 + h + 6, 32, w - h - 70, '', 14);
     sub.setFormat(Paths.font('vcr.ttf'), 14, GoldenUI.MUTED, LEFT);
     add(sub);
+    badge = new FlxText(w - 110, Std.int((h - 22) / 2), 100, '', 18);
+    badge.setFormat(Paths.font('vcr.ttf'), 18, GoldenUI.TEXT, RIGHT);
+    add(badge);
     scrollFactor.set();
   }
 
@@ -584,6 +630,8 @@ class ModRow extends flixel.group.FlxSpriteGroup
     icon.updateHitbox();
     title.text = m.title;
     title.alpha = enabled ? 1 : 0.6;
+    badge.text = enabled ? 'ACTIVE' : 'OFF';
+    badge.color = enabled ? 0xFF6BE36B : 0xFF8A8494;
     var s = m.dir + (m.modVersion != '' ? '  v${m.modVersion}' : '');
     switch (problem)
     {
