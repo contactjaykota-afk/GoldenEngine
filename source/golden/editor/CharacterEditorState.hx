@@ -91,7 +91,7 @@ class CharacterEditorState extends GoldenEditorState
     add(ground);
     marker = EditorUI.rect(0, 0, 12, 12, 0xFFFF5C8A);
     marker.scrollFactor.set(1, 1);
-    browser = ui(new Browser(0, GoldenEditorState.TOP, leftW, FlxG.height - GoldenEditorState.TOP - GoldenEditorState.BOTTOM));
+    browser = ui(new Browser(0, GoldenEditorState.TOP, leftW, FlxG.height - GoldenEditorState.TOP - GoldenEditorState.BOTTOM, 34));
     browser.onSelect = it ->
     {
       var d:Dynamic = it.data;
@@ -502,13 +502,42 @@ class CharacterEditorState extends GoldenEditorState
     trace('[GOLDEN EDITOR] Character Editor: opened "$id" (${anims.length} animations, ${data.renderType})');
   }
 
+  static var thumbCache:Map<String, Null<openfl.display.BitmapData>> = [];
+
+  /** The character's health icon (first frame) as a small picture for the list. */
+  static function iconThumb(charId:String):Null<openfl.display.BitmapData>
+  {
+    if (thumbCache.exists(charId)) return thumbCache.get(charId);
+    var out:Null<openfl.display.BitmapData> = null;
+    try
+    {
+      var cd = CharacterDataParser.fetchCharacterData(charId);
+      var iconId:String = cd?.healthIcon?.id ?? charId;
+      var key = 'icons/icon-$iconId';
+      if (!Assets.exists(Paths.image(key))) key = 'icons/icon-face';
+      var b = openfl.utils.Assets.getBitmapData(Paths.image(key));
+      if (b != null)
+      {
+        // legacy icons are 2-3 frames of 150 x 150 side by side: take the first one
+        var w = b.width >= 300 ? 150 : b.width;
+        out = new openfl.display.BitmapData(w, b.height, true, 0);
+        out.copyPixels(b, new openfl.geom.Rectangle(0, 0, w, b.height), new openfl.geom.Point());
+      }
+    }
+    catch (e:Dynamic) {}
+    thumbCache.set(charId, out);
+    return out;
+  }
+
   function rebuildBrowser():Void
   {
     var items:Array<BrowserItem> = [];
     for (a in (data.animations : Array<Dynamic>))
       items.push({folder: 'Animations', label: a.name, data: {kind: 'anim', name: a.name}});
-    for (id in CharacterDataParser.listCharacterIds())
-      items.push({folder: 'Characters', label: id, data: {kind: 'char', id: id}});
+    var ids = CharacterDataParser.listCharacterIds();
+    ids.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
+    for (id in ids)
+      items.push({folder: 'Characters', label: id, thumb: iconThumb(id), data: {kind: 'char', id: id}});
     browser.setItems(items);
   }
 
