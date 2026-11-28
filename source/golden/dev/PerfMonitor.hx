@@ -34,9 +34,17 @@ class PerfMonitor extends FlxSpriteGroup
     scrollFactor.set();
   }
 
+  static var logPerf:Null<Bool> = null;
+
+  var lastStamp:Float = -1;
+
   /** Call once per frame with the real elapsed time in seconds. */
-  public function tick(elapsed:Float):Void
+  public function tick(_elapsed:Float):Void
   {
+    // real wall-clock time between frames (not Flixel's elapsed, which is capped)
+    var now = haxe.Timer.stamp();
+    var elapsed = lastStamp < 0 ? _elapsed : now - lastStamp;
+    lastStamp = now;
     acc += elapsed;
     frameCount++;
     if (elapsed > worst) worst = elapsed;
@@ -68,6 +76,11 @@ class PerfMonitor extends FlxSpriteGroup
       lines.push('BPM ${fmt(c.bpm)}  pos ${fmt(c.songPosition / 1000)} s  beat ${c.currentBeat}  step ${c.currentStep}');
     }
     field.text = lines.join('\n');
+    #if sys
+    // GOLDEN_PERF_LOG=1: also write the numbers to the log (used by golden/tests/profile-linux.sh)
+    if (logPerf == null) logPerf = Sys.getEnv('GOLDEN_PERF_LOG') == '1';
+    if (logPerf) trace('[GOLDEN PERF] state=$stateName fps=${Math.round(fps)} frameMs=${fmt(avgMs)} worstMs=${fmt(worst * 1000)} ramMB=${mb(mem)} gcMB=${mb(gc)}');
+    #end
     bg.setGraphicSize(Std.int(field.width + 8), Std.int(field.height + 4));
     bg.updateHitbox();
 
