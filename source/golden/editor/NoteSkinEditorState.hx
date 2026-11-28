@@ -55,6 +55,24 @@ class NoteSkinEditorState extends GoldenEditorState
   var songChoice:String = 'bopeebo';
   var pressed:Bool = false;
 
+  // ---- one-note generator + drawing ----
+  /** Generated, editable parts (null = the skin uses its own textures). */
+  var parts:Null<Map<String, openfl.display.BitmapData>> = null;
+  var genSource:Null<openfl.display.BitmapData> = null;
+  var genPoints:String = 'up';
+  var genColors:Array<String> = ['#C24B99', '#00FFFF', '#12FA05', '#F9393F'];
+  var genKeep:Bool = false;
+  var genGlow:Float = 1.0;
+  /** Bumped on every generate / paint stroke so undo history and "unsaved" notice the change. */
+  var genVersion:Int = 0;
+  var tool:String = 'none';
+  var brushColor:String = '#FFFFFF';
+  var brushSize:Float = 6;
+  var strokeUndo:Array<{key:String, bmp:openfl.display.BitmapData}> = [];
+  var painting:Null<String> = null;
+  var partSprites:Array<{key:String, s:FlxSprite}> = [];
+  var previewMode:Int = 0; // 0 static, 1 press, 2 confirm
+
   public function new()
     super('Note Skin Editor');
 
@@ -68,8 +86,10 @@ class NoteSkinEditorState extends GoldenEditorState
     addTool('Press / Confirm', () ->
     {
       pressed = !pressed;
+      previewMode = (previewMode + 1) % 3;
       refreshPreview();
-    }, 'Toggle receptor confirm animation in the preview');
+      trace('[GOLDEN EDITOR] Note Skin Editor: receptors shown ${["static", "pressed", "confirm (glow)"][previewMode]}');
+    }, 'Show the receptors static / pressed / confirm (glow)');
     camWorld.zoom = 0.8;
     centerWorkspaceOn(FlxG.width / 2, FlxG.height / 2);
     var items:Array<BrowserItem> = [];
@@ -104,6 +124,9 @@ class NoteSkinEditorState extends GoldenEditorState
     }
     else
       styleId = id;
+    parts = null;
+    strokeUndo = [];
+    if (!copy) loadSavedParts();
     clearColors();
     var t = tintsFor(styleId);
     tints = t != null ? [for (c in t) '#' + c.toHexString(false, false)] : ['#FFFFFF', '#FFFFFF', '#FFFFFF', '#FFFFFF'];
@@ -117,7 +140,7 @@ class NoteSkinEditorState extends GoldenEditorState
     return Reflect.field(style.assets, name);
 
   override function serialize():String
-    return haxe.Json.stringify({id: styleId, s: style, t: tints});
+    return haxe.Json.stringify({id: styleId, s: style, t: tints, g: genVersion});
 
   override function deserialize(s:String):Void
   {
@@ -126,6 +149,7 @@ class NoteSkinEditorState extends GoldenEditorState
     style = o.s;
     tints = o.t;
     inspectorDirty = true;
+    refreshPreview();
   }
 
   override function refreshPanels():Void
@@ -134,6 +158,26 @@ class NoteSkinEditorState extends GoldenEditorState
   override function save():Null<String>
   {
     var mod = EditorFiles.target();
+    if (parts != null)
+    {
+      var dir = 'notestyles/$styleId';
+      var pk = NoteSkinGenerator.pack(parts);
+      var png = golden.editor.anim.RigExport.png;
+      var e1 = EditorFiles.saveBytes(EditorFiles.modPath('images/$dir/notes.png', mod), png(pk.notes));
+      if (e1 == null) e1 = EditorFiles.saveText(EditorFiles.modPath('images/$dir/notes.xml', mod), pk.notesXml);
+      if (e1 == null) e1 = EditorFiles.saveBytes(EditorFiles.modPath('images/$dir/strumline.png', mod), png(pk.strum));
+      if (e1 == null) e1 = EditorFiles.saveText(EditorFiles.modPath('images/$dir/strumline.xml', mod), pk.strumXml);
+      if (e1 == null) e1 = EditorFiles.saveBytes(EditorFiles.modPath('images/$dir/hold.png', mod), png(pk.hold));
+      // the parts stay editable: keep them next to the skin
+      if (e1 == null) for (k => b in parts)
+      {
+        e1 = EditorFiles.saveBytes(EditorFiles.modPath('golden/noteskins/$styleId/parts/$k.png', mod), png(b));
+        if (e1 != null) break;
+      }
+      if (e1 != null) return e1;
+      NoteSkinGenerator.applyToStyle(style, dir);
+      trace('[GOLDEN EDITOR] Note Skin Editor: packed generated skin "$styleId" (notes, receptors with glow, holds)');
+    }
     var err = EditorFiles.saveJson(EditorFiles.modPath('data/notestyles/$styleId.json', mod), style);
     if (err != null) return err;
     var cp = EditorFiles.modPath('data/golden/notecolors.json', mod);
@@ -206,11 +250,170 @@ class NoteSkinEditorState extends GoldenEditorState
     return Paths.getSparrowAtlas(key, lib);
   }
 
+  function loadSavedParts():Void
+  {
+    var dir = EditorFiles.modPath('golden/noteskins/$styleId/parts');
+    if (dir == null || !EditorFiles.exists(dir)) return;
+    var m:Map<String, openfl.display.BitmapData> = [];
+    for (k in NoteSkinGenerator.partKeys())
+    {
+      var b = golden.editor.anim.RigExport.loadImage(haxe.io.Path.join([dir, '$k.png']));
+      if (b == null) return;
+      m.set(k, b);
+    }
+    parts = m;
+    trace('[GOLDEN EDITOR] Note Skin Editor: editable parts of "$styleId" loaded');
+  }
+
+  function importNote():Void
+  {
+    #if sys
+    FileUtil.browseForFile('One note image (PNG): the skin is generated from it', [FileUtil.FILE_FILTER_PNG], file ->
+    {
+      var b = golden.editor.anim.RigExport.loadImage(file.fullPath);
+      if (b == null)
+      {
+        notify('Could not read ${file.fullPath}.', 0xFFFF5C5C);
+        return;
+      }
+      genSource = b;
+      trace('[GOLDEN EDITOR] Note Skin Editor: note image ${haxe.io.Path.withoutDirectory(file.fullPath)} (${b.width}x${b.height})');
+      generate();
+    }, () -> {});
+    #end
+  }
+
+  function generate():Void
+  {
+    if (genSource == null)
+    {
+      notify('Import a note image first.', 0xFFFFB347);
+      return;
+    }
+    var cols = [for (c in genColors) (FlxColor.fromString(c) ?? FlxColor.WHITE) & 0xFFFFFF];
+    parts = NoteSkinGenerator.generate(genSource, genPoints, cols, genKeep, genGlow);
+    // colours are baked into the images: no extra tint in gameplay
+    tints = ['#FFFFFF', '#FFFFFF', '#FFFFFF', '#FFFFFF'];
+    strokeUndo = [];
+    genVersion++;
+    changed();
+    inspectorDirty = true;
+    trace('[GOLDEN EDITOR] Note Skin Editor: generated ${Lambda.count(parts)} parts (arrow points $genPoints${genKeep ? ", own colours" : ""})');
+    notify('Skin generated: notes, receptors (static / press / glow) and holds. Paint on any part, then save.');
+  }
+
+  function rebuildGenerated():Void
+  {
+    partSprites = [];
+    for (i in 0...4)
+    {
+      var d = DIRS[i];
+      var x = 280 + i * 180.0;
+      var rkey = previewMode == 0 ? 'static-$d' : (previewMode == 1 ? 'press-$d' : 'confirm-$d-0');
+      var rows:Array<{key:String, y:Float, sc:Float}> = [{key: rkey, y: 90, sc: 0.7}, {key: 'note-$d', y: 300, sc: 0.7}];
+      for (r in rows)
+      {
+        var sp = new FlxSprite(x, r.y);
+        // a copy: Flixel disposes a sprite's image when the sprite is destroyed
+        sp.loadGraphic(parts.get(r.key).clone());
+        sp.scale.set(r.sc, r.sc);
+        sp.updateHitbox();
+        sp.antialiasing = true;
+        preview.add(sp);
+        partSprites.push({key: r.key, s: sp});
+      }
+      // hold under the note: 3 pieces + the end, centred
+      var hx = x + NoteSkinGenerator.CELL * 0.7 / 2 - NoteSkinGenerator.HOLD_W * 0.7 / 2;
+      for (j in 0...4)
+      {
+        var key = j < 3 ? 'hold-$d' : 'end-$d';
+        var sp = new FlxSprite(hx, 420 + j * NoteSkinGenerator.HOLD_H * 0.7);
+        sp.loadGraphic(parts.get(key).clone());
+        sp.scale.set(0.7, 0.7);
+        sp.updateHitbox();
+        preview.insert(0, sp);
+        partSprites.push({key: key, s: sp});
+      }
+    }
+  }
+
+  /** Paint / erase on the generated part under the mouse. */
+  function paint():Void
+  {
+    if (parts == null || tool == 'none' || subState != null) return;
+    var m = worldMouse();
+    if (FlxG.mouse.justPressed && mouseInWorkspace())
+    {
+      painting = null;
+      var i = partSprites.length - 1;
+      while (i >= 0)
+      {
+        var ps = partSprites[i--];
+        if (ps.s.overlapsPoint(m))
+        {
+          painting = ps.key;
+          strokeUndo.push({key: ps.key, bmp: parts.get(ps.key).clone()});
+          if (strokeUndo.length > 30) strokeUndo.shift();
+          break;
+        }
+      }
+    }
+    if (painting != null && FlxG.mouse.pressed)
+    {
+      var b = parts.get(painting);
+      for (ps in partSprites)
+      {
+        if (ps.key != painting) continue;
+        var lx = (m.x - ps.s.x) / ps.s.scale.x, ly = (m.y - ps.s.y) / ps.s.scale.y;
+        var r = brushSize;
+        var col = tool == 'erase' ? 0 : (0xFF000000 | ((FlxColor.fromString(brushColor) ?? FlxColor.WHITE) & 0xFFFFFF));
+        var y0 = Std.int(Math.max(0, ly - r)), y1 = Std.int(Math.min(b.height - 1, ly + r));
+        var x0 = Std.int(Math.max(0, lx - r)), x1 = Std.int(Math.min(b.width - 1, lx + r));
+        for (yy in y0...y1 + 1)
+          for (xx in x0...x1 + 1)
+            if ((xx - lx) * (xx - lx) + (yy - ly) * (yy - ly) <= r * r) b.setPixel32(xx, yy, col);
+        break;
+      }
+      // show the stroke on every preview copy of this part
+      for (ps in partSprites)
+        if (ps.key == painting)
+        {
+          ps.s.pixels.copyPixels(b, b.rect, new openfl.geom.Point());
+          ps.s.dirty = true;
+        }
+    }
+    if (painting != null && !FlxG.mouse.pressed)
+    {
+      trace('[GOLDEN EDITOR] Note Skin Editor: ${tool == "erase" ? "erased" : "painted"} on $painting');
+      painting = null;
+      genVersion++;
+      changed();
+      refreshPreview();
+    }
+    m.put();
+  }
+
+  function undoStroke():Void
+  {
+    var u = strokeUndo.pop();
+    if (u == null || parts == null) return;
+    parts.set(u.key, u.bmp);
+    genVersion++;
+    changed();
+    refreshPreview();
+    trace('[GOLDEN EDITOR] Note Skin Editor: stroke undone on ${u.key}');
+  }
+
   override function rebuildPreview():Void
   {
     if (preview == null || style == null) return;
     preview.forEach(s -> s.destroy());
     preview.clear();
+    if (parts != null)
+    {
+      rebuildGenerated();
+      return;
+    }
     var strum:Dynamic = part("noteStrumline");
     var note:Dynamic = part("note");
     var sf = strum != null ? atlasOf(strum.assetPath) : null;
@@ -253,6 +456,38 @@ class NoteSkinEditorState extends GoldenEditorState
   {
     inspectorDirty = false;
     inspector.clearRows();
+    inspector.addHeader('Make from one note');
+    inspector.addNote('Import ONE note image: the four directions, coloured notes, receptors (with a glow when hit) and hold notes are made from it. You can repaint any part afterwards.');
+    inspector.addButtons([{caption: 'Import note image...', fn: importNote, tooltip: 'A PNG of one arrow (any colour; white/grey works best for colouring)'}]);
+    inspector.addChoice('The arrow points', () -> ['up', 'left', 'down', 'right'], () -> genPoints, v -> genPoints = v);
+    for (i in 0...4)
+    {
+      var idx = i;
+      inspector.addText('${DIRS[idx]} note colour', () -> genColors[idx], v -> genColors[idx] = v.trim());
+    }
+    inspector.addToggle('Keep the image\'s colours', () -> genKeep, v -> genKeep = v);
+    inspector.addNumber('Glow strength', () -> genGlow, v -> genGlow = Math.max(0, Math.min(2, v)), 0.1, 0, 2);
+    inspector.addButtons([{caption: 'Generate skin', fn: generate, tooltip: 'Make (or remake) all parts from the imported note'}]);
+    if (parts != null)
+    {
+      inspector.addHeader('Draw on the skin');
+      inspector.addChoice('Tool', () -> ['none', 'brush', 'erase'], () -> tool, v ->
+      {
+        tool = v;
+        trace('[GOLDEN EDITOR] Note Skin Editor: tool $v');
+      });
+      inspector.addText('Brush colour', () -> brushColor, v -> brushColor = v.trim());
+      inspector.addNumber('Brush size', () -> brushSize, v -> brushSize = Math.max(1, Math.min(40, v)), 1, 1, 40);
+      inspector.addButtons([{caption: 'Undo stroke', fn: undoStroke}, {caption: 'Use the original textures', fn: () ->
+        {
+          parts = null;
+          genVersion++;
+          changed();
+          refreshPreview();
+          inspectorDirty = true;
+        }, tooltip: 'Forget the generated parts (the style keeps its texture paths)'}]);
+      inspector.addNote('Pick a tool and paint on any receptor, note or hold in the preview. "Press / Confirm" shows the pressed and glowing receptors.');
+    }
     inspector.addHeader('Note skin');
     inspector.addText('Skin ID', () -> styleId, v ->
     {
@@ -302,6 +537,8 @@ class NoteSkinEditorState extends GoldenEditorState
   override function update(elapsed:Float):Void
   {
     super.update(elapsed);
+    if (leaving) return;
+    if (armed) paint();
     if (inspectorDirty) rebuildInspector();
   }
 }

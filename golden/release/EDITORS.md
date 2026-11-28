@@ -197,6 +197,17 @@ characters, songs (add / remove / reorder), visibility and an unlock requirement
 beaten; `data/golden/weeks.json`). Live story-menu preview. *Open Story Mode* saves and opens it.
 
 ## Note Skin Editor
+**Make a skin from ONE note image:** *Import note image...* (a PNG of one arrow; white/grey colours best),
+say which way *the arrow points*, set the four note colours (FNF's by default) or *Keep the image's
+colours*, and the glow strength. The editor generates the four directions, coloured notes, receptors
+(grey static, darker pressed, a 4-frame glowing confirm) and hold pieces + ends. *Press / Confirm* shows
+the receptors static / pressed / glowing. **Draw on the skin:** pick the brush or eraser, a colour and a
+size and paint on any receptor, note or hold in the preview (*Undo stroke*); *Generate skin* again to
+start over. Saving packs everything into normal FNF sheets in the mod
+(`images/notestyles/<id>/notes.png/.xml`, `strumline.png/.xml`, the 8-column `hold.png`) and points the
+note style at them; the separate parts are kept in `golden/noteskins/<id>/parts/` so you can open and
+repaint the skin later.
+
 New skins start from an existing note style. Edit name/author/fallback, per-direction **colours**
 (applied in gameplay), texture paths, scales and animation prefixes; *Import … texture* copies a Sparrow
 PNG + XML into the mod. Preview of all four directions (*Press / Confirm* toggles receptors).
