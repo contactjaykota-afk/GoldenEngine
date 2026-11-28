@@ -39,6 +39,7 @@ class EditorHubState extends MusicBeatState
     list.push({name: 'Cutscene Editor', description: 'Make a cutscene that plays before a song.', open: () -> FlxG.switchState(() -> new golden.editor.EventSystemState(true))});
     list.push({name: 'Mod Asset Manager', description: 'See, import and organise the files of your mod.', open: () -> FlxG.switchState(() -> new golden.editor.AssetManagerState())});
     list.push({name: 'Script Editor', description: 'Write Lua or Haxe code for your mod, right inside the game.', open: () -> FlxG.switchState(() -> EditorFiles.target() != null ? new golden.studio.ScriptEditorState(EditorFiles.target()) : new golden.ui.ModManagerState())});
+    list.push({name: '3D Model Viewer', description: 'Look at 3D models (.obj) and put them in the game (first step of 3D).', open: () -> FlxG.switchState(() -> new golden.editor.ModelViewerState())});
     #if FEATURE_ANIMATION_EDITOR
     list.push({name: 'Stage Editor (FNF)', description: 'FNF\'s original stage editor (classic).', open: () -> FlxG.switchState(() -> new funkin.ui.debug.stageeditor.StageEditorState())});
     list.push({name: 'Offset Editor (FNF)', description: 'FNF\'s animation offset tool (classic).', open: () -> FlxG.switchState(() -> new funkin.ui.debug.anim.DebugBoundingState())});
@@ -87,6 +88,7 @@ class EditorHubState extends MusicBeatState
       case 'Cutscene Editor': healthIcon('tankman');
       case 'Mod Asset Manager': healthIcon('pico');
       case 'Script Editor': healthIcon('monster');
+      case '3D Model Viewer': noteFrame('noteRight');
       default: healthIcon('face');
     }
     catch (e:Dynamic) null;

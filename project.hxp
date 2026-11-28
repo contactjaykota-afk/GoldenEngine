@@ -1071,6 +1071,8 @@ class Project extends HXProject
     // Forcibly include all Funkin' classes in builds.
     // This prevents classes that are unused by the base game from being unavailable to HScript.
     addHaxeMacro("include('funkin', true, ['funkin.mobile.*', 'funkin.ui.debug.anim.*', 'funkin.ui.debug.charting.*', 'funkin.ui.debug.stage.*', 'funkin.ui.debug.stageeditor.*', 'funkin.ui.haxeui.*'])");
+    // Golden Engine: classes meant for mod scripts (HScript) must be compiled even if no Haxe code uses them.
+    addHaxeMacro("include('golden.three')");
 
     if (isMobile())
     {

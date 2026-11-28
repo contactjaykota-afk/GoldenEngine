@@ -278,6 +278,15 @@ matching, auto-indent, undo/redo.
 - **Ctrl+N** new file from a template, **F9** saves, reloads mods and plays a song (F9 again returns),
   **Ctrl+R** reloads mods.
 
+## 3D Model Viewer (first step of 3D)
+Opens Wavefront **OBJ** models: built-in examples (cube, pyramid, an extruded FNF arrow) or `.obj` files
+imported into the mod's `models/` folder (*Import OBJ...*). Drag to turn the model, wheel to zoom; turn,
+tilt, distance, colour, wireframe and spin in the properties. The model is drawn on the CPU (no shaders),
+so keep it to a few thousand triangles. To use a model in the game, an HScript module can add a
+`golden.three.Model3DSprite("models/<name>.obj", w, h)` to the stage (the viewer shows the line).
+Not there yet: 3D stages, cameras, lights, textures, materials beyond one colour each, animation, and
+Blender export/import beyond OBJ geometry.
+
 ## Freeplay search
 In Freeplay press **Ctrl+F** (or F3): type to search (name, id or artist), Up/Down to choose a row,
 Left/Right to change *From* (all / base game / a mod) and *Sort* (week order / A-Z / recently played),
