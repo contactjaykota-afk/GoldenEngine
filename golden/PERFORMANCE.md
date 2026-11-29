@@ -7,6 +7,9 @@ A real GPU will draw faster; use these numbers to compare versions, not as PC pe
 |---|---|
 | Start to title screen | 6.18 s |
 | Main menu | 60 FPS, 16.7 ms/frame (worst 16.7), RAM 788 MB, GC heap 311 MB |
+| Main menu, Golden look (0.3.0-rc1: rain, leaves, butterflies, turning gear; menu-audit-linux.sh) | average 57.9 FPS over 579 samples, 95% of samples >= 55 FPS; RAM 812 MB on the first menu, 1060 MB plateau after visiting every screen (flat over 3 rounds: no leak) |
+| Main menu intro | 1.36 s from the title screen, ~0.8 s when coming back |
+| Editors hub first frame | ~950 ms (card pictures uploaded on software OpenGL); input is accepted after it |
 | Editors hub | 60 FPS, 16.7 ms/frame (worst 16.7), RAM 883 MB, GC heap 362 MB |
 | Stage Editor | open 1.06 s; 60 FPS, 16.7 ms/frame (worst 16.9), RAM 878 MB, GC heap 266 MB |
 | Animation Studio | open 1.06 s; 57 FPS, 17.5 ms/frame (worst 23.1), RAM 852 MB, GC heap 271 MB |

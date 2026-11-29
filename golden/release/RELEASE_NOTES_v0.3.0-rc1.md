@@ -21,6 +21,20 @@ been tested on a Windows PC with a real GPU, speakers and keyboard** (see "Known
 
 ## New since 0.2.0-alpha
 
+- **New main menu**: a black-and-white scene with BF & GF on a bench, the Golden Engine logo on a slowly
+  turning gear, slanted **Story Mode / Freeplay / Editor / Mods** buttons (the selected one turns light and
+  shows an arrow) and an **options gear in the top-right corner**. Rain that leans with gusts of wind,
+  leaves blown across the screen and butterflies around the bench. From the title screen the menu makes an
+  entrance: the title fades out, the landscape glides in, the dark panel sweeps in from the right, the logo
+  gear rolls in, the logo and the buttons slide in and the options gear spins into its corner (about 1.4 s;
+  ~0.8 s when you come back to the menu).
+  - Controls: Up/Down move between the buttons (the gear comes after Mods), Enter opens, hover + click with
+    the mouse, the wheel moves the selection, Esc goes back to the title screen. Coming back from a screen
+    keeps the entry you left from selected.
+  - Credits is hidden by default and can be shown again in the Main Menu Editor; `"theme": "classic"` in
+    `data/golden/mainmenu.json` brings back FNF's own menu layout. The pictures are in
+    `images/mainmenu/golden` (a mod can replace them).
+
 - **New editors**: **Stage Editor** (Psych-style visual stage building: object list with hide/lock,
   move/scale/rotate with the mouse, characters, camera, background-movement presets, animated props,
   Test Stage; saves normal FNF stage files), **Song Editor** (Freeplay name, artist, album, stars,
@@ -51,9 +65,17 @@ been tested on a Windows PC with a real GPU, speakers and keyboard** (see "Known
 - **Script Editor**: F1 help, F2 example scripts, Ctrl+Space completion, HScript error check with the
   line marked, find/replace, search all scripts, Output / Problems panel.
 - **Mods screen**: Activate / Deactivate first, ACTIVE / OFF badge, other tools under "More tools".
-- Fixes: scales and transparency values that were cut to whole numbers in editors, resized main-menu
+- **Fixes**: scales and transparency values that were cut to whole numbers in editors, resized main-menu
   entries drawn off-centre, Game Over extras drawn behind the character, Game Over Editor thumbnails not
   freed when leaving the editor.
+- **Fixes from release verification**:
+  - Editors hub: a click or key press made while the hub was still appearing (its first frame takes about a
+    second on software rendering) could open the wrong editor, go back to the main menu or be ignored. The
+    hub now accepts input only once it is on screen, and quick clicks during a slow frame still count.
+  - Main menu: coming back from the Editors hub now keeps "Editor" selected.
+  - Main menu: smoother on slow renderers (the background and its light layers are drawn as one picture).
+  - The automated test driver used by Windows CI no longer counts one key press twice (real keyboards were
+    never affected).
 
 ## Testing done for this candidate
 
@@ -69,7 +91,15 @@ Filled in from the final verification run (see the final report / `golden/DEVELO
 - No AI pose/art generation. The 3D Model Viewer is a viewer and script foundation, not a 3D editor.
 - The Chart Editor is FNF's own editor with Golden additions (keys, info panel, MIDI import); its layout
   is unchanged.
-- Window sizes other than the 1280x720 default were checked with screenshots only at the sizes listed in
-  the final report.
+- **Main Menu Editor preview still shows FNF's classic layout**, not the new Golden menu. Entry order,
+  visibility, renamed labels, custom entries and position nudges do apply to the Golden menu; dragged sizes
+  and the classic background/logo settings only apply with `"theme": "classic"`.
+- **The crown** above the logo gear in the menu design is not included yet (planned for a later update).
+- Esc in the Script Editor goes to the Mods screen, also when it was opened from the Editors hub.
+- Window sizes checked: 960x560, 1280x720, 1366x768 and 1920x1080 (other sizes scale the same way but were
+  not tested).
+- The SHA-256 below is the checksum of the ZIP CI built and checked for this candidate. The release
+  workflow compiles the game again when it publishes, so the published ZIP's checksum can differ; it is
+  shown on the release page (`.sha256` file).
 - Not code-signed. Large download (contains the FNF assets).
 - See `golden/KNOWN_ISSUES.md` for everything else.
