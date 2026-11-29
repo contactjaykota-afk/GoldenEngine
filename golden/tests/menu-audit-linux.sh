@@ -65,6 +65,7 @@ for round in 1 2; do
     sleep 1.5; m=$(menu_lines); key Escape
     [ "$name" = "editors" ] && { sleep 1; key y 2>/dev/null; }
     menu_back $m; check "[$round] Esc from $state returns to the main menu" $?
+    clean_log | grep "Main menu selection" | tail -1 | grep -q -- "-> $name "; check "[$round] the menu still has $name selected after coming back" $?
     sel=$idx; sleep 2.5
     # mouse: click the button by name
     n=$(perf_lines); click "menu:$name" 10
@@ -81,6 +82,8 @@ RSS1=$(rss); echo "      memory after 20 round trips: ${RSS1} MB (was ${RSS0} MB
 [ -n "$RSS1" ] && [ $((RSS1 - RSS0)) -lt 300 ]; check "no runaway memory growth after 20 round trips (+$((RSS1 - RSS0)) MB)" $?
 m=$(shot 03-menu-end); not_black "$m"; check "main menu still renders at the end (mean=$m)" $?
 NM=$(count "Golden main menu:"); echo "      the Golden menu was built $NM times; intros: $(count 'Main menu intro finished')"
-E=$(clean_log | grep -iE "error|exception" | grep -viE "errors in log|0 errors|errorBox|GOLDEN UI|Lua errors|Golden Engine 0" | head -5)
+# real errors only: the crash handler's start-up lines ("Enabling ... error handler", "ERROR HANDLER STATUS")
+# mention "error" but are not errors
+E=$(clean_log | grep -iE "error|exception" | grep -vE "PolymodErrorHandler.hx:[0-9]+: +(INFO|WARNING) " | grep -viE "CrashHandler.hx|errors in log|0 errors|errorBox|GOLDEN UI|Lua errors|Golden Engine 0" | head -5)
 [ -z "$E" ]; check "no error lines in the console" $? "$E"
 finish

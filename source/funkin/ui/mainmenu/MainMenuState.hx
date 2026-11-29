@@ -454,18 +454,39 @@ class MainMenuState extends MusicBeatState
     // scene: background picture (or FNF's menu background in grey), texture layers, BF & GF on the bench
     var scene:Array<FlxSprite> = [];
     var bgKey = T.image('background');
-    if (bgKey != null && bg != null)
+    // The scene picture and the light layers (texture1-5.png) never move on their own, so they are
+    // combined into ONE screen-sized picture here: one full-screen blend per frame instead of up to six
+    // (software renderers dropped into the 40s FPS with separate layers). Same look, same intro.
+    var sceneBmp = new openfl.display.BitmapData(FlxG.width, FlxG.height, false, 0xFF000000);
+    var srcBg = bgKey != null ? openfl.Assets.getBitmapData(bgKey) : T.fallbackBackground();
+    var fit = new openfl.geom.Matrix();
+    fit.scale(FlxG.width / srcBg.width, FlxG.height / srcBg.height);
+    sceneBmp.draw(srcBg, fit, null, null, null, true);
+    var lightLayers = 0;
+    for (i in 1...6)
     {
-      bg.loadGraphic(bgKey);
+      var key = T.image('texture$i');
+      if (key == null) continue;
+      var tex = openfl.Assets.getBitmapData(key);
+      var tm = new openfl.geom.Matrix();
+      tm.scale(FlxG.width / tex.width, FlxG.height / tex.height);
+      var mode:String = Reflect.field(c?.textureBlend ?? {}, 'texture$i') ?? 'normal';
+      var blendMode = switch (mode)
+      {
+        case 'add': openfl.display.BlendMode.ADD;
+        case 'screen': openfl.display.BlendMode.SCREEN;
+        case 'overlay': openfl.display.BlendMode.OVERLAY;
+        case 'multiply': openfl.display.BlendMode.MULTIPLY;
+        default: openfl.display.BlendMode.NORMAL;
+      }
+      sceneBmp.draw(tex, tm, null, blendMode, null, true);
+      lightLayers++;
+    }
+    if (bg != null)
+    {
+      bg.loadGraphic(sceneBmp);
       bg.setGraphicSize(FlxG.width, FlxG.height);
       bg.updateHitbox();
-      bg.setPosition(0, 0);
-      bg.color = FlxColor.WHITE;
-    }
-    else if (bg != null)
-    {
-      // no background picture yet: a dark grey glow (the design is black and white)
-      bg.loadGraphic(T.fallbackBackground());
       bg.setPosition(0, 0);
       bg.color = FlxColor.WHITE;
     }
@@ -481,27 +502,6 @@ class MainMenuState extends MusicBeatState
     {
       sp.scrollFactor.set();
       insert(behind++, sp);
-    }
-    for (i in 1...6)
-    {
-      var key = T.image('texture$i');
-      if (key == null) continue;
-      var tex = new FlxSprite().loadGraphic(key);
-      tex.setGraphicSize(FlxG.width, FlxG.height);
-      tex.updateHitbox();
-      tex.setPosition(0, 0);
-      var mode:String = Reflect.field(c?.textureBlend ?? {}, 'texture$i') ?? 'normal';
-      tex.blend = switch (mode)
-      {
-        case 'add': openfl.display.BlendMode.ADD;
-        case 'screen': openfl.display.BlendMode.SCREEN;
-        case 'overlay': openfl.display.BlendMode.OVERLAY;
-        case 'normal': openfl.display.BlendMode.NORMAL;
-        case 'multiply': openfl.display.BlendMode.MULTIPLY;
-        default: openfl.display.BlendMode.NORMAL;
-      }
-      addBehind(tex);
-      scene.push(tex);
     }
     var benchSprite:Null<FlxSprite> = null;
     var benchKey = T.image('bench');
@@ -602,7 +602,7 @@ class MainMenuState extends MusicBeatState
       if (m != null) golden.editor.EditorUI.mapLog('menu:${m.name}', m.x, m.y, m.width, m.height);
     trace('[GOLDEN] Golden main menu: ${buttons.length} buttons (' + [for (b in buttons) cast(b, AtlasMenuItem).name].join(', ') + ')'
       + ', gear ${gear != null}, background ${bgKey != null ? "picture" : "drawn glow (no background.png yet)"}, bench ${benchKey != null}, logo ${logoKey != null ? "picture" : "lettering"}'
-      + ', logo gear ${logoGear != null}, light layers ${scene.filter(sp -> sp != bg && sp != benchSprite).length}');
+      + ', logo gear ${logoGear != null}, light layers $lightLayers (combined into the background)');
     resetCamStuff();
     // the intro starts on the first frame that is actually shown (after loading), so none of it is skipped
     var longIntro = golden.ui.GoldenMenuTheme.fromTitle;
@@ -1004,6 +1004,9 @@ class MainMenuState extends MusicBeatState
     var open = function()
     {
       persistentUpdate = false;
+      // Golden Engine: remember the entry like the other ways out of the menu do (startExitState), so
+      // coming back from the Editors hub keeps "Editor" selected instead of the previous entry.
+      rememberedSelectedIndex = menuItems?.selectedIndex ?? 0;
       uiStateMachine.transition(Interacting);
       // Golden Engine: the Editors hub (Golden + FNF editors). The upstream debug menu stays on ` (backquote).
       FlxG.switchState(() -> new golden.editor.EditorHubState());
