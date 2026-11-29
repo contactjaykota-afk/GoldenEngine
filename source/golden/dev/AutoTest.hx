@@ -51,6 +51,7 @@ class AutoTest extends FlxBasic
   function new(route:String)
   {
     super();
+    FlxG.signals.postUpdate.add(flushKeys);
     steps = [
       WaitState('TitleState', 180), Delay(20),
       // One Enter normally leaves the title; on slow machines the state switch can take seconds, so only
@@ -106,9 +107,25 @@ class AutoTest extends FlxBasic
     return s == null ? '' : Type.getClassName(Type.getClass(s)).split('.').pop();
   }
 
+  /**
+   * Send a key event the way the operating system does: BETWEEN frames. Flixel updates its key states at
+   * the start of a frame (before plugins like this one run), so an event dispatched from inside this
+   * plugin's update would be "just pressed" for the rest of this frame AND the whole next frame — menus
+   * then moved twice for one press. Queued events are delivered at the end of the frame instead.
+   */
   function key(type:String, code:Int):Void
   {
-    FlxG.stage.dispatchEvent(new KeyboardEvent(type, true, false, 0, code));
+    queued.push({type: type, code: code});
+  }
+
+  var queued:Array<{type:String, code:Int}> = [];
+
+  function flushKeys():Void
+  {
+    var q = queued;
+    queued = [];
+    for (e in q)
+      FlxG.stage.dispatchEvent(new KeyboardEvent(e.type, true, false, 0, e.code));
   }
 
   override function update(elapsed:Float):Void
