@@ -481,6 +481,28 @@ class MainMenuState extends MusicBeatState
       sp.scrollFactor.set();
       insert(behind++, sp);
     }
+    for (i in 1...6)
+    {
+      var key = T.image('texture$i');
+      if (key == null) continue;
+      var tex = new FlxSprite().loadGraphic(key);
+      tex.setGraphicSize(FlxG.width, FlxG.height);
+      tex.updateHitbox();
+      tex.setPosition(0, 0);
+      var mode:String = Reflect.field(c?.textureBlend ?? {}, 'texture$i') ?? 'normal';
+      tex.blend = switch (mode)
+      {
+        case 'add': openfl.display.BlendMode.ADD;
+        case 'screen': openfl.display.BlendMode.SCREEN;
+        case 'overlay': openfl.display.BlendMode.OVERLAY;
+        case 'normal': openfl.display.BlendMode.NORMAL;
+        case 'multiply': openfl.display.BlendMode.MULTIPLY;
+        default: openfl.display.BlendMode.NORMAL;
+      }
+      addBehind(tex);
+      scene.push(tex);
+    }
+    var benchSprite:Null<FlxSprite> = null;
     var benchKey = T.image('bench');
     if (benchKey != null)
     {
@@ -490,35 +512,16 @@ class MainMenuState extends MusicBeatState
       var bw:Float = bc?.width ?? 445.0;
       bench.setGraphicSize(Std.int(bw));
       bench.updateHitbox();
-      bench.setPosition(bc?.x ?? 130.0, bc?.y ?? 296.0);
+      bench.setPosition(bc?.x ?? 130.0, bc?.y ?? 312.0);
       addBehind(bench);
       scene.push(bench);
-    }
-    for (i in 1...6)
-    {
-      var key = T.image('texture$i');
-      if (key == null) continue;
-      var tex = new FlxSprite().loadGraphic(key);
-      tex.setGraphicSize(FlxG.width, FlxG.height);
-      tex.updateHitbox();
-      tex.setPosition(0, 0);
-      var mode:String = Reflect.field(c?.textureBlend ?? {}, 'texture$i') ?? 'multiply';
-      tex.blend = switch (mode)
-      {
-        case 'add': openfl.display.BlendMode.ADD;
-        case 'screen': openfl.display.BlendMode.SCREEN;
-        case 'overlay': openfl.display.BlendMode.OVERLAY;
-        case 'normal': openfl.display.BlendMode.NORMAL;
-        default: openfl.display.BlendMode.MULTIPLY;
-      }
-      addBehind(tex);
-      scene.push(tex);
+      benchSprite = bench;
     }
     // wind, rain and butterflies around the bench
     var bcfg:Dynamic = c?.bench;
     var weather = new golden.ui.GoldenMenuWeather({
       x: (bcfg?.x ?? 130.0) + 60,
-      y: (bcfg?.y ?? 296.0) - 40,
+      y: (bcfg?.y ?? 312.0) - 40,
       w: (bcfg?.width ?? 445.0) - 120,
       h: 150
     }, golden.GoldenSettings.graphicsPreset == 'low' ? 0.4 : 1.0);
@@ -536,7 +539,6 @@ class MainMenuState extends MusicBeatState
       logoGear.setPosition(903 - logoGear.width / 2, 207 - logoGear.height / 2);
       logoGear.angularVelocity = 6; // turns slowly
       addBehind(logoGear);
-      scene.push(logoGear);
     }
     var logoKey = T.image('logo');
     var logo = new FlxSprite();
@@ -600,8 +602,18 @@ class MainMenuState extends MusicBeatState
     // the intro starts on the first frame that is actually shown (after loading), so none of it is skipped
     var longIntro = golden.ui.GoldenMenuTheme.fromTitle;
     golden.ui.GoldenMenuTheme.fromTitle = false;
-    golden.ui.GoldenMenuTheme.prepareIntro(scene, panel, logo, buttons, gear);
-    goldenIntro = () -> golden.ui.GoldenMenuTheme.playIntro(scene, panel, logo, buttons, gear, longIntro);
+    var parts:golden.ui.GoldenMenuTheme.IntroParts = {
+      bg: bg,
+      layers: scene.filter(sp -> sp != bg && sp != benchSprite),
+      bench: benchSprite,
+      panel: panel,
+      logoGear: logoGear,
+      logo: logo,
+      buttons: buttons,
+      gear: gear
+    };
+    golden.ui.GoldenMenuTheme.prepareIntro(parts);
+    goldenIntro = () -> golden.ui.GoldenMenuTheme.playIntro(parts, longIntro);
   }
 
   @:nullSafety(Off)

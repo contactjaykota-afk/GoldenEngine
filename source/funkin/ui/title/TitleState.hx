@@ -298,10 +298,16 @@ class TitleState extends MusicBeatState
       funkin.api.newgrounds.Events.logStartGame();
       #end
 
-      new FlxTimer().start(2, function(tmr:FlxTimer)
+      if (golden.ui.GoldenMenuTheme.enabled())
       {
-        moveToMainMenu();
-      });
+        // Golden Engine: fade the title out to black, then the Golden menu fades and slides in
+        new FlxTimer().start(1.5, _ -> FlxG.camera.fade(FlxColor.BLACK, 0.45, false, () -> moveToMainMenu()));
+      }
+      else
+        new FlxTimer().start(2, function(tmr:FlxTimer)
+        {
+          moveToMainMenu();
+        });
     }
     if (pressedEnter && !skippedIntro && initialized) skipIntro();
 

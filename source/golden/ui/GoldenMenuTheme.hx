@@ -24,6 +24,18 @@ import openfl.geom.Rectangle;
  *
  * `data/golden/mainmenu.json` → `"theme": "classic"` switches back to FNF's own menu layout.
  */
+typedef IntroParts =
+{
+  bg:Null<FlxSprite>,
+  layers:Array<FlxSprite>,
+  bench:Null<FlxSprite>,
+  panel:FlxSprite,
+  logoGear:Null<FlxSprite>,
+  logo:Null<FlxSprite>,
+  buttons:Array<FlxSprite>,
+  gear:Null<FlxSprite>
+}
+
 class GoldenMenuTheme
 {
   /** Layout in game pixels (1280x720), measured from the design mock-up. */
@@ -323,72 +335,101 @@ class GoldenMenuTheme
    * from white and settles from a slight zoom, the panel slides in from the right, the logo drops in, the
    * buttons slide in one after another and the gear spins in.
    */
-  static var introTargets:Array<{s:FlxSprite, x:Float, y:Float, sx:Float, sy:Float, angle:Float}> = [];
+  static var introTargets:Map<FlxSprite, {x:Float, y:Float, sx:Float, sy:Float, angle:Float}> = [];
 
-  /** Put everything in its start pose for the intro (hidden/moved), right after the menu is built. */
-  public static function prepareIntro(scene:Array<FlxSprite>, panel:FlxSprite, logo:Null<FlxSprite>, buttons:Array<FlxSprite>, gear:Null<FlxSprite>):Void
+  static function all(p:IntroParts):Array<FlxSprite>
+  {
+    var out:Array<FlxSprite> = [];
+    for (s in ([p.bg, p.bench, p.panel, p.logoGear, p.logo, p.gear] : Array<Null<FlxSprite>>).concat(p.layers).concat(p.buttons))
+      if (s != null) out.push(s);
+    return out;
+  }
+
+  /** Remember where everything belongs and hide it, right after the menu is built. */
+  public static function prepareIntro(p:IntroParts):Void
   {
     introTargets = [];
-    var all:Array<FlxSprite> = scene.concat([panel]).concat(buttons);
-    if (logo != null) all.push(logo);
-    if (gear != null) all.push(gear);
-    for (s in all)
+    for (s in all(p))
     {
-      introTargets.push({s: s, x: s.x, y: s.y, sx: s.scale.x, sy: s.scale.y, angle: s.angle});
+      introTargets.set(s, {x: s.x, y: s.y, sx: s.scale.x, sy: s.scale.y, angle: s.angle});
       s.alpha = 0;
     }
   }
 
   /**
-   * Smooth entrance (long when coming from the title screen, shorter otherwise): the scene fades in from
-   * the title's white flash and settles from a slight zoom, the panel slides in from the right, the logo
-   * drops in, the buttons slide in one after another and the gear spins in.
+   * The entrance (full length when coming from the title screen, quicker otherwise):
+   * left side: the landscape glides in from the left out of the title's white flash and settles from a
+   * slight zoom, the light layers fade up, BF & GF rise onto their bench;
+   * right side: the dark panel sweeps in from the side, the big gear rolls in from the right (spinning as it
+   * travels), the logo slams in after it, the buttons follow one by one and the options gear spins into
+   * its corner.
    */
-  public static function playIntro(scene:Array<FlxSprite>, panel:FlxSprite, logo:Null<FlxSprite>, buttons:Array<FlxSprite>, gear:Null<FlxSprite>,
-      long:Bool):Void
+  public static function playIntro(p:IntroParts, long:Bool):Void
   {
-    var t = long ? 1.0 : 0.55;
+    var t = long ? 1.0 : 0.6;
     var t0 = haxe.Timer.stamp();
-    function target(s:FlxSprite)
-      return introTargets.filter(o -> o.s == s)[0];
-    for (s in scene)
+    inline function at(s:FlxSprite)
+      return introTargets.get(s);
+    function tw(s:FlxSprite, props:Dynamic, dur:Float, ease:Float->Float, delay:Float, ?done:Void->Void):Void
+      FlxTween.tween(s, props, dur * t, {ease: ease, startDelay: delay * t, onComplete: done == null ? null : _ -> done()});
+
+    // ---- left side
+    if (p.bg != null)
     {
-      var o = target(s);
-      if (o == null) continue;
-      s.scale.set(o.sx * 1.08, o.sy * 1.08);
-      FlxTween.tween(s, {alpha: 1}, 0.6 * t, {ease: FlxEase.quadOut});
-      FlxTween.tween(s.scale, {x: o.sx, y: o.sy}, 1.5 * t, {ease: FlxEase.quartOut});
+      var o = at(p.bg);
+      p.bg.x = o.x - 90;
+      p.bg.scale.set(o.sx * 1.1, o.sy * 1.1);
+      tw(p.bg, {alpha: 1, x: o.x}, 0.9, FlxEase.quartOut, 0);
+      FlxTween.tween(p.bg.scale, {x: o.sx, y: o.sy}, 1.6 * t, {ease: FlxEase.quartOut});
     }
-    var po = target(panel);
-    panel.x = po.x + FlxG.width * 0.5;
-    panel.alpha = 1;
-    FlxTween.tween(panel, {x: po.x}, 0.7 * t, {ease: FlxEase.expoOut, startDelay: 0.1 * t});
-    if (logo != null)
+    for (l in p.layers)
+      tw(l, {alpha: 1}, 1.0, FlxEase.quadInOut, 0.3);
+    if (p.bench != null)
     {
-      var o = target(logo);
-      logo.y = o.y - 60;
-      logo.scale.set(o.sx * 0.8, o.sy * 0.8);
-      FlxTween.tween(logo, {y: o.y, alpha: 1}, 0.75 * t, {ease: FlxEase.backOut, startDelay: 0.35 * t});
-      FlxTween.tween(logo.scale, {x: o.sx, y: o.sy}, 0.75 * t, {ease: FlxEase.backOut, startDelay: 0.35 * t});
+      var o = at(p.bench);
+      p.bench.y = o.y + 70;
+      tw(p.bench, {alpha: 1, y: o.y}, 0.9, FlxEase.backOut, 0.45);
     }
-    for (i in 0...buttons.length)
+
+    // ---- right side, everything coming in from the right edge
+    var po = at(p.panel);
+    p.panel.x = po.x + FlxG.width * 0.6;
+    p.panel.alpha = 1;
+    tw(p.panel, {x: po.x}, 0.65, FlxEase.expoOut, 0.15);
+    if (p.logoGear != null)
     {
-      var b = buttons[i];
-      var o = target(b);
-      b.x = o.x + 520;
-      FlxTween.tween(b, {x: o.x, alpha: 1}, 0.55 * t, {ease: FlxEase.expoOut, startDelay: (0.5 + i * 0.09) * t});
+      var o = at(p.logoGear);
+      var dist = 700.0;
+      p.logoGear.x = o.x + dist;
+      // rolling: the angle turned matches the distance travelled
+      p.logoGear.angle = o.angle + dist / (p.logoGear.width / 2) * 180 / Math.PI;
+      tw(p.logoGear, {x: o.x, angle: o.angle, alpha: 1}, 0.9, FlxEase.quartOut, 0.3);
     }
-    if (gear != null)
+    if (p.logo != null)
     {
-      var o = target(gear);
-      gear.angle = o.angle - 120;
-      FlxTween.tween(gear, {alpha: 1, angle: o.angle}, 0.6 * t, {
-        ease: FlxEase.quartOut,
-        startDelay: 0.7 * t,
-        onComplete: _ -> trace('[GOLDEN] Main menu intro finished after ${Math.round((haxe.Timer.stamp() - t0) * 100) / 100} s')
-      });
+      var o = at(p.logo);
+      p.logo.x = o.x + 620;
+      p.logo.scale.set(o.sx * 1.25, o.sy * 1.25);
+      tw(p.logo, {x: o.x, alpha: 1}, 0.6, FlxEase.backOut, 0.5);
+      FlxTween.tween(p.logo.scale, {x: o.sx, y: o.sy}, 0.6 * t, {ease: FlxEase.backOut, startDelay: 0.5 * t});
+    }
+    for (i in 0...p.buttons.length)
+    {
+      var b = p.buttons[i];
+      var o = at(b);
+      b.x = o.x + 560;
+      tw(b, {x: o.x, alpha: 1}, 0.55, FlxEase.expoOut, 0.65 + i * 0.09);
+    }
+    if (p.gear != null)
+    {
+      var o = at(p.gear);
+      p.gear.x = o.x + 120;
+      p.gear.angle = o.angle + 240;
+      tw(p.gear, {alpha: 1, x: o.x, angle: o.angle}, 0.6, FlxEase.quartOut, 0.85,
+        () -> trace('[GOLDEN] Main menu intro finished after ${Math.round((haxe.Timer.stamp() - t0) * 100) / 100} s'));
     }
     trace('[GOLDEN] Main menu intro (${long ? "from the title screen" : "short"})');
   }
+
 
 }
