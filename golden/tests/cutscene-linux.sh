@@ -12,7 +12,7 @@ open_editor "Event System"; check "Event System opens" $?
 click "button:Cutscene"; wait_for "Event System: timeline -> cutscene (bopeebo)" 1 5 && wait_for "Event System (cutscene) ready for input" 1 30; check "Cutscene switches the Event System to the song's cutscene" $?
 wait_for 'Event System: loaded "bopeebo"' 2 20; check "the song's stage and characters load" $?
 sleep 1.5  # (like open_editor: let the first, slow frames of the new screen pass)
-pick "Text styles" "Cinematic Title" "Cinematic"; wait_for "added text at" 1 5; check "a title text is added" $?
+pick "Text styles" "Cinematic Title" "Cinematic Title"; wait_for "added text at" 1 5; check "a title text is added" $?
 iclick "field:text"; combo ctrl+a; typetext "PROLOGUE"; key Return; sleep 0.3
 pick "Effects/Camera movement" "Camera Focus" "Focus"; sleep 0.3
 iclick "field:Start (ms)"; combo ctrl+a; typetext "1000"; key Return; sleep 0.3

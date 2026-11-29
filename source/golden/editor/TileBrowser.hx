@@ -126,6 +126,24 @@ class TileBrowser extends FlxSpriteGroup
     var folders:Array<String> = [];
     for (i in items)
       if (!folders.contains(i.folder)) folders.push(i.folder);
+    if (q != '')
+    {
+      // best matches first: exact name, then names starting with the search, then names containing it
+      function score(f:String):Int
+      {
+        var best = 4;
+        for (i in items)
+          if (i.folder == f)
+          {
+            var l = i.label.toLowerCase();
+            best = Std.int(Math.min(best, l == q ? 0 : (l.startsWith(q) ? 1 : (l.indexOf(q) >= 0 ? 2 : 3))));
+          }
+        return best;
+      }
+      var order = [for (f in folders) {f: f, s: score(f), i: folders.indexOf(f)}];
+      order.sort((a, b) -> a.s != b.s ? a.s - b.s : a.i - b.i);
+      folders = [for (o in order) o.f];
+    }
     var tileW = Std.int((pw - PAD * 2 - GAP * (cols - 1)) / cols);
     var yy:Float = 0;
     for (f in folders)
