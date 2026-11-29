@@ -107,23 +107,53 @@ Animate characters from separate body-part PNGs, without Adobe Animate.
   nextFrame, firstFrame, lastFrame, key, deleteKey, onion, layerUp, layerDown, rotLeft, rotRight, focus).
 
 ## Event System (replaces the Camera Editor)
-Visual song editing on a timeline, played by the real game, laid out like a simple video editor:
-effects on the left (tabs **All / Camera / Screen FX / Text & Images / Characters / Stage Objects /
-Audio & Scripts / Presets**), the stage preview in the middle, the selected item's settings on the right and the timeline
-at the bottom with its toolbar: **Undo, Redo, Split** (S: cuts the selected clip in two at the playhead),
-**Dup, Del, +Event** on the left; start / step back / **PLAY-PAUSE** / step forward and the time
-(`current / length`) in the middle; **Snap** (beat/step/off), **Zoom -/+** and **Fit** (whole song) on
-the right. Clips are coloured per track and show their names. The preview zooms with the mouse wheel
-(or its **- / +** buttons), pans with right/middle drag or Space + drag, and **Game view** (F) frames it
-like the game camera. Effect settings show the common options first; *Show advanced settings* reveals
-easing, enable/disable and *Convert to chart event*. With nothing selected the panel starts with a short
-*How to*.
+Golden Engine's song editing application (dark purple/black with gold accents), laid out like a video
+editor:
+
+- **Preview monitor** (centre): the song's **real gameplay**: the stage, Boyfriend, the opponent and
+  Girlfriend, FNF's own strumlines with the chart's notes and sustains scrolling, note splashes and hold
+  covers, the health bar with both icons, the score and the *Sick!*/combo pop-ups. Press **PLAY** (or
+  Space): an autoplay bot hits every note for both sides, the characters sing, and the instrumental and
+  vocals play together, from the first note to the end of the song. Everything follows the playhead:
+  pause, scrub or jump anywhere and the preview shows that exact moment. Effects play in it as they will
+  in game. Under the monitor: the time, bar/beat/BPM, start / step / **PLAY-PAUSE** / step / stop, and
+  **Game view** (F) and zoom **- / +**. Wheel zooms, right/middle drag pans.
+- **Select and move things in the preview**: click a character or a stage object and drag it. This adds
+  a *Character Move* / *Stage Object Move* effect at the playhead (or adds to the selected one); a
+  selected text or image effect is dragged to a new screen position; extra props move directly. A gold
+  frame shows what is selected.
+- **Asset browser** (left): a category rail (**All, Camera, Effects, Text, Characters, Stage, Audio,
+  Presets**) and picture tiles with icons in the colour of the track they land on, a search box and
+  folding sections. Click a tile to add it at the playhead, or drag it onto a track to drop it at that
+  time.
+- **Effects tab**: the effects library, CapCut-style: **Camera Effects** (shake, zoom, bounce,
+  rotation, tilt, focus, movement), **Screen Effects** (flash, fade, vignette, darkness, blur, chromatic
+  aberration, colour grading, glitch), **Lighting Effects** (red / blue lighting, spotlight, flickering
+  lights, light pulses, screen glow), **Visual Effects** (particles, smoke, sparks, rain, snow,
+  distortion, static, VHS) and **Transition Effects** (fade in, fade out, crossfade, glitch, flash and
+  blackout transitions). Resting the mouse on a tile shows what it does and its duration and plays it
+  once in the preview (not added); Shift+click also previews. Every library effect becomes normal event
+  data (its settings stay editable), is saved with the song and runs in game; no Lua needed.
+- **Inspector** (right): what is selected, with its icon, track and time; *Timing* (start, duration,
+  **Start / End at playhead**), then its properties with sliders for ranged values, colour pickers
+  (swatch, hex, quick colours) and drop-down lists (click the value). Nothing selected: song, difficulty,
+  keyboard keys, extra characters and props.
+- **Timeline** (bottom): tracks **Camera, Character Animation, Character Movement, Screen Effects,
+  Overlays, Text, Stage Objects, Note Layout, Audio, Scripts**, then **Player notes, Opponent notes,
+  Chart events**. Clips are coloured per track with their icon and name; overlapping clips stack in
+  lanes; the selected clip has a gold outline. Drag a clip to move it, drag its end to change its
+  duration; click a track name to fold / unfold it, its lock to lock / unlock it; click the ruler to
+  scrub (gold playhead); Ctrl+wheel zooms around the mouse, wheel / the scrollbar scrolls, Shift+wheel
+  scrolls the tracks; **Snap**: beat / step / 0.1 s / off. Toolbar: **Undo, Redo, Split** (S), **Dup**
+  (Ctrl+D), **Del**, **+Event** (an FNF chart event), **Fit**, **Zoom -/+**. Ctrl+C / Ctrl+V copy a clip
+  and paste it at the playhead. **Drag the bar above the timeline** to make it taller or shorter.
+- Old event files (tracks Zoom, Shake, Flash, Color, Screen FX, Characters) open with their effects
+  moved to the new tracks.
 
 - Pick the song/difficulty in the properties (nothing selected). Its chart (notes, sustains, FNF
   events), characters and stage load; the preview shows the real stage and characters.
-- Tracks: Player notes, Opponent notes, Chart events (these start **locked**: click the coloured
-  square at the left of a track to unlock), Camera, Zoom, Shake, Flash, Color, Screen FX, Overlays,
-  Text, Characters, Note Layout, Audio, Scripts.
+- Player notes, Opponent notes and Chart events start **locked** (click the lock in the track header
+  to unlock them).
 - Add effects from the browser: click = at the playhead, or drag onto the timeline. Effects: camera
   focus/zoom/bop/rotation/drift/shake, flash (respects reduced flashing), fade, colour grading
   (brightness, contrast, saturation, hue, exposure, temperature, tint, sepia, invert + 10 grade
@@ -131,11 +161,9 @@ easing, enable/disable and *Convert to chart event*. With nothing selected the p
   outline, animations, 10 style presets, layers incl. behind characters), jumpscares, character
   animation/move/fade, note layout (middle scroll, swap, offset — the notes follow), scroll speed,
   sound effects, Lua calls. Presets combine several editable effects.
-- Timeline: drag a clip to move it, drag its right edge to resize, click the ruler to scrub; Space
-  plays the song in the preview (characters dance and sing); Left/Right step; snap = beat/step/off;
-  Ctrl+wheel zooms the timeline, wheel scrolls it, Shift+wheel scrolls tracks; Ctrl+D duplicates,
-  Delete deletes. Unlocked notes can be dragged, retimed, re-laned (Up/Down), resized (sustain),
-  duplicated and deleted. *+Event* adds an FNF chart event; its value is editable as JSON.
+- Unlocked notes can be dragged, retimed, re-laned (Up/Down), resized (sustain), duplicated and
+  deleted; the gameplay preview shows the change at once. *+Event* adds an FNF chart event; its value is
+  editable as JSON.
 - **Extra characters and stage props** (song properties, nothing selected): *Add character* puts any
   character on the stage (feet position X/Y, scale, flip, in front of / behind the main characters,
   shown from Start to End ms, optionally *Sings with* the player or opponent: it copies their sing

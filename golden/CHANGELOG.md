@@ -4,6 +4,26 @@ Only features that were built **and** tested are listed as done.
 
 ## Unreleased (after 0.3.0-rc1)
 
+- **Event System redesigned** as Golden's own editing application (dark purple/black, gold accents):
+  preview monitor with a transport bar, icon category rail + picture-tile asset browser with search and
+  drag-and-drop, context inspector (banner, timing keyframes, sliders, colour pickers, drop-downs) and a
+  multitrack timeline (named, coloured tracks with icons; overlapping clips in lanes; fold / lock tracks;
+  resize handles; gold playhead; scrollbars; snap beat / step / 0.1 s / off; resizable height).
+- **Event System gameplay preview**: the song's real gameplay plays in the monitor: FNF strumlines with
+  the chart's notes and sustains, an autoplay bot for both sides, splashes, hold covers, health bar with
+  icons, score and combo pop-ups; instrumental + vocals; the whole song; scrubbing shows the exact moment.
+  Characters and stage objects can be clicked and dragged in the preview (adds move effects).
+- **Effects library** (Event System > Effects): 35 ready-made camera, screen, lighting, visual and
+  transition effects with icons, hover descriptions and live hover previews; new effect types that run
+  in game: particles (dust, rain, snow, sparks, smoke), flickering lights, light pulses, screen glow, TV
+  static; fade in / fade out modes. Ctrl+C / Ctrl+V copy and paste clips.
+- **Cutscene Editor removed from the Editors hub**: cutscenes are made in the Event System (toolbar
+  **Cutscene** / **Song Events**); cutscene playback in game is unchanged.
+- **Editors restyled (Psych Engine in-game look)**: translucent dark boxes over the game, light-grey
+  pixel-font buttons, white input fields, check boxes, on-screen keyboard shortcuts, drop-down lists.
+- **Fix**: mouse positions read from a Flixel value that is always 0 (classic main menu, Options rows,
+  Script Editor file list); classic menu hover no longer chains down the list.
+
 - **Chart Editor: Esc returns to the Editors hub** (with the Chart Editor card selected) instead of the
   main menu, also from the start-up welcome dialog. Unsaved changes: Yes = save and leave, No = leave
   without saving (autosave backup kept), Cancel = stay. Test: chart-esc-linux.sh (26/26).
