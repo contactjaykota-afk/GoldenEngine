@@ -131,6 +131,7 @@ class EditorHubState extends MusicBeatState
   {
     super.create();
     FlxG.mouse.visible = true;
+    FlxG.stage.addEventListener(openfl.events.MouseEvent.MOUSE_DOWN, onMouseDownEvent);
     add(EditorUI.rect(0, 0, FlxG.width, FlxG.height, EditorUI.BG));
     // FNF's menu background, tinted dark like the editors
     if (Assets.exists(Paths.image('menuDesat')))
@@ -274,19 +275,40 @@ class EditorHubState extends MusicBeatState
     pending = list[selected].open;
   }
 
+  var lastFrameStamp:Float = -1;
+
+  /** Diagnostics (UI map on): every mouse button / key edge the hub sees, and slow frames. */
+  function logInput():Void
+  {
+    if (!EditorUI.uiMapOn()) return;
+    var now = haxe.Timer.stamp();
+    if (lastFrameStamp > 0 && now - lastFrameStamp > 0.1) trace('[GOLDEN EDITOR] Editors hub: slow frame ${Math.round((now - lastFrameStamp) * 1000)} ms');
+    lastFrameStamp = now;
+    var m = FlxG.mouse;
+    if (m.justPressed) trace('[GOLDEN EDITOR] Editors hub: mouse down at ${Std.int(m.viewX)},${Std.int(m.viewY)} (armed $armed)');
+    if (m.justReleased) trace('[GOLDEN EDITOR] Editors hub: mouse up at ${Std.int(m.viewX)},${Std.int(m.viewY)} (armed $armed)');
+    var keys = FlxG.keys.getIsDown().filter(k -> k.justPressed).map(k -> k.ID.toString());
+    if (keys.length > 0) trace('[GOLDEN EDITOR] Editors hub: key down ${keys.join(", ")} (armed $armed)');
+  }
+
   override function update(elapsed:Float):Void
   {
     super.update(elapsed);
+    logInput();
     if (leaving) return;
     // Ignore input until the key/button that opened the hub is released (FNF controls are polled lazily,
     // so poll them while waiting or a stale "just pressed" would fire later).
     if (!armed)
     {
-      if (!FlxG.keys.pressed.ENTER && !FlxG.keys.pressed.SPACE && !FlxG.mouse.pressed)
+      // Accept input only once the hub has been drawn at least once: the first draw uploads every card
+      // picture (about 1 s with software rendering), and presses made before the screen is visible must
+      // not act on it (they were merged, lost or acted on the wrong card).
+      if (framesDrawn > 0 && !FlxG.keys.pressed.ENTER && !FlxG.keys.pressed.SPACE && !FlxG.mouse.pressed)
       {
         armed = true;
         trace('[GOLDEN EDITOR] Editors hub ready for input');
       }
+      mouseDownSeen = false; // only presses made once the hub accepts input count
       return;
     }
     if (pending != null)
@@ -328,7 +350,10 @@ class EditorHubState extends MusicBeatState
           UISound.play(Hover);
           refreshCards();
         }
-        if (FlxG.mouse.justPressed) pressedCard = i;
+        // A press seen by the mouse-down listener counts too: when a frame is slow (the hub's first frame
+        // uploads all card pictures, about 1 s on software rendering) a quick click's press and release
+        // are processed in the same frame and Flixel never reports the press as "just pressed".
+        if (FlxG.mouse.justPressed || mouseDownSeen) pressedCard = i;
         // Open only when the press also started on this card (no stale releases from the previous screen).
         if (FlxG.mouse.justReleased && pressedCard == i)
         {
@@ -338,6 +363,27 @@ class EditorHubState extends MusicBeatState
         }
       }
     }
+    mouseDownSeen = false;
     p.put();
+  }
+
+  var framesDrawn:Int = 0;
+
+  override function draw():Void
+  {
+    super.draw();
+    framesDrawn++;
+  }
+
+  /** Set by a real mouse-down event in this screen (see update). Never set by the click that opened the hub. */
+  var mouseDownSeen:Bool = false;
+
+  function onMouseDownEvent(_):Void
+    mouseDownSeen = true;
+
+  override function destroy():Void
+  {
+    FlxG.stage.removeEventListener(openfl.events.MouseEvent.MOUSE_DOWN, onMouseDownEvent);
+    super.destroy();
   }
 }
