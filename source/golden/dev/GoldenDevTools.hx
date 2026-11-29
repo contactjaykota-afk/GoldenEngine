@@ -35,6 +35,19 @@ class GoldenDevTools extends FlxBasic
     FlxG.plugins.addPlugin(instance);
     AutoTest.initIfRequested(); // CI smoke test driver, only with GOLDEN_AUTOTEST=1
     AutoHit.initIfRequested(); // test-only real-input player, only with GOLDEN_TEST_AUTOHIT=1
+    // UI map (tests): where the game is drawn inside the window (FNF scales it uniformly, letterboxed), so a
+    // test can turn game coordinates into window pixels at any window size.
+    if (golden.editor.EditorUI.uiMapOn())
+    {
+      var logArea = (_, _) ->
+      {
+        var sm = FlxG.scaleMode;
+        // FNF's FullScreenScaleMode keeps a 1280x720 logical size; the on-screen size is width x scale
+        golden.editor.EditorUI.mapLog('game area', sm.offset.x, sm.offset.y, FlxG.width * sm.scale.x, FlxG.height * sm.scale.y);
+      };
+      FlxG.signals.gameResized.add(logArea);
+      logArea(0, 0);
+    }
     trace('[GOLDEN] Developer tools plugin ready (developerMode=${GoldenSettings.developerMode})');
   }
 

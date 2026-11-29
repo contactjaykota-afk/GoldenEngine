@@ -30,12 +30,23 @@ class AutoHit extends FlxBasic
   var reportTimer:Float = 0;
   var lastReportPos:Float = -1;
 
+  /** GOLDEN_TEST_AUTOHIT=watch: press nothing, only report (an outside test presses real X11 keys). */
+  public var watchOnly:Bool = false;
+
+  var notesListed:Bool = false;
+  var clockTimer:Float = 0;
+
   public static function initIfRequested():Void
   {
     #if sys
-    if (Sys.getEnv('GOLDEN_TEST_AUTOHIT') != '1') return;
-    FlxG.plugins.addPlugin(new AutoHit());
-    trace('[GOLDEN AUTOHIT] enabled: arrow keys are pressed for the player\'s notes through the real input path');
+    var mode = Sys.getEnv('GOLDEN_TEST_AUTOHIT');
+    if (mode != '1' && mode != 'watch') return;
+    var a = new AutoHit();
+    a.watchOnly = mode == 'watch';
+    FlxG.plugins.addPlugin(a);
+    if (a.watchOnly) trace('[GOLDEN AUTOHIT] watch mode: no keys are pressed; the song clock, the player\'s notes, judgements and splashes are logged for a test that presses real keys');
+    else
+      trace('[GOLDEN AUTOHIT] enabled: arrow keys are pressed for the player\'s notes through the real input path');
     #end
   }
 
@@ -65,9 +76,24 @@ class AutoHit extends FlxBasic
       return;
     }
     var pos = Conductor.instance.songPosition;
+    if (watchOnly)
+    {
+      if (!notesListed && play.currentChart != null)
+      {
+        notesListed = true;
+        var list = [for (n in play.currentChart.notes) if (n.getStrumlineIndex() == 0) '${n.getDirection()}@${Math.round(n.time)}'];
+        trace('[GOLDEN AUTOHIT] player notes: ' + list.join(','));
+      }
+      clockTimer += elapsed;
+      if (clockTimer >= 0.25 && pos > 0)
+      {
+        clockTimer = 0;
+        trace('[GOLDEN AUTOHIT] song clock ${Math.round(pos)} ms at unix ${Sys.time()}');
+      }
+    }
     for (d in 0...4)
       if (pressed[d] && pos >= releaseAt[d]) key(d, false);
-    for (note in play.playerStrumline.notes.members)
+    if (!watchOnly) for (note in play.playerStrumline.notes.members)
     {
       if (note == null || !note.alive || note.hasBeenHit || note.noteData == null) continue;
       var d:Int = note.direction;
@@ -105,7 +131,7 @@ class AutoHit extends FlxBasic
       if (seenSplash.exists(i)) continue;
       seenSplash.set(i, true);
       splashesSeen++;
-      if (splashLogged < 4)
+      if (splashLogged < 12)
       {
         splashLogged++;
         var cam = s.cameras != null && s.cameras.length > 0 ? s.cameras[0] : FlxG.camera;
