@@ -1,7 +1,7 @@
-# Golden Engine 0.3.0-rc.1 — Windows x64 (release candidate, DRAFT — not published)
+# Golden Engine 0.3.0-rc1 — Windows x64 (release candidate, DRAFT — not published)
 
 > Draft notes for the next release. It is **not published**: publishing needs the owner's approval, then
-> `golden/release/RELEASE_VERSION` is changed to `v0.3.0-rc.1` and these notes replace
+> `golden/release/RELEASE_VERSION` is changed to `v0.3.0-rc1` and these notes replace
 > `RELEASE_NOTES.md` (the release workflow publishes on that change).
 
 Golden Engine is a modified build of **Friday Night Funkin'** (official FunkinCrew source, FNF v0.8.7)
@@ -12,7 +12,7 @@ been tested on a Windows PC with a real GPU, speakers and keyboard** (see "Known
 
 ## Download and install
 
-1. Download `GoldenEngine-v0.3.0-rc.1-windows-x64.zip` (and the `.sha256` file to verify it).
+1. Download `GoldenEngine-v0.3.0-rc1-windows-x64.zip` (and the `.sha256` file to verify it).
 2. Extract the whole zip to a folder you can write to (for example `Documents\GoldenEngine`). Do not run
    it from inside the zip, and avoid `Program Files` (mods and settings are saved next to the game).
 3. Run `GoldenEngine\Funkin.exe`. SmartScreen may warn (not code-signed): **More info → Run anyway**.
