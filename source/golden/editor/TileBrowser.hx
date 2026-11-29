@@ -22,6 +22,11 @@ class TileBrowser extends FlxSpriteGroup
   public var ph:Int;
   public var onSelect:Null<BrowserItem->Void>;
   public var onDragOut:Null<BrowserItem->Void>;
+  /** Called once after the mouse rests on a tile (live previews), and with null when it leaves. */
+  public var onHover:Null<Null<BrowserItem>->Void>;
+  var hoverItem:Null<BrowserItem> = null;
+  var hoverTime:Float = 0;
+  var hoverFired:Bool = false;
   public var selected(default, null):Null<BrowserItem>;
   public var search:EField;
   /** Icon and colour for an item (set by the editor). */
@@ -238,6 +243,19 @@ class TileBrowser extends FlxSpriteGroup
     else
       hover.visible = false;
 
+    // resting on a tile: tell the editor (live preview of effects)
+    var hi = e != null && !dragging ? e.item : null;
+    if (hi != hoverItem)
+    {
+      hoverItem = hi;
+      hoverTime = 0;
+      hoverFired = false;
+    }
+    else if (hi != null && !hoverFired && (hoverTime += elapsed) > 0.45)
+    {
+      hoverFired = true;
+      if (onHover != null) onHover(hi);
+    }
     if (FlxG.mouse.justPressed && e != null && e.item != null) pressed = {item: e.item, mx: p.x, my: p.y};
     if (pressed != null && FlxG.mouse.pressed && !dragging && Math.abs(p.x - pressed.mx) + Math.abs(p.y - pressed.my) > 8)
     {

@@ -97,6 +97,8 @@ class FxRuntime
   var charHome:Map<FlxSprite, {x:Float, y:Float, a:Float, sx:Float, sy:Float}> = [];
   var time:Float = 0;
   var lastSong:Float = -1;
+  /** Effects animated every frame (particles, flicker, pulses, static): return false when finished. */
+  var running:Array<(Float, Float) -> Bool> = [];
 
   /** Effects that ran (for logs and tests). */
   public var log:Array<String> = [];
@@ -122,6 +124,12 @@ class FxRuntime
     for (g in glitchShaders)
       g.setFloat('uTime', time);
     tweens.update(elapsed);
+    var i = running.length - 1;
+    while (i >= 0)
+    {
+      if (!running[i](songMs, elapsed)) running.splice(i, 1);
+      i--;
+    }
     for (f in project.effects)
     {
       if (f.enabled == false || fired.exists(f.id)) continue;
@@ -144,6 +152,7 @@ class FxRuntime
   public function reset():Void
   {
     tweens.clear();
+    running = [];
     for (s in sprites)
     {
       host.removeSprite(s);
@@ -236,6 +245,14 @@ class FxRuntime
     return s;
   }
 
+  /** Remove one effect sprite before the end of the song (finished effects). */
+  function untrack(s:FlxBasic):Void
+  {
+    if (!sprites.remove(s)) return;
+    host.removeSprite(s);
+    s.destroy();
+  }
+
   function layerCam(layer:String):FlxCamera
     return layer == 'below hud' ? host.gameCam() : host.topCam();
 
@@ -300,7 +317,16 @@ class FxRuntime
         var target = num(p, 'alpha', 1);
         var back = Reflect.field(p, 'fadeBack') != false;
         var hold = num(p, 'hold', 500) / 1000;
-        tweens.tween(s, {alpha: target}, Math.max(0.01, dur), {ease: ease(f.ease), onComplete: _ -> if (back) tweens.tween(s, {alpha: 0}, Math.max(0.01, dur), {startDelay: hold})});
+        switch (str(p, 'mode', 'out and back'))
+        {
+          case 'in': // from the colour to the scene
+            s.alpha = target;
+            tweens.tween(s, {alpha: 0}, Math.max(0.01, dur), {ease: ease(f.ease), onComplete: _ -> untrack(s)});
+          case 'out': // from the scene to the colour (stays; a Fade In brings the scene back)
+            tweens.tween(s, {alpha: target}, Math.max(0.01, dur), {ease: ease(f.ease)});
+          default:
+            tweens.tween(s, {alpha: target}, Math.max(0.01, dur), {ease: ease(f.ease), onComplete: _ -> if (back) tweens.tween(s, {alpha: 0}, Math.max(0.01, dur), {startDelay: hold})});
+        }
       case 'color':
         for (c in cams(str(p, 'camera', 'game')))
           if (GoldenSettings.shaderEffectsEnabled()) tweenColor(c, p, dur, ease(f.ease)) else colorFallback(c, p, dur, ease(f.ease));
@@ -347,6 +373,90 @@ class FxRuntime
         s.alpha = 0;
         tweens.tween(s, {alpha: strength}, Math.min(0.4, dur / 3), {ease: ease(f.ease)});
         tweens.tween(s, {alpha: 0}, Math.min(0.4, dur / 3), {startDelay: dur * 2 / 3});
+      case 'flicker':
+        var s = screenRect(FxModel.parseColor(Reflect.field(p, 'color'), 0), host.topCam());
+        s.alpha = 0;
+        var strength = num(p, 'strength', 0.75), step = 1 / Math.max(1, num(p, 'rate', 12));
+        var acc = 0.0, end = f.time + Math.max(50, f.duration);
+        if (!Preferences.flashingLights) strength *= 0.35;
+        running.push((songMs, el) ->
+        {
+          if (songMs >= end || songMs < f.time - 50)
+          {
+            untrack(s);
+            return false;
+          }
+          acc += el;
+          if (acc >= step)
+          {
+            acc = 0;
+            s.alpha = Math.random() < 0.45 ? strength * (0.6 + Math.random() * 0.4) : 0;
+          }
+          return true;
+        });
+      case 'pulse':
+        var s = screenRect(FxModel.parseColor(Reflect.field(p, 'color'), 0xFF2A2A), host.topCam());
+        s.alpha = 0;
+        s.blend = ADD;
+        var strength = num(p, 'strength', 0.45);
+        var end = f.time + Math.max(50, f.duration);
+        running.push((songMs, el) ->
+        {
+          if (songMs >= end || songMs < f.time - 50)
+          {
+            untrack(s);
+            return false;
+          }
+          var period = host.stepMs() * 4 / Math.max(0.25, num(p, 'perBeat', 1));
+          var ph = ((songMs - f.time) % period) / period;
+          s.alpha = strength * (1 - ph) * (1 - ph);
+          return true;
+        });
+      case 'glow':
+        var s = vignette(FxModel.parseColor(Reflect.field(p, 'color'), 0xFFD27F), num(p, 'size', 0.8), true);
+        s.blend = ADD;
+        s.alpha = 0;
+        var strength = num(p, 'strength', 0.5);
+        tweens.tween(s, {alpha: strength}, Math.min(0.4, dur / 3), {ease: ease(f.ease)});
+        tweens.tween(s, {alpha: 0}, Math.min(0.4, dur / 3), {startDelay: dur * 2 / 3, onComplete: _ -> untrack(s)});
+      case 'static':
+        if (staticFrames.length == 0) for (i in 0...3)
+        {
+          var b = new BitmapData(320, 180, false, 0);
+          b.noise(Std.int(Math.random() * 100000), 0, 255, 7, true);
+          staticFrames.push(b);
+        }
+        var s = new FlxSprite().loadGraphic(staticFrames[0], false, 0, 0, true);
+        s.setGraphicSize(FlxG.width, FlxG.height);
+        s.updateHitbox();
+        s.scrollFactor.set();
+        s.cameras = [host.topCam()];
+        s.alpha = 0;
+        host.addSprite(track(s));
+        var strength = num(p, 'strength', 0.35), step = 1 / Math.max(4, num(p, 'fps', 24));
+        var acc = 0.0, frame = 0, end = f.time + Math.max(50, f.duration);
+        running.push((songMs, el) ->
+        {
+          if (songMs >= end || songMs < f.time - 50)
+          {
+            untrack(s);
+            return false;
+          }
+          var k = Math.min(1, (songMs - f.time) / 150) * Math.min(1, (end - songMs) / 150);
+          s.alpha = strength * Math.max(0, k);
+          acc += el;
+          if (acc >= step)
+          {
+            acc = 0;
+            frame = (frame + 1) % staticFrames.length;
+            s.loadGraphic(staticFrames[frame], false, 0, 0, true);
+            s.setGraphicSize(FlxG.width, FlxG.height);
+            s.updateHitbox();
+          }
+          return true;
+        });
+      case 'particles':
+        particles(f, p);
       case 'bars':
         var h = Std.int(num(p, 'height', 90));
         var col = FxModel.parseColor(Reflect.field(p, 'color'), 0);
@@ -422,6 +532,136 @@ class FxRuntime
     }
   }
 
+  static var staticFrames:Array<BitmapData> = [];
+  static var particleBitmaps:Map<String, BitmapData> = [];
+
+  static function particleBitmap(kind:String):BitmapData
+  {
+    var b = particleBitmaps.get(kind);
+    if (b != null) return b;
+    var sh = new Shape();
+    var g = sh.graphics;
+    switch (kind)
+    {
+      case 'rain':
+        b = new BitmapData(4, 26, true, 0);
+        g.beginFill(0xFFFFFF, 0.45);
+        g.drawRect(0, 0, 4, 26);
+        g.endFill();
+        g.beginFill(0xFFFFFF, 1);
+        g.drawRect(1, 2, 2, 22);
+        g.endFill();
+      case 'smoke':
+        b = new BitmapData(64, 64, true, 0);
+        var m = new Matrix();
+        m.createGradientBox(64, 64);
+        g.beginGradientFill(RADIAL, [0xFFFFFF, 0xFFFFFF], [0.55, 0], [0, 255], m);
+        g.drawCircle(32, 32, 32);
+        g.endFill();
+      case 'snow':
+        b = new BitmapData(11, 11, true, 0);
+        g.beginFill(0xFFFFFF, 1);
+        g.drawCircle(5.5, 5.5, 5);
+        g.endFill();
+      case 'sparks':
+        b = new BitmapData(8, 8, true, 0);
+        g.beginFill(0xFFFFFF, 1);
+        g.drawCircle(4, 4, 3.6);
+        g.endFill();
+      default: // dust
+        b = new BitmapData(7, 7, true, 0);
+        g.beginFill(0xFFFFFF, 0.8);
+        g.drawCircle(3.5, 3.5, 3);
+        g.endFill();
+    }
+    b.draw(sh, null, null, null, null, true);
+    particleBitmaps.set(kind, b);
+    return b;
+  }
+
+  /** Rain, snow, sparks, smoke or dust: simple sprites moved every frame, faded in and out. */
+  function particles(f:Fx, p:Dynamic):Void
+  {
+    var kind = str(p, 'kind', 'dust');
+    var n = Std.int(Math.max(1, Math.min(400, num(p, 'amount', 60))));
+    var speed = num(p, 'speed', 1);
+    var col = FxModel.parseColor(Reflect.field(p, 'color'), 0xFFFFFF);
+    var alpha = num(p, 'alpha', 0.8);
+    var cam = layerCam(str(p, 'layer', 'above hud'));
+    var bmp = particleBitmap(kind);
+    var W = FlxG.width, H = FlxG.height;
+    var parts:Array<{s:FlxSprite, vx:Float, vy:Float, life:Float, ph:Float}> = [];
+    for (i in 0...n)
+    {
+      var s = new FlxSprite().loadGraphic(bmp);
+      s.color = col;
+      s.scrollFactor.set();
+      s.cameras = [cam];
+      s.alpha = 0;
+      var o = {s: s, vx: 0.0, vy: 0.0, life: 0.0, ph: Math.random() * 6.28};
+      switch (kind)
+      {
+        case 'rain':
+          s.setPosition(Math.random() * (W + 200) - 100, Math.random() * H);
+          o.vx = 140;
+          o.vy = 900 + Math.random() * 300;
+          s.angle = -8;
+        case 'snow':
+          s.setPosition(Math.random() * W, Math.random() * H);
+          o.vy = 40 + Math.random() * 50;
+          s.scale.set(0.6 + Math.random() * 0.8, 0.6 + Math.random() * 0.8);
+        case 'sparks':
+          // a burst from the lower middle of the screen, falling back with gravity
+          s.setPosition(W / 2 + (Math.random() - 0.5) * 200, H * 0.75);
+          var a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
+          var v = 300 + Math.random() * 500;
+          o.vx = Math.cos(a) * v;
+          o.vy = Math.sin(a) * v;
+        case 'smoke':
+          s.setPosition(Math.random() * W - 32, H * (0.55 + Math.random() * 0.5));
+          o.vx = (Math.random() - 0.5) * 20;
+          o.vy = -(20 + Math.random() * 30);
+          s.scale.set(1.5 + Math.random() * 2, 1.5 + Math.random() * 2);
+        default:
+          s.setPosition(Math.random() * W, Math.random() * H);
+          o.vx = (Math.random() - 0.5) * 30;
+          o.vy = -(5 + Math.random() * 20);
+      }
+      parts.push(o);
+      host.addSprite(track(s));
+    }
+    var end = f.time + Math.max(100, f.duration);
+    running.push((songMs, el) ->
+    {
+      if (songMs >= end || songMs < f.time - 50)
+      {
+        for (o in parts)
+          untrack(o.s);
+        return false;
+      }
+      var k = Math.min(1, (songMs - f.time) / 300) * Math.min(1, (end - songMs) / 400);
+      for (o in parts)
+      {
+        var s = o.s;
+        o.ph += el;
+        if (kind == 'sparks') o.vy += 900 * el; // gravity
+        var wob = kind == 'snow' ? Math.sin(o.ph * 1.6) * 25 : (kind == 'dust' ? Math.sin(o.ph) * 8 : 0);
+        s.x += (o.vx + wob) * speed * el;
+        s.y += o.vy * speed * el;
+        // wrap around the screen (sparks fall away)
+        if (kind != 'sparks')
+        {
+          if (s.y > H + 20) s.y = -20;
+          if (s.y < -80) s.y = H + 10;
+          if (s.x > W + 100) s.x = -60;
+          if (s.x < -100) s.x = W + 40;
+        }
+        s.alpha = alpha * Math.max(0, k) * (kind == 'sparks' ? Math.max(0, 1 - (songMs - f.time) / Math.max(1, end - f.time)) : 1);
+      }
+      return true;
+    });
+  }
+
   function screenRect(col:Int, cam:FlxCamera, ?w:Int, ?h:Int):FlxSprite
   {
     var s = new FlxSprite().makeGraphic(w ?? FlxG.width + 200, h ?? FlxG.height + 200, FlxColor.WHITE);
@@ -437,14 +677,16 @@ class FxRuntime
     return s;
   }
 
-  function vignette(col:Int, size:Float):FlxSprite
+  function vignette(col:Int, size:Float, inverted:Bool = false):FlxSprite
   {
     var w = 640, h = 360;
     var bmp = new BitmapData(w, h, true, 0);
     var sh = new Shape();
     var m = new Matrix();
     m.createGradientBox(w * (1 + size), h * (1 + size), 0, -w * size / 2, -h * size / 2);
-    sh.graphics.beginGradientFill(RADIAL, [col, col, col], [0, 0, 1], [0, Std.int(140 * size), 255], m);
+    if (inverted) sh.graphics.beginGradientFill(RADIAL, [col, col, col], [1, 0.5, 0], [0, Std.int(110 * size), 255], m);
+    else
+      sh.graphics.beginGradientFill(RADIAL, [col, col, col], [0, 0, 1], [0, Std.int(140 * size), 255], m);
     sh.graphics.drawRect(0, 0, w, h);
     bmp.draw(sh);
     var s = new FlxSprite().loadGraphic(bmp);

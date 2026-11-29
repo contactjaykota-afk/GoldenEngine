@@ -37,6 +37,22 @@ class FxIcons
     'Scripts' => 'lua', 'Player notes' => 'notes', 'Opponent notes' => 'notes', 'Chart events' => 'event'
   ];
 
+  /** Effects library: category colours and an icon per effect. */
+  public static final CATEGORY_COLORS:Map<String, Int> = [
+    'Camera Effects' => 0xFF5CA8FF, 'Screen Effects' => 0xFFB07CFF, 'Lighting Effects' => 0xFFFFB347, 'Visual Effects' => 0xFF6FD47A,
+    'Transition Effects' => 0xFFFF6B9A
+  ];
+
+  public static final LIBRARY_GLYPHS:Map<String, String> = [
+    'Camera Shake' => 'shake', 'Camera Zoom' => 'zoom', 'Camera Bounce' => 'bop', 'Camera Rotation' => 'rotate', 'Camera Tilt' => 'rotate',
+    'Camera Focus' => 'focus', 'Camera Movement' => 'drift', 'Screen Flash' => 'flash', 'Screen Fade' => 'fade', 'Vignette' => 'vignette',
+    'Darkness' => 'moon', 'Blur' => 'blur', 'Chromatic Aberration' => 'glitch', 'Color Grading' => 'color', 'Glitch' => 'glitch',
+    'Red Lighting' => 'bulb', 'Blue Lighting' => 'bulb', 'Spotlight' => 'vignette', 'Flickering Lights' => 'bulb', 'Light Pulses' => 'bop',
+    'Screen Glow' => 'sun', 'Particles' => 'blur', 'Smoke' => 'smoke', 'Sparks' => 'jumpscare', 'Rain' => 'rain', 'Snow' => 'snow',
+    'Distortion' => 'mosaic', 'Static' => 'noise', 'VHS Effect' => 'glitch', 'Fade In' => 'transition', 'Fade Out' => 'transition',
+    'Crossfade' => 'transition', 'Glitch Transition' => 'glitch', 'Flash Transition' => 'flash', 'Blackout Transition' => 'moon'
+  ];
+
   public static function trackColor(track:String):Int
     return TRACK_COLORS.get(track) ?? 0xFFC9A040;
 
@@ -110,7 +126,16 @@ class FxIcons
   {
     return switch (kind)
     {
-      case 'fx': type ?? 'event';
+      case 'fx': switch (type)
+        {
+          case 'flicker': 'bulb';
+          case 'pulse': 'bop';
+          case 'glow': 'sun';
+          case 'particles': 'snow';
+          case 'static': 'noise';
+          case null: 'event';
+          default: type;
+        }
       case 'preset' | 'mypreset': 'preset';
       case 'grade': 'color';
       case 'textstyle': 'text';
@@ -412,6 +437,74 @@ class FxIcons
         for (p in pts)
           g.lineTo(p.x, p.y);
         g.endFill();
+      case 'rain': // slanted streaks
+        line(1.4);
+        for (i in 0...4)
+        {
+          g.moveTo(3 + i * 3.5, 2 + (i % 2) * 3);
+          g.lineTo(1 + i * 3.5, 8 + (i % 2) * 3);
+          g.moveTo(4 + i * 3.5, 9 + (i % 2) * 2);
+          g.lineTo(2.5 + i * 3.5, 14);
+        }
+      case 'snow': // snowflake
+        line(1.5);
+        for (i in 0...3)
+        {
+          var a = i * Math.PI / 3;
+          g.moveTo(8 + Math.cos(a) * 6.5, 8 + Math.sin(a) * 6.5);
+          g.lineTo(8 - Math.cos(a) * 6.5, 8 - Math.sin(a) * 6.5);
+        }
+      case 'smoke': // puffs
+        fill();
+        g.drawCircle(5, 10, 3.5);
+        g.drawCircle(9, 8, 4);
+        g.drawCircle(11.5, 11, 3);
+        g.drawCircle(7, 4.5, 2.5);
+        g.endFill();
+      case 'bulb': // light bulb
+        fill();
+        g.drawCircle(8, 6.5, 5);
+        g.drawRect(5.5, 10, 5, 3);
+        g.drawRect(6.5, 13.5, 3, 1.5);
+        g.endFill();
+      case 'sun': // glow: circle with rays
+        fill();
+        g.drawCircle(8, 8, 3.5);
+        g.endFill();
+        line(1.4);
+        for (i in 0...8)
+        {
+          var a = i * Math.PI / 4;
+          g.moveTo(8 + Math.cos(a) * 5.2, 8 + Math.sin(a) * 5.2);
+          g.lineTo(8 + Math.cos(a) * 7.4, 8 + Math.sin(a) * 7.4);
+        }
+      case 'moon': // darkness: crescent
+        fill();
+        g.moveTo(10, 1.5);
+        g.curveTo(1, 1.5, 1, 8);
+        g.curveTo(1, 14.5, 10, 14.5);
+        g.curveTo(5, 12, 5, 8);
+        g.curveTo(5, 4, 10, 1.5);
+        g.endFill();
+      case 'noise': // TV static
+        fill();
+        var seeds = [3, 7, 1, 12, 5, 9, 14, 2, 11, 6, 0, 13, 8, 4, 10, 15];
+        for (i in 0...16)
+          g.drawRect((seeds[i] % 4) * 3.6 + 1 + (i % 4) * 0.2, Std.int(i / 4) * 3.6 + 1, 2.4 + (i % 3) * 0.6, 2.4);
+        g.endFill();
+      case 'transition': // a split screen sliding
+        fill();
+        g.moveTo(1, 2);
+        g.lineTo(9, 2);
+        g.lineTo(6, 14);
+        g.lineTo(1, 14);
+        g.endFill();
+        line(1.4);
+        g.moveTo(10.5, 2);
+        g.lineTo(15, 2);
+        g.lineTo(15, 14);
+        g.lineTo(7.5, 14);
+        g.lineTo(10.5, 2);
       default: // dot
         fill();
         g.drawCircle(8, 8, 4);

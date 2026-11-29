@@ -55,7 +55,13 @@ class PreviewFxHost implements FxHost
   }
 
   public function addSprite(b:FlxBasic):Void
+  {
+    // Effects on the HUD / top cameras are screen-fixed in gameplay (scroll factor 0). The preview frames the
+    // game screen by scrolling those cameras, so here they follow the camera (same place on the game screen).
+    var sp = Std.downcast(b, FlxSprite);
+    if (sp != null && sp.cameras != null && (sp.cameras.contains(s.camPreviewHUD) || sp.cameras.contains(s.camPreviewTop))) sp.scrollFactor.set(1, 1);
     s.add(b);
+  }
 
   public function removeSprite(b:FlxBasic):Void
   {
@@ -132,6 +138,10 @@ class EventSystemState extends GoldenEditorState
   public var playhead:Float = 0;
   var playing:Bool = false;
   var music:Null<FunkinSound> = null;
+  var vocals:Null<funkin.audio.VoicesGroup> = null;
+  /** Gameplay HUD of the preview: FNF strumlines with the song's notes, autoplay bot, health bar, score. */
+  public var gameplay:Null<PreviewGameplay> = null;
+  var curDiff:Null<funkin.play.song.Song.SongDifficulty> = null;
   var pps:Float = 80; // timeline pixels per second
   var scrollMs:Float = 0;
   var snap:String = 'beat';
@@ -240,7 +250,7 @@ class EventSystemState extends GoldenEditorState
   override function shortcutHelp():Array<String>
     return [
       'Space play / pause   Left / Right step   Home start',
-      'S split   Ctrl+D duplicate   Delete remove   F fit preview'
+      'S split   Ctrl+D duplicate   Ctrl+C / Ctrl+V copy / paste   Delete remove   F fit preview'
     ];
 
   // (the keys are listed on the inspector's start page; the preview stays clear)
@@ -261,9 +271,12 @@ class EventSystemState extends GoldenEditorState
     layoutPreviewRect();
     // The world camera shows the stage scaled into the preview monitor; HUD/top cameras too.
     camWorld.bgColor = 0xFF000000;
-    camPreviewHUD = new FlxCamera(0, 0, 10, 10, 1);
+    // All preview cameras cover the whole window: zoom and scroll put the game into the preview monitor and
+    // the panels around it cover the rest. (Flixel cameras smaller than the window with a zoom below 1 do not
+    // render correctly here; the old preview showed only the middle of the stage because of it.)
+    camPreviewHUD = new FlxCamera(0, 0, FlxG.width, FlxG.height, 1);
     camPreviewHUD.bgColor = 0;
-    camPreviewTop = new FlxCamera(0, 0, 10, 10, 1);
+    camPreviewTop = new FlxCamera(0, 0, FlxG.width, FlxG.height, 1);
     camPreviewTop.bgColor = 0;
     FlxG.cameras.remove(camUI, false);
     FlxG.cameras.add(camPreviewHUD, false);
@@ -303,6 +316,7 @@ class EventSystemState extends GoldenEditorState
     browser.look = itemLook;
     browser.onSelect = it -> addFromBrowser(it, playhead, null);
     browser.onDragOut = onBrowserDrop;
+    browser.onHover = onBrowserHover;
     browser.collapse('Color grades');
     browser.collapse('Text styles');
     inspector = ui(new Inspector(FlxG.width - rightW + 4, GoldenEditorState.TOP + 4, rightW - 8, tlTop() - GoldenEditorState.TOP - 10));
@@ -320,8 +334,8 @@ class EventSystemState extends GoldenEditorState
     tlTime = ui(EditorUI.text(0, 0, 220, '', 16, EditorUI.TEXT));
     tlInfo = ui(EditorUI.text(0, 0, 150, '', 11, EditorUI.MUTED));
     tbGame = ui(new EButton(0, 0, 92, 24, 'Game view', fitPreview, 'Frame the preview like the game camera (F)'));
-    tbZoomOut = ui(new EButton(0, 0, 26, 24, '-', () -> camWorld.zoom = Math.max(0.1, camWorld.zoom / 1.2), 'Zoom the preview out (wheel)'));
-    tbZoomIn = ui(new EButton(0, 0, 26, 24, '+', () -> camWorld.zoom = Math.min(8, camWorld.zoom * 1.2), 'Zoom the preview in (wheel)'));
+    tbZoomOut = ui(new EButton(0, 0, 26, 24, '-', () -> previewZoomTo(camWorld.zoom / 1.2), 'Zoom the preview out (wheel)'));
+    tbZoomIn = ui(new EButton(0, 0, 26, 24, '+', () -> previewZoomTo(camWorld.zoom * 1.2), 'Zoom the preview in (wheel)'));
 
     // ---- timeline: toolbar, splitter, bitmap (ruler, track headers, clips, scrollbars), playhead ----
     tlPanel = ui(EditorUI.rect(0, 0, FlxG.width, 10, 0xFF0F0B15));
@@ -410,8 +424,12 @@ class EventSystemState extends GoldenEditorState
     if (stage == null) return;
     var bfp = stage.getBoyfriend(), dad = stage.getDad();
     if (bfp != null && dad != null)
-      camWorld.focusOn(new flixel.math.FlxPoint((bfp.cameraFocusPoint.x + dad.cameraFocusPoint.x) / 2, (bfp.cameraFocusPoint.y + dad.cameraFocusPoint.y) / 2));
-    camWorld.zoom = previewBase() * stage.camZoom;
+    {
+      camWorld.zoom = previewBase() * stage.camZoom;
+      previewFocus((bfp.cameraFocusPoint.x + dad.cameraFocusPoint.x) / 2, (bfp.cameraFocusPoint.y + dad.cameraFocusPoint.y) / 2);
+    }
+    else
+      previewZoomTo(previewBase() * stage.camZoom);
     trace('[GOLDEN EDITOR] Event System: preview fit to the game view');
   }
 
@@ -489,6 +507,18 @@ class EventSystemState extends GoldenEditorState
       songLength = Math.max(songLength, n.t + (n.l ?? 0.0));
     songLength = cutsceneMode ? cutLength : Math.max(songLength + 4000, 30000);
     buildPreview(d?.characters?.player ?? 'bf', d?.characters?.opponent ?? 'dad', d?.characters?.girlfriend ?? 'gf', d?.stage ?? 'mainStage');
+    curDiff = d;
+    buildGameplay(d);
+    // the whole song: as long as its instrumental (or its last note)
+    if (!cutsceneMode)
+    {
+      var inst = FunkinSound.load(Paths.inst(id), 1.0, false, false, false, false, null, null, true);
+      if (inst != null)
+      {
+        songLength = Math.max(songLength - 4000, inst.length + 500);
+        music = inst;
+      }
+    }
     if (runtime != null) runtime.reset();
     runtime = new FxRuntime(fx, host);
     playhead = 0;
@@ -499,6 +529,38 @@ class EventSystemState extends GoldenEditorState
     rebuildBrowser();
     inspectorDirty = tlDirty = true;
     trace('[GOLDEN EDITOR] Event System: loaded "$id" ($diff): ${notes().length} notes, ${events().length} chart events, ${fx.effects.length} effects, ${Math.round(bpm)} BPM');
+  }
+
+  /** (Re)build the gameplay HUD for the loaded chart: strumlines, notes, icons, health bar colours. */
+  function buildGameplay(d:Null<funkin.play.song.Song.SongDifficulty>):Void
+  {
+    if (gameplay != null)
+    {
+      remove(gameplay, true);
+      gameplay.destroy();
+      gameplay = null;
+    }
+    if (cutsceneMode) return; // a cutscene has no notes
+    var style = funkin.data.notestyle.NoteStyleRegistry.instance.fetchEntry(d?.noteStyle ?? '') ?? funkin.data.notestyle.NoteStyleRegistry.instance.fetchDefault();
+    var speed:Float = d?.scrollSpeed ?? 1.0;
+    try
+    {
+      var ss:Dynamic = chart != null ? Reflect.field(chart.scrollSpeed, difficulty) : null;
+      if (ss != null) speed = ss;
+    }
+    catch (_) {}
+    gameplay = new PreviewGameplay(camPreviewHUD, style, speed);
+    gameplay.setNotes(notes());
+    var bf = chars.get('bf'), dad = chars.get('dad');
+    var pId = d?.characters?.player ?? 'bf', oId = d?.characters?.opponent ?? 'dad';
+    gameplay.setCharacters(bf != null ? @:privateAccess bf._data?.healthIcon : null, dad != null ? @:privateAccess dad._data?.healthIcon : null,
+      golden.editor.CharacterEditorState.healthColor(pId, Constants.COLOR_HEALTH_BAR_GREEN), golden.editor.CharacterEditorState.healthColor(oId, Constants.COLOR_HEALTH_BAR_RED));
+    // insert the HUD under the effect sprites (they are added later on the same cameras)
+    insert(members.indexOf(stage) + 1, gameplay);
+    prevPlayerStrums = gameplay.player;
+    prevOpponentStrums = gameplay.opponent;
+    gameplay.setTime(playhead);
+    trace('[GOLDEN EDITOR] Event System: gameplay preview ready (${notes().length} notes, note style ${style.id}, scroll speed $speed)');
   }
 
   function notes():Array<Dynamic>
@@ -533,8 +595,12 @@ class EventSystemState extends GoldenEditorState
         var bfp = stage.getBoyfriend();
         var dad = stage.getDad();
         if (bfp != null && dad != null)
-          camWorld.focusOn(new flixel.math.FlxPoint((bfp.cameraFocusPoint.x + dad.cameraFocusPoint.x) / 2, (bfp.cameraFocusPoint.y + dad.cameraFocusPoint.y) / 2));
-        camWorld.zoom = previewBase() * stage.camZoom;
+        {
+          camWorld.zoom = previewBase() * stage.camZoom;
+          previewFocus((bfp.cameraFocusPoint.x + dad.cameraFocusPoint.x) / 2, (bfp.cameraFocusPoint.y + dad.cameraFocusPoint.y) / 2);
+        }
+        else
+          previewZoomTo(previewBase() * stage.camZoom);
       }
     }
     catch (e:Dynamic)
@@ -542,12 +608,7 @@ class EventSystemState extends GoldenEditorState
       notify('Stage preview failed ($e); effects still preview on the cameras.', 0xFFFFB347);
       trace('[GOLDEN EDITOR] Event System preview: $e');
     }
-    // strum receptors (static) so the note-layout effect can be previewed
-    if (prevPlayerStrums == null)
-    {
-      prevPlayerStrums = makeStrums(FlxG.width / 2 + 50);
-      prevOpponentStrums = makeStrums(50);
-    }
+    // the gameplay HUD (real strumlines, notes, bot, health bar, score) is built by loadSong
   }
 
   /** Extra characters / props of the song shown in the preview (same code as gameplay). */
@@ -590,23 +651,6 @@ class EventSystemState extends GoldenEditorState
     chars = [];
   }
 
-  function makeStrums(x:Float):FlxSpriteGroup
-  {
-    var g = new FlxSpriteGroup(x, 48);
-    var cols = [0xFFC24B99, 0xFF00FFFF, 0xFF12FA05, 0xFFF9393F];
-    for (i in 0...4)
-    {
-      var s = new FlxSprite(i * 112, 0).makeGraphic(96, 96, FlxColor.WHITE);
-      s.color = cols[i];
-      s.alpha = 0.55;
-      g.add(s);
-    }
-    g.scrollFactor.set();
-    g.cameras = [camPreviewHUD];
-    add(g);
-    return g;
-  }
-
   public function characterFor(target:String):Null<FlxSprite>
   {
     return switch (target)
@@ -628,10 +672,12 @@ class EventSystemState extends GoldenEditorState
         var tx:Float = c != null ? c.cameraFocusPoint.x + v.x : v.x;
         var ty:Float = c != null ? c.cameraFocusPoint.y + v.y : v.y;
         var dur = Math.max(0.01, (v.duration ?? 4.0) * stepMs() / 1000);
-        FlxTween.tween(camWorld.scroll, {x: tx - camWorld.width / 2, y: ty - camWorld.height / 2}, dur, {ease: FlxEase.quadOut});
+        var z = camWorld.zoom;
+        FlxTween.tween(camWorld.scroll, {x: tx - (pvX + pvW / 2 + FlxG.width / 2 * (z - 1)) / z, y: ty - (pvY + pvH / 2 + FlxG.height / 2 * (z - 1)) / z}, dur, {ease: FlxEase.quadOut});
       case 'ZoomCamera':
         var base = previewBase();
-        FlxTween.tween(camWorld, {zoom: base * (v.zoom ?? 1.0)}, Math.max(0.01, (v.duration ?? 4.0) * stepMs() / 1000), {ease: FlxEase.quadOut});
+        var stageZoom = stage != null ? stage.camZoom : 1.0;
+        FlxTween.num(camWorld.zoom, base * stageZoom * (v.zoom ?? 1.0), Math.max(0.01, (v.duration ?? 4.0) * stepMs() / 1000), {ease: FlxEase.quadOut}, z -> previewZoomTo(z));
       case 'PlayAnimation':
         var c:Null<BaseCharacter> = cast characterFor(v.target);
         if (c != null) c.playAnimation(v.anim, v.force == true);
@@ -642,7 +688,7 @@ class EventSystemState extends GoldenEditorState
 
   // ---- browser -----------------------------------------------------------------------------------
 
-  static final TABS:Array<String> = ['All', 'Camera', 'Screen FX', 'Text & Images', 'Characters', 'Stage Objects', 'Audio & Scripts', 'Presets'];
+  static final TABS:Array<String> = ['All', 'Camera', 'Effects', 'Text & Images', 'Characters', 'Stage Objects', 'Audio & Scripts', 'Presets'];
   static final TAB_SHORT:Array<String> = ['All', 'Camera', 'Effects', 'Text', 'Characters', 'Stage', 'Audio', 'Presets'];
   static final TAB_ICONS:Array<String> = ['preset', 'focus', 'flash', 'text', 'anim', 'propMove', 'sound', 'preset'];
   static final TAB_COLORS:Array<Int> = [0xFFF5C542, 0xFF5CA8FF, 0xFFB07CFF, 0xFFF5C542, 0xFFFF6B9A, 0xFF4FD1C5, 0xFF4ADE80, 0xFFF5C542];
@@ -673,6 +719,11 @@ class EventSystemState extends GoldenEditorState
       case 'script' | 'newlua' | 'haxe' | 'newhaxe' | 'scripteditor': 0xFF9C9CB4;
       default: 0xFFF5C542;
     }
+    if (kind == 'lib')
+    {
+      var e = FxModel.LIBRARY[d.index];
+      return {glyph: FxIcons.LIBRARY_GLYPHS.get(e.name) ?? FxIcons.forItem('fx', e.type), color: FxIcons.CATEGORY_COLORS.get(e.category) ?? 0xFFB07CFF};
+    }
     return {glyph: FxIcons.forItem(kind, d?.type), color: color};
   }
 
@@ -680,8 +731,9 @@ class EventSystemState extends GoldenEditorState
   {
     return switch (folder)
     {
+      case 'Camera Effects' | 'Screen Effects' | 'Lighting Effects' | 'Visual Effects' | 'Transition Effects': 'Effects';
       case 'Effects/Camera movement': 'Camera';
-      case 'Effects/Screen effects' | 'Color grades': 'Screen FX';
+      case 'Effects/Screen effects' | 'Effects/Lighting' | 'Effects/Visual' | 'Color grades': 'Effects';
       case 'Effects/Images & text' | 'Text styles': 'Text & Images';
       case 'Effects/Characters & gameplay' | 'Characters & stage': 'Characters';
       case 'Effects/Stage objects' | 'Stage objects': 'Stage Objects';
@@ -697,6 +749,12 @@ class EventSystemState extends GoldenEditorState
     {
       items.push({folder: 'Characters & stage', label: 'Add extra character', data: {kind: 'addchar'}});
       items.push({folder: 'Stage objects', label: 'Add stage prop (image)', data: {kind: 'addprop'}});
+    }
+    // the effects library first (Effects tab), then every single effect type
+    for (i in 0...FxModel.LIBRARY.length)
+    {
+      var e = FxModel.LIBRARY[i];
+      items.push({folder: e.category, label: e.name, data: {kind: 'lib', index: i}});
     }
     for (t in FxModel.CATALOG)
       items.push({folder: 'Effects/' + t.category, label: t.title, data: {kind: 'fx', type: t.type}});
@@ -791,6 +849,9 @@ class EventSystemState extends GoldenEditorState
         return;
       case 'mypreset':
         added = customPreset(d.name, at);
+      case 'lib':
+        var f = FxModel.fromLibrary(d.index, at);
+        if (f != null) added.push(f);
       case 'scripteditor':
         openScriptEditor();
         return;
@@ -799,18 +860,7 @@ class EventSystemState extends GoldenEditorState
     // Shift+click: preview without adding.
     if (FlxG.keys.pressed.SHIFT)
     {
-      var one = FxModel.emptyProject(songId);
-      var t0 = added[0].time;
-      for (f in added)
-      {
-        var c = FxModel.clone(f);
-        c.time -= t0;
-        one.effects.push(c);
-      }
-      var r = new FxRuntime(one, host);
-      previewRuntimes.push(r);
-      previewClock.set(r, 0);
-      trace('[GOLDEN EDITOR] Event System: previewing ${it.label} (not added)');
+      previewEffects(added, it.label);
       notify('Previewing ${it.label} (Shift+click previews, click adds).');
       return;
     }
@@ -831,6 +881,47 @@ class EventSystemState extends GoldenEditorState
     inspectorDirty = tlDirty = true;
     trace('[GOLDEN EDITOR] Event System: added ${added.map(f -> f.type).join("+")} at ${Math.round(at)} ms');
     notify('Added ${it.label} at ${FxModel.fmtTime(at)}');
+  }
+
+  /** Play effects once in the preview monitor without adding them (library hover, Shift+click). */
+  function previewEffects(list:Array<Fx>, label:String):Void
+  {
+    // one preview at a time: the previous one is cleared
+    for (r in previewRuntimes)
+      r.reset();
+    previewRuntimes = [];
+    previewClock = [];
+    var one = FxModel.emptyProject(songId);
+    var t0 = list[0].time;
+    for (f in list)
+    {
+      var c = FxModel.clone(f);
+      c.time -= t0;
+      one.effects.push(c);
+    }
+    var r = new FxRuntime(one, host);
+    previewRuntimes.push(r);
+    previewClock.set(r, 0);
+    trace('[GOLDEN EDITOR] Event System: previewing $label (not added)');
+  }
+
+  /** Hovering a library tile: its description and duration, then a short live preview in the monitor. */
+  function onBrowserHover(it:Null<BrowserItem>):Void
+  {
+    if (it == null) return;
+    var d:Dynamic = it.data;
+    if (d?.kind == 'lib')
+    {
+      var e = FxModel.LIBRARY[d.index];
+      var f = FxModel.fromLibrary(d.index, 0);
+      setStatus('${e.name} (${e.category}): ${e.description}  ' + (f.duration > 0 ? '${Math.round(f.duration)} ms' : 'instant') + '. Click = add at the playhead, drag = drop on the timeline.');
+      previewEffects([f], e.name);
+    }
+    else if (d?.kind == 'fx')
+    {
+      var ti = FxModel.typeInfo(d.type);
+      if (ti != null) setStatus('${ti.title}: ${ti.description}');
+    }
   }
 
   function newLuaScript():Void
@@ -977,6 +1068,7 @@ class EventSystemState extends GoldenEditorState
     selFx = null;
     selNotes = [];
     selEvent = null;
+    if (gameplay != null) gameplay.setNotes(notes()); // undo / redo of note edits
     inspectorDirty = tlDirty = true;
   }
 
@@ -1020,6 +1112,7 @@ class EventSystemState extends GoldenEditorState
     super.changed(what);
     tlDirty = true;
     inspector.refresh();
+    if (gameplay != null) gameplay.setNotes(notes()); // note edits show in the gameplay preview at once
   }
 
   function resetOriginal():Void
@@ -1082,6 +1175,7 @@ class EventSystemState extends GoldenEditorState
     {
       playing = false;
       music?.pause();
+      vocals?.pause();
       notify('Paused at ${FxModel.fmtTime(playhead)}');
       return;
     }
@@ -1097,6 +1191,18 @@ class EventSystemState extends GoldenEditorState
     }
     music.time = playhead;
     music.play();
+    if (vocals == null && curDiff != null)
+    {
+      try
+        vocals = curDiff.buildVocals()
+      catch (e:Dynamic)
+        trace('[GOLDEN EDITOR] Event System: no vocals ($e)');
+    }
+    if (vocals != null)
+    {
+      vocals.time = playhead;
+      vocals.play();
+    }
     playing = true;
     runtime.reset();
     runtime.skipTo(playhead);
@@ -1116,13 +1222,23 @@ class EventSystemState extends GoldenEditorState
       music.destroy();
       music = null;
     }
+    if (vocals != null)
+    {
+      vocals.stop();
+      vocals.destroy();
+      vocals = null;
+    }
     if (runtime != null) runtime.reset();
   }
 
   function setPlayhead(ms:Float):Void
   {
     playhead = Math.max(0, Math.min(songLength, ms));
-    if (music != null && playing) music.time = playhead;
+    if (music != null && playing)
+    {
+      music.time = playhead;
+      if (vocals != null) vocals.time = playhead;
+    }
     else
     {
       runtime.reset();
@@ -1706,16 +1822,38 @@ class EventSystemState extends GoldenEditorState
   /** Put the preview cameras on the monitor; `zoomScale` keeps the user's zoom relative to the fit. */
   function applyPreviewCameras(zoomScale:Float):Void
   {
-    var z = previewBase();
-    camWorld.setPosition(pvX, pvY);
-    camWorld.setSize(Std.int(pvW), Std.int(pvH));
+    var centre = monitorWorldCentre();
+    var s = previewBase();
     camWorld.zoom = camWorld.zoom * zoomScale;
+    previewFocus(centre.x, centre.y);
+    // HUD / top: the 1280x720 game screen fills the monitor exactly
     for (c in [camPreviewHUD, camPreviewTop])
     {
-      c.setPosition(pvX, pvY);
-      c.setSize(Std.int(pvW), Std.int(pvH));
-      c.zoom = z;
+      c.zoom = s;
+      c.scroll.set((FlxG.width / 2 * (1 - s) - pvX) / s, (FlxG.height / 2 * (1 - s) - pvY) / s);
     }
+  }
+
+  /** Scroll the stage camera so that world point (cx, cy) is in the middle of the preview monitor. */
+  public function previewFocus(cx:Float, cy:Float):Void
+  {
+    var z = camWorld.zoom;
+    camWorld.scroll.set(cx - (pvX + pvW / 2 + FlxG.width / 2 * (z - 1)) / z, cy - (pvY + pvH / 2 + FlxG.height / 2 * (z - 1)) / z);
+  }
+
+  /** World point in the middle of the preview monitor. */
+  function monitorWorldCentre():{x:Float, y:Float}
+  {
+    var z = camWorld.zoom;
+    return {x: camWorld.scroll.x + (pvX + pvW / 2 + FlxG.width / 2 * (z - 1)) / z, y: camWorld.scroll.y + (pvY + pvH / 2 + FlxG.height / 2 * (z - 1)) / z};
+  }
+
+  /** Zoom the stage camera around the middle of the monitor. */
+  public function previewZoomTo(z:Float):Void
+  {
+    var c = monitorWorldCentre();
+    camWorld.zoom = Math.max(0.05, Math.min(8, z));
+    previewFocus(c.x, c.y);
   }
 
   /** Place every panel for the current timeline height (also after dragging the splitter). */
@@ -1727,7 +1865,7 @@ class EventSystemState extends GoldenEditorState
     else
     {
       applyPreviewCameras(1);
-      camWorld.zoom = previewBase();
+      previewZoomTo(previewBase());
     }
     var top = tlTop();
     var panelH = top - GoldenEditorState.TOP;
@@ -2694,11 +2832,49 @@ class EventSystemState extends GoldenEditorState
     }
   }
 
+  /** Clipboard for effect clips (Ctrl+C / Ctrl+V; pasted at the playhead, keeps its settings). */
+  static var clipboard:Null<Fx> = null;
+
+  function copySelection():Void
+  {
+    if (selFx == null)
+    {
+      notify('Select an effect on the timeline to copy it.');
+      return;
+    }
+    clipboard = FxModel.clone(selFx);
+    trace('[GOLDEN EDITOR] Event System: copied ${selFx.type}');
+    notify('Copied ${FxModel.typeInfo(selFx.type)?.title ?? selFx.type} (Ctrl+V pastes at the playhead)');
+  }
+
+  function pasteAtPlayhead():Void
+  {
+    if (clipboard == null)
+    {
+      notify('Nothing copied yet (Ctrl+C copies the selected effect).');
+      return;
+    }
+    if (trackInfo(clipboard.track).locked) return lockedMsg(clipboard.track);
+    var c = FxModel.clone(clipboard);
+    c.id = FxModel.newId();
+    c.time = snapTime(playhead);
+    fx.effects.push(c);
+    FxModel.sortEffects(fx);
+    selFx = c;
+    selNotes = [];
+    selEvent = null;
+    changed();
+    inspectorDirty = tlDirty = true;
+    trace('[GOLDEN EDITOR] Event System: pasted ${c.type} at ${Math.round(c.time)} ms');
+  }
+
   override function editorKeys():Void
   {
     var ctrl = FlxG.keys.pressed.CONTROL;
     if (FlxG.keys.justPressed.SPACE) togglePlay();
     if (ctrl && FlxG.keys.justPressed.D) duplicateSelection();
+    if (ctrl && FlxG.keys.justPressed.C) copySelection();
+    if (ctrl && FlxG.keys.justPressed.V) pasteAtPlayhead();
     if (FlxG.keys.justPressed.DELETE) deleteSelection();
     if (!ctrl && FlxG.keys.justPressed.LEFT) setPlayhead(playhead - stepMs());
     if (!ctrl && FlxG.keys.justPressed.RIGHT) setPlayhead(playhead + stepMs());
@@ -2745,6 +2921,7 @@ class EventSystemState extends GoldenEditorState
     else if (playing && music != null)
     {
       playhead = music.time;
+      if (vocals != null && Math.abs(vocals.time - music.time) > 40) vocals.time = music.time; // keep the voices in sync
       runtime.update(playhead, elapsed);
       // characters: dance on beats, sing on notes (a quick in-editor bot)
       var beat = Math.floor(playhead / beatMs());
@@ -2768,6 +2945,7 @@ class EventSystemState extends GoldenEditorState
     }
     else if (runtime != null) runtime.update(playhead, elapsed);
     if (extras != null) extras.update(playhead);
+    if (gameplay != null) gameplay.setTime(playhead);
     for (r in previewRuntimes)
     {
       var t = (previewClock.get(r) ?? 1.0) + elapsed * 1000;

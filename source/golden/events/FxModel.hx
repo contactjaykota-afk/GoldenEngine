@@ -119,7 +119,10 @@ class FxModel
     {type: 'flash', title: 'Screen Flash', category: 'Screen effects', track: 'Screen Effects', description: 'Flash the screen (respects the reduced-flashing option).', duration: 500,
       params: [c('color', '#FFFFFF'), n('alpha', 1, 0, 1, 0.05), ch('camera', 'hud', CAMS)]},
     {type: 'fade', title: 'Screen Fade', category: 'Screen effects', track: 'Screen Effects', description: 'Fade to a colour (and optionally back).', duration: 1000,
-      params: [c('color', '#000000'), n('alpha', 1, 0, 1, 0.05), b('fadeBack', true), n('hold', 500, 0, 20000, 50)]},
+      params: [
+        c('color', '#000000'), n('alpha', 1, 0, 1, 0.05), b('fadeBack', true), n('hold', 500, 0, 20000, 50),
+        ch('mode', 'out and back', ['out and back', 'in', 'out'])
+      ]},
     {type: 'color', title: 'Color Adjust / Grading', category: 'Screen effects', track: 'Screen Effects', description: 'Brightness, contrast, saturation, hue, temperature, tint, sepia, invert (tweened).', duration: 1000,
       params: [
         n('brightness', 0, -1, 1, 0.05), n('contrast', 0, -1, 1, 0.05), n('saturation', 0, -1, 1, 0.05), n('hue', 0, -180, 180, 5), n('exposure', 0, -2, 2, 0.1),
@@ -136,6 +139,20 @@ class FxModel
       params: [n('rgbSplit', 4, 0, 30, 0.5), n('noise', 0.15, 0, 1, 0.05), n('scanlines', 0.3, 0, 1, 0.05), n('jitter', 2, 0, 30, 0.5), ch('camera', 'game', CAMS)]},
     {type: 'mosaic', title: 'Pixelate / Distortion', category: 'Screen effects', track: 'Screen Effects', description: 'Mosaic pixelation on a camera.', duration: 800,
       params: [n('size', 12, 1, 80, 1), ch('camera', 'game', CAMS)]},
+    // Lighting and visual effects (drawn by the game, no images needed)
+    {type: 'flicker', title: 'Flickering Lights', category: 'Lighting', track: 'Screen Effects', description: 'The lights flicker: the screen darkens on and off at random.', duration: 2000,
+      params: [n('strength', 0.75, 0, 1, 0.05), n('rate', 12, 1, 40, 1), c('color', '#000000')]},
+    {type: 'pulse', title: 'Light Pulses', category: 'Lighting', track: 'Screen Effects', description: 'A coloured light pulses on every beat (or faster).', duration: 4000,
+      params: [c('color', '#FF2A2A'), n('strength', 0.45, 0, 1, 0.05), n('perBeat', 1, 0.25, 4, 0.25)]},
+    {type: 'glow', title: 'Screen Glow', category: 'Lighting', track: 'Screen Effects', description: 'A soft coloured glow over the screen (added light).', duration: 2000,
+      params: [c('color', '#FFD27F'), n('strength', 0.5, 0, 1, 0.05), n('size', 0.8, 0.2, 1.5, 0.05)]},
+    {type: 'particles', title: 'Particles', category: 'Visual', track: 'Overlays', description: 'Rain, snow, sparks, smoke or floating dust over the screen.', duration: 4000,
+      params: [
+        ch('kind', 'dust', ['dust', 'rain', 'snow', 'sparks', 'smoke']), n('amount', 60, 1, 400, 5), n('speed', 1, 0.1, 5, 0.1), c('color', '#FFFFFF'),
+        n('alpha', 0.8, 0, 1, 0.05), ch('layer', 'above hud', LAYERS)
+      ]},
+    {type: 'static', title: 'TV Static', category: 'Visual', track: 'Screen Effects', description: 'Analog TV noise over the screen.', duration: 1000,
+      params: [n('strength', 0.35, 0, 1, 0.05), n('fps', 24, 4, 60, 1)]},
     // Overlays and text
     {type: 'image', title: 'Image Overlay', category: 'Images & text', track: 'Overlays', description: 'Show an image (PNG from the mod images folder) with fade, scale and motion.', duration: 2000,
       params: [
@@ -173,6 +190,74 @@ class FxModel
     {type: 'lua', title: 'Lua Call', category: 'Audio & scripts', track: 'Scripts', description: 'Run a Lua event script (scripts/events/<name>.lua, onEvent) at this time.', duration: 0,
       params: [t('script', ''), t('value', '')], native: 'golden-lua'}
   ];
+
+  /**
+   * Effects library (Event System > Effects): named, ready-made effects. Each one is a catalogue effect with
+   * its own settings, so it becomes normal event data (saved with the song, played by the game) and can be
+   * tuned in the inspector afterwards.
+   */
+  public static final LIBRARY:Array<{name:String, category:String, type:String, ?duration:Float, ?params:Dynamic, description:String}> = [
+    // Camera
+    {name: 'Camera Shake', category: 'Camera Effects', type: 'shake', description: 'The game camera shakes.'},
+    {name: 'Camera Zoom', category: 'Camera Effects', type: 'zoom', description: 'Zoom in (or out) on the stage.'},
+    {name: 'Camera Bounce', category: 'Camera Effects', type: 'bop', params: {intensity: 3.0, rate: 1}, description: 'Stronger camera bops on the beat.'},
+    {name: 'Camera Rotation', category: 'Camera Effects', type: 'rotate', params: {angle: 20}, description: 'Turn the camera and back.'},
+    {name: 'Camera Tilt', category: 'Camera Effects', type: 'rotate', params: {angle: 6}, description: 'A slight dutch angle.'},
+    {name: 'Camera Focus', category: 'Camera Effects', type: 'focus', description: 'Point the camera at a character.'},
+    {name: 'Camera Movement', category: 'Camera Effects', type: 'drift', description: 'Slow camera move and back.'},
+    // Screen
+    {name: 'Screen Flash', category: 'Screen Effects', type: 'flash', description: 'A white flash.'},
+    {name: 'Screen Fade', category: 'Screen Effects', type: 'fade', description: 'Fade to black and back.'},
+    {name: 'Vignette', category: 'Screen Effects', type: 'vignette', description: 'Dark screen edges.'},
+    {name: 'Darkness', category: 'Screen Effects', type: 'vignette', duration: 3000, params: {strength: 0.85, size: 0.15}, description: 'The whole screen goes dark.'},
+    {name: 'Blur', category: 'Screen Effects', type: 'blur', description: 'Blurs the stage.'},
+    {name: 'Chromatic Aberration', category: 'Screen Effects', type: 'glitch', duration: 1500, params: {rgbSplit: 7, noise: 0, scanlines: 0, jitter: 0},
+      description: 'Red / blue colour fringes.'},
+    {name: 'Color Grading', category: 'Screen Effects', type: 'color', params: {saturation: -0.35, contrast: 0.2, temperature: -0.2}, description: 'A colder, moodier look.'},
+    {name: 'Glitch', category: 'Screen Effects', type: 'glitch', description: 'Digital glitch with RGB split.'},
+    // Lighting
+    {name: 'Red Lighting', category: 'Lighting Effects', type: 'color', duration: 3000, params: {tint: '#FF2020', tintAmount: 0.45, brightness: -0.1},
+      description: 'Red light over the stage.'},
+    {name: 'Blue Lighting', category: 'Lighting Effects', type: 'color', duration: 3000, params: {tint: '#2050FF', tintAmount: 0.45, brightness: -0.1},
+      description: 'Blue light over the stage.'},
+    {name: 'Spotlight', category: 'Lighting Effects', type: 'vignette', duration: 3000, params: {strength: 0.92, size: 0.35}, description: 'Only the middle stays lit.'},
+    {name: 'Flickering Lights', category: 'Lighting Effects', type: 'flicker', description: 'The lights go on and off.'},
+    {name: 'Light Pulses', category: 'Lighting Effects', type: 'pulse', description: 'Coloured light on every beat.'},
+    {name: 'Screen Glow', category: 'Lighting Effects', type: 'glow', description: 'Warm glow over everything.'},
+    // Visual
+    {name: 'Particles', category: 'Visual Effects', type: 'particles', params: {kind: 'dust'}, description: 'Floating dust motes.'},
+    {name: 'Smoke', category: 'Visual Effects', type: 'particles', params: {kind: 'smoke', amount: 25, color: '#BBBBBB', alpha: 0.5}, description: 'Smoke drifting up.'},
+    {name: 'Sparks', category: 'Visual Effects', type: 'particles', duration: 2000, params: {kind: 'sparks', amount: 80, color: '#FFC040'}, description: 'Burst of sparks.'},
+    {name: 'Rain', category: 'Visual Effects', type: 'particles', duration: 8000, params: {kind: 'rain', amount: 160, color: '#B0C8FF', alpha: 0.6}, description: 'Rain falling.'},
+    {name: 'Snow', category: 'Visual Effects', type: 'particles', duration: 8000, params: {kind: 'snow', amount: 90}, description: 'Snow falling.'},
+    {name: 'Distortion', category: 'Visual Effects', type: 'glitch', duration: 1200, params: {rgbSplit: 2, noise: 0.05, scanlines: 0, jitter: 14},
+      description: 'The picture wobbles and tears.'},
+    {name: 'Static', category: 'Visual Effects', type: 'static', description: 'TV static noise.'},
+    {name: 'VHS Effect', category: 'Visual Effects', type: 'glitch', duration: 4000, params: {rgbSplit: 3, noise: 0.25, scanlines: 0.6, jitter: 3},
+      description: 'Old videotape look.'},
+    // Transitions
+    {name: 'Fade In', category: 'Transition Effects', type: 'fade', duration: 1000, params: {mode: 'in', color: '#000000'}, description: 'From black to the scene.'},
+    {name: 'Fade Out', category: 'Transition Effects', type: 'fade', duration: 1000, params: {mode: 'out', color: '#000000', hold: 0}, description: 'From the scene to black.'},
+    {name: 'Crossfade', category: 'Transition Effects', type: 'fade', duration: 400, params: {mode: 'out and back', hold: 0}, description: 'A quick dip to black.'},
+    {name: 'Glitch Transition', category: 'Transition Effects', type: 'glitch', duration: 500, params: {rgbSplit: 18, noise: 0.6, scanlines: 0.5, jitter: 20},
+      description: 'Short, heavy glitch.'},
+    {name: 'Flash Transition', category: 'Transition Effects', type: 'flash', duration: 700, params: {color: '#FFFFFF', alpha: 1}, description: 'Bright white cut.'},
+    {name: 'Blackout Transition', category: 'Transition Effects', type: 'fade', duration: 150, params: {mode: 'out', color: '#000000', hold: 0, alpha: 1},
+      description: 'Instant cut to black.'}
+  ];
+
+  /** A library effect as a normal effect at `time` (its settings applied over the type's defaults). */
+  public static function fromLibrary(index:Int, time:Float):Null<Fx>
+  {
+    var e = LIBRARY[index];
+    if (e == null) return null;
+    var f = create(e.type, time);
+    if (e.duration != null) f.duration = e.duration;
+    if (e.params != null) for (k in Reflect.fields(e.params))
+      Reflect.setField(f.params, k, Reflect.field(e.params, k));
+    f.label = e.name;
+    return f;
+  }
 
   public static function typeInfo(type:String):Null<FxType>
     return CATALOG.find(x -> x.type == type);
