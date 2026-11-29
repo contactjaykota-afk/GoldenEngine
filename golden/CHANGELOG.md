@@ -2,9 +2,28 @@
 
 Only features that were built **and** tested are listed as done.
 
-## Unreleased (golden-engine branch, after 0.2.0-alpha)
+## 0.3.0-rc1 (release candidate, not published)
 
-Built and tested on Linux x64 (automated runtime tests, real X11 input, software OpenGL). Not yet released.
+Built and tested on Linux x64 (automated runtime tests, real X11 input, software OpenGL) and on a
+GitHub-hosted Windows runner. Not yet released.
+
+- **New main menu (Golden look)**: black-and-white scene with BF & GF on a bench, the Golden Engine logo
+  on a slowly turning gear, slanted Story Mode / Freeplay / Editor / Mods buttons drawn by the game
+  (selected = light plate with an arrow), options gear in the top-right corner, a see-through dark panel,
+  wind-blown rain, leaves and butterflies. Smooth entrance from the title screen (title fades to black,
+  scene glides in, panel sweeps in, logo gear rolls in, logo and buttons slide in, ~1.4 s). Keyboard and
+  mouse both work; Credits can be shown again in the Main Menu Editor; `"theme": "classic"` in
+  `data/golden/mainmenu.json` restores FNF's layout. Pictures live in `images/mainmenu/golden`.
+- **Fixes found during release verification**:
+  - Editors hub: a click or key press made while the hub's first frame was still being drawn (~1 s on
+    software rendering) could open the wrong editor, return to the main menu or be ignored. The hub now
+    accepts input only after it has been drawn, and counts quick clicks that fall into one slow frame.
+  - Main menu: coming back from the Editors hub kept the previous entry selected instead of Editor.
+  - Main menu: the light layers are combined into the background (fewer full-screen blends; FPS dips on
+    software rendering removed).
+  - Test driver (CI): synthetic key presses were delivered mid-frame and counted twice; they are now
+    delivered between frames like real input.
+  - Game Over Editor: library thumbnails are freed when leaving the editor.
 
 - **New editors**: **Stage Editor** (visual FNF stage building, Psych-style; saves real FNF stage files;
   Test Stage), **Song Editor** (Freeplay name/artist/album/stars/difficulties/characters/stage/note style),

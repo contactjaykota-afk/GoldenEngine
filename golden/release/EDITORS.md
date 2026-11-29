@@ -1,4 +1,4 @@
-# Golden Engine 0.2.0-alpha — Editors guide
+# Golden Engine 0.3.0-rc1 — Editors guide
 
 Open them from **Main menu → Editors** (Developer Mode; you are asked to turn it on). The Editors list
 groups them by what they are for: **Characters and Art** (Character Editor, Animation Studio, Note Skin
@@ -270,7 +270,28 @@ PNG + XML into the mod. Preview of all four directions (*Press / Confirm* toggle
 *Use in song* writes a copy of the song's metadata into the mod with the new style. Saved as
 `data/notestyles/<id>.json` (+ `data/golden/notecolors.json`).
 
+## The main menu (Golden look)
+The game's main menu: a black-and-white scene (BF & GF on a bench, rain, wind-blown leaves, butterflies),
+the Golden Engine logo on a turning gear, and the buttons **Story Mode, Freeplay, Editor, Mods**. The
+**gear in the top-right corner opens Options**.
+
+| Key / mouse | Action |
+|---|---|
+| Up / Down | Move between the buttons (the options gear comes after Mods) |
+| Enter | Open the selected entry |
+| Mouse | Hover a button to select it, click it to open it; the wheel moves the selection |
+| Esc | Back to the title screen |
+
+Coming back from a screen keeps the entry you left from selected. From the title screen the menu plays a
+short entrance (about 1.4 s); it does not block input. Credits (and custom entries) can be turned on in
+the Main Menu Editor. The pictures are in `images/mainmenu/golden/` (see the README there; a mod can
+replace them). `"theme": "classic"` in `data/golden/mainmenu.json` brings back FNF's own menu layout.
+
 ## Main Menu Editor
+**Note:** the editor's preview still shows FNF's classic menu layout, not the Golden look. Order,
+visibility, renamed labels, custom entries and position nudges are used by the Golden menu; dragged sizes
+and the classic background/logo settings only apply with `"theme": "classic"` (known issue GE-021).
+
 **Mouse editing:** click an entry, the logo or the background in the preview to select it (yellow box),
 drag it to move it, drag the yellow corner square to resize it; arrow keys nudge (Shift = 10), + / -
 resize. The selected item's properties show *Move X/Y*, *Size*, a *Tint colour* (swatches or a hex
