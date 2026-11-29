@@ -23,7 +23,10 @@ PY
 click "button:Open Main Menu"; wait_for "Main menu entries: credits" 1 20; check "the real main menu uses the new order" $?
 clean_log | grep "Main menu entries:" | tail -1 | grep -q "golden-custom0"; check "the real main menu has the custom entry" $?
 sleep 2; m=$(shot 03-real-menu); not_black "$m"; check "custom main menu renders (mean=$m)" $?
-key Up; sleep 0.6; key Return
+# Golden menu: the options gear is always last, so Up from the first entry reaches the gear, then the custom entry
+key Up; sleep 0.6; key Up; sleep 0.6
+clean_log | grep "Main menu selection" | tail -1 | grep -q -- "-> golden-custom0"; check "the custom entry can be selected with the keyboard" $?
+key Return
 wait_for "Custom menu entry: song:bopeebo" 1 15; check "selecting the custom entry runs its action" $?
 wait_for "started song at" 1 60; check "...which starts Bopeebo" $?
 sleep 2
