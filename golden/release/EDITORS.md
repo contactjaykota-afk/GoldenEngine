@@ -2,7 +2,7 @@
 
 Open them from **Main menu → Editors** (Developer Mode; you are asked to turn it on). The Editors list
 groups them by what they are for: **Characters and Art** (Character Editor, Animation Studio, Note Skin
-Editor), **Level and Gameplay** (Stage Editor, Chart Editor, Event System, Cutscene Editor), **Story and
+Editor), **Level and Gameplay** (Stage Editor, Chart Editor, Event System — also makes cutscenes), **Story and
 Presentation** (Week, Song, Game Over and Main Menu editors) and **Development** (Script Editor, 3D Model
 Viewer, Mod Asset Manager, FNF's classic tools). Arrows move within and between the columns.
 
@@ -194,10 +194,13 @@ preview is a real FNF stage with real characters, built from the same data the g
   locks and preview characters, in `golden/stageeditor/<id>.json` in the mod.
 - FNF's original stage editor is still available as *Stage Editor (FNF)*.
 
-## Cutscene Editor
-The Event System timeline for a cutscene that plays **before a song's countdown** (Enter skips in
-game). Same effects (images, text, character animations, camera, sounds, fades). Set the length and
-"Play before the song" in the properties. Saved as `data/golden/cutscenes/<song>.json`.
+## Cutscenes (in the Event System)
+There is no separate Cutscene Editor: open the **Event System**, pick the song and press **Cutscene** in
+the toolbar. The timeline then holds the cutscene that plays **before the song's countdown** (Enter skips
+in game), with the same effects (images, text, character animations, camera, sounds, fades). Set the
+length and "Play before the song" in the properties. Saved as `data/golden/cutscenes/<song>.json`.
+**Song Events** switches back to the song's own timeline (unsaved changes are asked about first).
+Videos still play as before (FNF video cutscenes and the video effect).
 
 ## Character Editor
 Opens any character (base game, mods, Studio exports) as the real game character, standing on the Main

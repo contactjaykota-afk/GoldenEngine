@@ -85,6 +85,10 @@ class CharacterEditorState extends GoldenEditorState
   public function new()
     super('Character Editor');
 
+  // (the Character Editor draws its own key list over the preview, Psych-style)
+  override function showShortcutHelp():Bool
+    return false;
+
   override function buildEditor():Void
   {
     ground = EditorUI.rect(-1000, 0, 2000, 2, 0xFF6A5F80);

@@ -15,26 +15,31 @@ wait_for 'Event System: loaded "bopeebo"' 1 20; check "Bopeebo loads (notes, cha
 sleep 2; m=$(shot 01-event-system); not_black "$m"; check "preview shows the real stage and characters (mean=$m)" $?
 
 # --- locked notes cannot be dragged; unlock, then move one
+# the chart rows are at the bottom of the timeline: scroll the track list down (wheel over the track names)
+mouse_to 90 600; xdotool click --repeat 12 --delay 40 5; sleep 0.6
 read tx ty <<<"$(where 'track:Player notes')"
-click_at 200 "$ty"; sleep 0.3
+click_at $((tx - 300)) "$ty"; sleep 0.3
 click "lock:Player notes"; wait_for 'track "Player notes" unlocked' 1 4; check "clicking the lock unlocks the Player notes track" $?
 python3 - "$LOG" > "$OUT/note.txt" <<'PY'
 PY
-# find the first player note time from the chart and drag it one beat later (pps=80, NAME_W=150)
+# find the first player note time from the chart and drag it one beat later (timeline: 80 px per second,
+# clips start at the left edge of the track area, logged as track:<name>)
 first=$(python3 -c "
 import json; d=json.load(open('$ROOT/assets/preload/data/songs/bopeebo/bopeebo-chart.json'))
 ns=[n for n in d['notes']['normal'] if n['d']<4]; ns.sort(key=lambda n:n['t']); print(int(ns[0]['t']))")
-nx=$((150 + first * 80 / 1000))
+tl0=$(clean_log | grep -F "track:Player notes @" | tail -1 | sed -E 's/.* @ ([0-9]+),.*/\1/')
+nx=$((tl0 + first * 80 / 1000))
 drag "$nx" "$ty" $((nx + 48)) "$ty"
 wait_for "Event System: notes moved/resized" 1 5; check "an unlocked note can be dragged to a new time" $?
 
 # --- effects: click to add at the playhead, drag and drop onto the timeline
 pick "Effects/Camera movement" "Camera Shake" "Shake"; wait_for "added shake at" 1 5; check "clicking an effect adds it at the playhead" $?
-read fx fy <<<"$(where 'track:Flash')"
+mouse_to 90 600; xdotool click --repeat 12 --delay 40 4; sleep 0.6   # back to the top of the track list
+read fx fy <<<"$(where 'track:Screen Effects')"
 click "field:browser search"; combo ctrl+a; xdotool key BackSpace; typetext "Flash"; sleep 0.8
 read ix iy <<<"$(where 'item:Effects/Screen effects/Screen Flash')"
-drag "$ix" "$iy" 470 "$fy"
-wait_for "added flash at 4" 1 5; check "dragging Screen Flash onto the Flash track adds it at the drop time (~4 s)" $?
+drag "$ix" "$iy" $((tl0 + 320)) "$fy"
+wait_for "added flash at 4" 1 5; check "dragging Screen Flash onto the Screen Effects track adds it at the drop time (~4 s)" $?
 click_at 640 712
 pick "Text styles" "Horror Title" "Horror"; wait_for "added text at" 1 5; check "a text style preset adds an editable text effect" $?
 click "field:text"; combo ctrl+a; typetext "GOLDEN TEST"; key Return; sleep 0.5

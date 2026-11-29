@@ -69,7 +69,7 @@ Known issues and their status are tracked in `golden/KNOWN_ISSUES.md`.
 7. Main Menu Editor.
 8. Chart Editor + MIDI import.
 9. Event Library.
-10. Cutscene Editor + cutscene→gameplay transitions.
+10. Cutscenes (made in the Event System) + cutscene→gameplay transitions.
 11. Story Mode Manager.
 12. 3D support.
 13. Haxe extensions & source customization.

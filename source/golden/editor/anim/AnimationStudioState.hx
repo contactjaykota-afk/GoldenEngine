@@ -135,6 +135,12 @@ class AnimationStudioState extends GoldenEditorState
 
   // ---- setup -------------------------------------------------------------------------------------
 
+  override function shortcutHelp():Array<String>
+    return [
+      'Arrows nudge the part (Shift x10)',
+      'Ctrl+C / Ctrl+V copy / paste pose   Ctrl+D duplicate keys'
+    ];
+
   override function buildEditor():Void
   {
     #if sys

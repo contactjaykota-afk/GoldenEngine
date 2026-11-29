@@ -65,7 +65,7 @@ GL); none of it is verified on Windows hardware (GE-015).
 | Character Animation Studio (BF from atlas, poses, timeline, import, generate, export, Test Play) | VERIFIED | animstudio-linux.sh 46/46 |
 | Event System (timeline, locked tracks, notes/events editing, effects, presets, bot preview, reset) | VERIFIED | eventsystem-linux.sh 32/32 |
 | Shader effects (colour grading, blur, glitch, pixelate) on a GPU | BLOCKED (no GPU here) | GE-010; fallback VERIFIED |
-| Cutscene Editor | VERIFIED | cutscene-linux.sh 14/14 |
+| Cutscenes (Event System → Cutscene; standalone Cutscene Editor removed) | see cutscene-linux.sh | |
 | Character Editor (+ health colours in gameplay) | VERIFIED | editors3-linux.sh |
 | Mod Asset Manager | VERIFIED | editors3-linux.sh (28/28 with Character Editor) |
 | Game Over Editor (default + per-song, real Game Over screen) | VERIFIED | editors2-linux.sh |

@@ -101,11 +101,21 @@ class PreviewFxHost implements FxHost
  */
 class EventSystemState extends GoldenEditorState
 {
-  static inline var TL_H:Int = 226;
-  static inline var NAME_W:Int = 150;
-  static inline var ROW:Int = 13;
-  static inline var HEAD:Int = 28;
-  static inline var RULER:Int = 16;
+  // Timeline geometry (CapCut-style multitrack timeline at the bottom; its height can be dragged).
+  static inline var NAME_W:Int = 200; // track header column
+  static inline var HEAD:Int = 38; // timeline toolbar
+  static inline var RULER:Int = 24;
+  static inline var SCROLL_H:Int = 14;
+  static inline var LANE_H:Int = 24; // one lane of clips (overlapping clips stack in lanes)
+  static inline var COLLAPSED_H:Int = 16;
+  static inline var NOTES_H:Int = 34;
+  static inline var TRANSPORT_H:Int = 40; // play controls under the preview
+  static inline var RAIL_W:Int = 62; // category rail of the asset browser
+  static inline var RAIL_H:Int = 38;
+  static inline var MIN_TL:Int = 190;
+  static inline var MAX_TL:Int = 460;
+  static var tlHeight:Int = 286;
+  static var collapsedTracks:Map<String, Bool> = [];
 
   /** Kept while the bot preview runs, so the editor comes back as it was. */
   static var keep:Null<{song:String, diff:String, playhead:Float, pps:Float, scroll:Float}> = null;
@@ -137,7 +147,7 @@ class EventSystemState extends GoldenEditorState
   var lastBeat:Int = -1;
   var nextNote:Int = 0;
 
-  var browser:Browser;
+  var browser:TileBrowser;
   var inspector:Inspector;
   var tlGrid:FlxSprite;
   var tlBmp:BitmapData;
@@ -145,7 +155,6 @@ class EventSystemState extends GoldenEditorState
   var tlRuler:Array<FlxText> = [];
   var tlInfo:FlxText;
   var tlDirty:Bool = true;
-  var rowScroll:Int = 0;
   var inspectorDirty:Bool = true;
 
   // selection
@@ -156,7 +165,10 @@ class EventSystemState extends GoldenEditorState
   var previewTop:Int = GoldenEditorState.TOP;
   var previewH:Int = 0;
 
-  /** Cutscene Editor mode: same timeline, saved to data/golden/cutscenes/<song>.json, own clock. */
+  /**
+   * Cutscene mode of the Event System (Timeline: Cutscene): the same timeline, saved to
+   * data/golden/cutscenes/<song>.json, with its own clock; played before the song's countdown.
+   */
   public var cutsceneMode(default, null):Bool = false;
   var cutLength:Float = 6000;
   var cutBefore:Bool = true;
@@ -164,22 +176,32 @@ class EventSystemState extends GoldenEditorState
 
   public function new(cutscene:Bool = false)
   {
-    super(cutscene ? 'Cutscene Editor' : 'Event System');
+    super(cutscene ? 'Event System (cutscene)' : 'Event System');
     cutsceneMode = cutscene;
-    leftW = 270;
-    rightW = 330;
+    leftW = 304;
+    rightW = 324;
   }
+
+  /** The Event System is Golden's own editing application: dark purple/black with gold accents. */
+  override function editorTheme():String
+    return 'studio';
 
   // ---- layout ------------------------------------------------------------------------------------
 
   function tlTop():Int
-    return FlxG.height - GoldenEditorState.BOTTOM - TL_H;
+    return FlxG.height - GoldenEditorState.BOTTOM - tlHeight;
 
   function rowsList():Array<String>
   {
-    var r = cutsceneMode ? [] : ['Player notes', 'Opponent notes', 'Chart events'];
+    // effect tracks in the editor's order, then the chart (notes and chart events) at the bottom
+    var r = [];
+    for (name in FxModel.TRACKS)
+      if (!trackInfo(name).hidden) r.push(name);
     for (t in fx.tracks)
-      if (!t.hidden) r.push(t.name);
+      if (!t.hidden && !r.contains(t.name) && !FxModel.LEGACY_TRACKS.contains(t.name) && t.name != 'Player notes' && t.name != 'Opponent notes'
+        && t.name != 'Chart events') r.push(t.name);
+    if (!cutsceneMode) for (n in ['Player notes', 'Opponent notes', 'Chart events'])
+      r.push(n);
     return r;
   }
 
@@ -194,6 +216,37 @@ class EventSystemState extends GoldenEditorState
     return t;
   }
 
+  /**
+   * Switch between the song's events and its cutscene (same song and difficulty). Cutscenes are made here;
+   * there is no separate Cutscene Editor. Unsaved changes are asked about first.
+   */
+  function switchTimeline():Void
+  {
+    var go = () ->
+    {
+      keep = {song: songId, diff: difficulty, playhead: 0, pps: pps, scroll: 0};
+      var toCut = !cutsceneMode;
+      trace('[GOLDEN EDITOR] Event System: timeline -> ${toCut ? "cutscene" : "song events"} ($songId)');
+      FlxG.switchState(() -> new EventSystemState(toCut));
+    };
+    if (dirty)
+    {
+      openSubState(new golden.ui.GoldenDialogs.GoldenConfirmSubState('You have unsaved changes.\n\nSwitch without saving?', go));
+      return;
+    }
+    go();
+  }
+
+  override function shortcutHelp():Array<String>
+    return [
+      'Space play / pause   Left / Right step   Home start',
+      'S split   Ctrl+D duplicate   Delete remove   F fit preview'
+    ];
+
+  // (the keys are listed on the inspector's start page; the preview stays clear)
+  override function showShortcutHelp():Bool
+    return false;
+
   override function buildEditor():Void
   {
     if (keep != null)
@@ -203,115 +256,133 @@ class EventSystemState extends GoldenEditorState
       pps = keep.pps;
       scrollMs = keep.scroll;
     }
-    var aw = FlxG.width - leftW - rightW;
-    var ah = tlTop() - GoldenEditorState.TOP;
-    var z = aw / FlxG.width;
-    previewH = Std.int(FlxG.height * z);
-    previewTop = GoldenEditorState.TOP + Std.int((ah - previewH) / 2);
-    // The world camera shows the stage scaled into the preview area; HUD/top cameras too.
-    // (Flixel camera width/height are screen pixels; zoom scales the world into them.)
-    camWorld.setPosition(leftW, previewTop);
-    camWorld.setSize(aw, previewH);
-    camWorld.zoom = z;
+    leftW = 304;
+    rightW = 324;
+    layoutPreviewRect();
+    // The world camera shows the stage scaled into the preview monitor; HUD/top cameras too.
     camWorld.bgColor = 0xFF000000;
-    camPreviewHUD = new FlxCamera(leftW, previewTop, aw, previewH, z);
+    camPreviewHUD = new FlxCamera(0, 0, 10, 10, 1);
     camPreviewHUD.bgColor = 0;
-    camPreviewTop = new FlxCamera(leftW, previewTop, aw, previewH, z);
+    camPreviewTop = new FlxCamera(0, 0, 10, 10, 1);
     camPreviewTop.bgColor = 0;
-    // Insert below the UI camera.
     FlxG.cameras.remove(camUI, false);
     FlxG.cameras.add(camPreviewHUD, false);
     FlxG.cameras.add(camPreviewTop, false);
     FlxG.cameras.add(camUI, false);
+    applyPreviewCameras(1);
 
-    addTool('Play', togglePlay, 'Play / pause the song in the preview (Space)');
-    addTool('Stop', stopPlayback, 'Stop and go back to the start of the playback');
+    // ---- top toolbar (song tools; transport lives under the preview, edit tools on the timeline) ----
+    addTool(cutsceneMode ? 'Song Events' : 'Cutscene', switchTimeline,
+      cutsceneMode ? 'Back to the song\'s events (this song)' : 'Make or edit the cutscene that plays before this song');
     addTool('Bot Preview', botPreview, 'Save, then play the real song with a bot from the playhead (F9 returns)');
     addTool('Validate', validate, 'Check missing images/sounds and conflicting effects');
     addTool('Reset to Original', resetOriginal, 'Delete this song\'s edits from the mod (asks first)');
 
-    // Category tabs (like a video editor's media/effects tabs) above the list.
-    var tx = 4.0, ty = GoldenEditorState.TOP + 4.0;
-    for (tab in TABS)
+    // ---- panels: dark cards with a little gap around the preview monitor ----
+    panelBgs = [];
+    panelBgs.push(ui(EditorUI.rect(0, GoldenEditorState.TOP, leftW, 10, 0xFF100C16)));
+    panelBgs.push(ui(EditorUI.rect(FlxG.width - rightW, GoldenEditorState.TOP, rightW, 10, 0xFF100C16)));
+    // the centre around the preview monitor (the preview itself is the game cameras, drawn below the UI)
+    for (i in 0...4)
+      centreRects.push(ui(EditorUI.rect(0, 0, 10, 10, 0xFF0B0910)));
+    for (i in 0...4)
+      frameRects.push(ui(EditorUI.rect(0, 0, 10, 10, 0xFF2A2236)));
+
+    // ---- asset browser: a vertical category rail (icon + name) next to a picture-tile browser ----
+    for (i in 0...TABS.length)
     {
-      var w = Std.int(tab.length * 8 + 14);
-      if (tx + w > leftW - 2)
-      {
-        tx = 4;
-        ty += 24;
-      }
-      var b = ui(new EButton(tx, ty, w, 20, tab, () -> setTab(tab), 'Show ' + (tab == 'All' ? 'everything' : tab)));
-      tabButtons.set(tab, b);
-      tx += w + 3;
+      var tab = TABS[i];
+      var chip = new CategoryChip(5, GoldenEditorState.TOP + 6 + i * (RAIL_H + 3), RAIL_W - 8, RAIL_H, tab, TAB_SHORT[i], TAB_ICONS[i], TAB_COLORS[i], () -> setTab(tab));
+      tabChips.set(tab, ui(chip));
     }
-    var bTop = Std.int(ty + 26);
-    browser = ui(new Browser(0, bTop, leftW, tlTop() - bTop, 0));
+    tabChips.get(tab).selectedChip = true;
+    ui(EditorUI.rect(RAIL_W, GoldenEditorState.TOP, 1, FlxG.height, 0xFF231C2E));
+    var bTop = GoldenEditorState.TOP;
+    browserTop = bTop;
+    browser = ui(new TileBrowser(RAIL_W + 1, bTop, leftW - RAIL_W - 1, tlTop() - bTop - 4));
+    browser.look = itemLook;
     browser.onSelect = it -> addFromBrowser(it, playhead, null);
     browser.onDragOut = onBrowserDrop;
     browser.collapse('Color grades');
     browser.collapse('Text styles');
-    inspector = ui(new Inspector(FlxG.width - rightW, GoldenEditorState.TOP, rightW, tlTop() - GoldenEditorState.TOP));
+    inspector = ui(new Inspector(FlxG.width - rightW + 4, GoldenEditorState.TOP + 4, rightW - 8, tlTop() - GoldenEditorState.TOP - 10));
 
-    // timeline
-    var top = tlTop();
-    ui(EditorUI.rect(0, top, FlxG.width, TL_H, EditorUI.PANEL));
-    ui(EditorUI.rect(0, top, FlxG.width, 1, EditorUI.ACCENT));
-    // Toolbar over the timeline: edit tools (left), transport + time (centre), view (right).
-    var bx = 6.0;
-    var left:Array<{c:String, f:Void->Void, t:String}> = [
-      {c: 'Undo', f: undo, t: 'Undo (Ctrl+Z)'}, {c: 'Redo', f: redo, t: 'Redo (Ctrl+Y)'},
-      {c: 'Split', f: splitSelection, t: 'Split the selected effect at the playhead (S)'},
-      {c: 'Dup', f: duplicateSelection, t: 'Duplicate selection (Ctrl+D)'}, {c: 'Del', f: deleteSelection, t: 'Delete selection (Delete)'},
-      {c: '+Event', f: addChartEvent, t: 'Add an FNF chart event at the playhead (Chart events track must be unlocked)'}
+    // ---- transport bar under the preview ----
+    transport = new FlxSpriteGroup();
+    transportBg = EditorUI.roundRect(0, 0, 10, TRANSPORT_H - 6, 10, 0xFF17121F);
+    transport.add(transportBg);
+    ui(transport);
+    tbStart = ui(new EButton(0, 0, 30, 26, '|<', () -> setPlayhead(0), 'Go to the start (Home)'));
+    tbBack = ui(new EButton(0, 0, 30, 26, '<', () -> setPlayhead(playhead - stepMs()), 'One step back (Left)'));
+    playButton = ui(new EButton(0, 0, 92, 28, 'PLAY', togglePlay, 'Play / pause (Space)'));
+    tbFwd = ui(new EButton(0, 0, 30, 26, '>', () -> setPlayhead(playhead + stepMs()), 'One step forward (Right)'));
+    tbStop = ui(new EButton(0, 0, 30, 26, '[]', stopPlayback, 'Stop and go back to the start of the playback'));
+    tlTime = ui(EditorUI.text(0, 0, 220, '', 16, EditorUI.TEXT));
+    tlInfo = ui(EditorUI.text(0, 0, 150, '', 11, EditorUI.MUTED));
+    tbGame = ui(new EButton(0, 0, 92, 24, 'Game view', fitPreview, 'Frame the preview like the game camera (F)'));
+    tbZoomOut = ui(new EButton(0, 0, 26, 24, '-', () -> camWorld.zoom = Math.max(0.1, camWorld.zoom / 1.2), 'Zoom the preview out (wheel)'));
+    tbZoomIn = ui(new EButton(0, 0, 26, 24, '+', () -> camWorld.zoom = Math.min(8, camWorld.zoom * 1.2), 'Zoom the preview in (wheel)'));
+
+    // ---- timeline: toolbar, splitter, bitmap (ruler, track headers, clips, scrollbars), playhead ----
+    tlPanel = ui(EditorUI.rect(0, 0, FlxG.width, 10, 0xFF0F0B15));
+    splitter = ui(EditorUI.rect(0, 0, FlxG.width, 4, 0xFF2A2236));
+    splitterGrip = ui(EditorUI.roundRect(0, 0, 44, 4, 2, 0xFF5A4E6E));
+    var tools:Array<{c:String, f:Void->Void, t:String, g:String}> = [
+      {c: 'Undo', f: undo, t: 'Undo (Ctrl+Z)', g: 'rotate'}, {c: 'Redo', f: redo, t: 'Redo (Ctrl+Y)', g: 'rotate'},
+      {c: 'Split', f: splitSelection, t: 'Split the selected effect at the playhead (S)', g: 'glitch'},
+      {c: 'Dup', f: duplicateSelection, t: 'Duplicate selection (Ctrl+D)', g: 'image'},
+      {c: 'Del', f: deleteSelection, t: 'Delete selection (Delete)', g: 'event'},
+      {c: '+Event', f: addChartEvent, t: 'Add an FNF chart event at the playhead (Chart events track must be unlocked)', g: 'event'}
     ];
-    for (b in left)
+    for (b in tools)
     {
-      var w = b.c.length * 9 + 14;
-      ui(new EButton(bx, top + 4, w, 20, b.c, b.f, b.t));
-      bx += w + 3;
+      var w = b.c.length * 8 + 22;
+      tlButtons.push({b: ui(new EButton(0, 0, w, 24, b.c, b.f, b.t)), right: false});
     }
-    var cx = FlxG.width / 2;
-    ui(new EButton(cx - 112, top + 4, 30, 20, '|<', () -> setPlayhead(0), 'Go to the start (Home)'));
-    ui(new EButton(cx - 78, top + 4, 26, 20, '<', () -> setPlayhead(playhead - stepMs()), 'One step back (Left)'));
-    playButton = ui(new EButton(cx - 48, top + 2, 96, 24, 'PLAY', togglePlay, 'Play / pause (Space)'));
-    ui(new EButton(cx + 52, top + 4, 26, 20, '>', () -> setPlayhead(playhead + stepMs()), 'One step forward (Right)'));
-    tlTime = ui(EditorUI.text(cx + 84, top + 6, 170, '', 14, EditorUI.TEXT));
-    var rx = FlxG.width - 6.0;
     var right:Array<{c:String, f:Void->Void, t:String}> = [
       {c: 'Fit', f: fitTimeline, t: 'Show the whole song'}, {c: 'Zoom +', f: () -> zoomTimeline(1.4), t: 'Timeline zoom in (Ctrl + wheel)'},
-      {c: 'Zoom -', f: () -> zoomTimeline(1 / 1.4), t: 'Timeline zoom out (Ctrl + wheel)'}, {c: 'Snap: beat', f: cycleSnap, t: 'Snap to beat / step / off'}
+      {c: 'Zoom -', f: () -> zoomTimeline(1 / 1.4), t: 'Timeline zoom out (Ctrl + wheel)'},
+      {c: 'Snap: beat', f: cycleSnap, t: 'Snap to beat / step / 0.1 s / off'}
     ];
     for (b in right)
     {
-      var w = b.c.length * 9 + 14;
-      rx -= w;
-      var eb = ui(new EButton(rx, top + 4, w, 20, b.c, b.f, b.t));
+      var w = b.c.length * 8 + 22;
+      var eb = ui(new EButton(0, 0, w, 24, b.c, b.f, b.t));
       if (b.c.startsWith('Snap')) snapButton = eb;
-      rx -= 3;
+      tlButtons.push({b: eb, right: true});
     }
-    tlInfo = ui(EditorUI.text(cx + 250, top + 7, rx - cx - 256, '', 11, EditorUI.MUTED));
-    tlBmp = new BitmapData(FlxG.width, TL_H - HEAD, true, 0);
-    tlGrid = ui(new FlxSprite(0, top + HEAD).loadGraphic(tlBmp));
-    for (i in 0...16)
+    tlSelInfo = ui(EditorUI.text(0, 0, 360, '', 12, EditorUI.MUTED));
+    tlGrid = ui(new FlxSprite(0, 0));
+    for (i in 0...24)
     {
-      var t = ui(EditorUI.text(22, top + HEAD + RULER + i * ROW - 1, NAME_W - 26, '', 10, EditorUI.TEXT));
+      var t = ui(EditorUI.text(0, 0, NAME_W - 66, '', 11, EditorUI.TEXT));
+      t.wordWrap = false;
       tlNames.push(t);
     }
-    for (i in 0...48)
+    for (i in 0...80)
     {
-      var lt = ui(EditorUI.text(0, 0, 60, '', 9, 0xFF16121C));
+      var lt = ui(EditorUI.text(0, 0, 60, '', 11, 0xFF120E18));
       lt.wordWrap = false;
       lt.visible = false;
       tlClips.push(lt);
     }
-    for (i in 0...30)
-      tlRuler.push(ui(EditorUI.text(0, top + HEAD + 1, 60, '', 9, EditorUI.MUTED)));
-
-    // Preview view controls (bottom-right corner of the preview)
-    var pr = FlxG.width - rightW - 6.0, pb = previewTop + previewH - 26.0;
-    ui(new EButton(pr - 26, pb, 26, 20, '+', () -> camWorld.zoom = Math.min(8, camWorld.zoom * 1.2), 'Zoom the preview in (wheel)'));
-    ui(new EButton(pr - 56, pb, 26, 20, '-', () -> camWorld.zoom = Math.max(0.1, camWorld.zoom / 1.2), 'Zoom the preview out (wheel)'));
-    ui(new EButton(pr - 140, pb, 80, 20, 'Game view', fitPreview, 'Frame the preview like the game camera (F)'));
+    for (i in 0...40)
+      tlRuler.push(ui(EditorUI.text(0, 0, 70, '', 10, EditorUI.MUTED)));
+    playLine = ui(EditorUI.rect(0, 0, 2, 10, 0xFFF5C542));
+    playHead = ui(new FlxSprite().makeGraphic(13, 12, 0, true));
+    var hs = new openfl.display.Shape();
+    hs.graphics.beginFill(0xF5C542, 1);
+    hs.graphics.moveTo(0, 0);
+    hs.graphics.lineTo(13, 0);
+    hs.graphics.lineTo(13, 6);
+    hs.graphics.lineTo(6.5, 12);
+    hs.graphics.lineTo(0, 6);
+    hs.graphics.endFill();
+    playHead.pixels.draw(hs, null, null, null, null, true);
+    playHead.dirty = true;
+    gizmo = ui(new FlxSprite().makeGraphic(4, 4, 0));
+    gizmo.visible = false;
+    relayout();
 
     host = new PreviewFxHost(this);
     loadSong(songId, difficulty);
@@ -328,7 +399,7 @@ class EventSystemState extends GoldenEditorState
   override public function mouseInWorkspace():Bool
   {
     var p = FlxG.mouse.getViewPosition(camUI);
-    var r = p.x > leftW && p.x < FlxG.width - rightW && p.y > previewTop && p.y < previewTop + previewH && p.y < tlTop();
+    var r = p.x >= pvX && p.x < pvX + pvW && p.y >= pvY && p.y < pvY + pvH;
     p.put();
     return r;
   }
@@ -340,7 +411,7 @@ class EventSystemState extends GoldenEditorState
     var bfp = stage.getBoyfriend(), dad = stage.getDad();
     if (bfp != null && dad != null)
       camWorld.focusOn(new flixel.math.FlxPoint((bfp.cameraFocusPoint.x + dad.cameraFocusPoint.x) / 2, (bfp.cameraFocusPoint.y + dad.cameraFocusPoint.y) / 2));
-    camWorld.zoom = (FlxG.width - leftW - rightW) / FlxG.width * stage.camZoom;
+    camWorld.zoom = previewBase() * stage.camZoom;
     trace('[GOLDEN EDITOR] Event System: preview fit to the game view');
   }
 
@@ -463,7 +534,7 @@ class EventSystemState extends GoldenEditorState
         var dad = stage.getDad();
         if (bfp != null && dad != null)
           camWorld.focusOn(new flixel.math.FlxPoint((bfp.cameraFocusPoint.x + dad.cameraFocusPoint.x) / 2, (bfp.cameraFocusPoint.y + dad.cameraFocusPoint.y) / 2));
-        camWorld.zoom = (FlxG.width - leftW - rightW) / FlxG.width * stage.camZoom;
+        camWorld.zoom = previewBase() * stage.camZoom;
       }
     }
     catch (e:Dynamic)
@@ -559,7 +630,7 @@ class EventSystemState extends GoldenEditorState
         var dur = Math.max(0.01, (v.duration ?? 4.0) * stepMs() / 1000);
         FlxTween.tween(camWorld.scroll, {x: tx - camWorld.width / 2, y: ty - camWorld.height / 2}, dur, {ease: FlxEase.quadOut});
       case 'ZoomCamera':
-        var base = (FlxG.width - leftW - rightW) / FlxG.width;
+        var base = previewBase();
         FlxTween.tween(camWorld, {zoom: base * (v.zoom ?? 1.0)}, Math.max(0.01, (v.duration ?? 4.0) * stepMs() / 1000), {ease: FlxEase.quadOut});
       case 'PlayAnimation':
         var c:Null<BaseCharacter> = cast characterFor(v.target);
@@ -572,17 +643,37 @@ class EventSystemState extends GoldenEditorState
   // ---- browser -----------------------------------------------------------------------------------
 
   static final TABS:Array<String> = ['All', 'Camera', 'Screen FX', 'Text & Images', 'Characters', 'Stage Objects', 'Audio & Scripts', 'Presets'];
+  static final TAB_SHORT:Array<String> = ['All', 'Camera', 'Effects', 'Text', 'Characters', 'Stage', 'Audio', 'Presets'];
+  static final TAB_ICONS:Array<String> = ['preset', 'focus', 'flash', 'text', 'anim', 'propMove', 'sound', 'preset'];
+  static final TAB_COLORS:Array<Int> = [0xFFF5C542, 0xFF5CA8FF, 0xFFB07CFF, 0xFFF5C542, 0xFFFF6B9A, 0xFF4FD1C5, 0xFF4ADE80, 0xFFF5C542];
 
   var tab:String = 'All';
-  var tabButtons:Map<String, EButton> = [];
 
   function setTab(t:String):Void
   {
     tab = t;
-    for (k => b in tabButtons)
-      b.toggled = k == t;
+    for (k => c in tabChips)
+      c.selectedChip = k == t;
     rebuildBrowser();
     trace('[GOLDEN EDITOR] Event System: tab "$t"');
+  }
+
+  /** Icon + colour of a browser tile (the colour of the timeline track it lands on). */
+  function itemLook(it:BrowserItem):{glyph:String, color:Int}
+  {
+    var d:Dynamic = it.data;
+    var kind:String = d?.kind ?? '';
+    var color = switch (kind)
+    {
+      case 'fx': FxIcons.trackColor(FxModel.typeInfo(d.type)?.track ?? '');
+      case 'grade': 0xFFB07CFF;
+      case 'textstyle': 0xFFF5C542;
+      case 'addchar': 0xFFFF6B9A;
+      case 'addprop': 0xFF4FD1C5;
+      case 'script' | 'newlua' | 'haxe' | 'newhaxe' | 'scripteditor': 0xFF9C9CB4;
+      default: 0xFFF5C542;
+    }
+    return {glyph: FxIcons.forItem(kind, d?.type), color: color};
   }
 
   static function tabFor(folder:String):String
@@ -632,22 +723,18 @@ class EventSystemState extends GoldenEditorState
     browser.setItems(items);
   }
 
-  function snapTime(ms:Float):Float
-  {
-    var s = snap == 'beat' ? beatMs() : (snap == 'step' ? stepMs() : 0);
-    return s <= 0 ? Math.max(0, ms) : Math.max(0, Math.round(ms / s) * s);
-  }
-
   function onBrowserDrop(it:BrowserItem):Void
   {
     var p = FlxG.mouse.getViewPosition(camUI);
-    var top = tlTop() + HEAD + RULER;
-    if (p.y >= top && p.y < tlTop() + TL_H && p.x > NAME_W)
+    var top = tracksTop();
+    if (p.y >= top && p.y < tlTop() + tlHeight - SCROLL_H && p.x > NAME_W)
     {
       var t = snapTime(xToMs(p.x));
       var row = rowAt(p.y);
       addFromBrowser(it, t, row);
     }
+    else if (mouseInWorkspace())
+      addFromBrowser(it, playhead, null); // dropped on the preview: at the playhead
     p.put();
   }
 
@@ -987,7 +1074,7 @@ class EventSystemState extends GoldenEditorState
         if (playhead >= songLength) playhead = 0;
         runtime.reset();
         runtime.skipTo(playhead);
-        trace('[GOLDEN EDITOR] Cutscene Editor: playing "$songId" cutscene from ${Math.round(playhead)} ms');
+        trace('[GOLDEN EDITOR] Event System (cutscene): playing "$songId" cutscene from ${Math.round(playhead)} ms');
       }
       return;
     }
@@ -1041,7 +1128,9 @@ class EventSystemState extends GoldenEditorState
       runtime.reset();
       runtime.skipTo(playhead);
     }
-    tlDirty = true;
+    if (playLine != null) followPlayhead();
+    else
+      tlDirty = true;
   }
 
   var playButton:EButton;
@@ -1049,19 +1138,7 @@ class EventSystemState extends GoldenEditorState
   var tlClips:Array<flixel.text.FlxText> = [];
   var clipLabel:Int = 0;
 
-  static final TRACK_COLORS:Map<String, Int> = [
-    'Camera' => 0xFF5CA8FF, 'Zoom' => 0xFF4FD1C5, 'Shake' => 0xFFFF9F43, 'Flash' => 0xFFE8E4F0, 'Color' => 0xFFB07CFF,
-    'Screen FX' => 0xFFFF7CE0, 'Overlays' => 0xFF7CD67C, 'Text' => 0xFFFFC83D, 'Characters' => 0xFFFF6B6B,
-    'Note Layout' => 0xFF5CE1FF, 'Audio' => 0xFF5CFF8A, 'Scripts' => 0xFFA0A0B0
-  ];
   var tlTime:flixel.text.FlxText;
-
-  function fitTimeline():Void
-  {
-    pps = Math.max(10, Math.min(1200, (FlxG.width - NAME_W - 20) / Math.max(1, songLength / 1000)));
-    scrollMs = 0;
-    tlDirty = true;
-  }
 
   /** Split the selected effect (with a duration) in two at the playhead. */
   function splitSelection():Void
@@ -1094,13 +1171,6 @@ class EventSystemState extends GoldenEditorState
   function zoomTimeline(k:Float):Void
   {
     pps = Math.max(10, Math.min(1200, pps * k));
-    tlDirty = true;
-  }
-
-  function cycleSnap():Void
-  {
-    snap = snap == 'beat' ? 'step' : (snap == 'step' ? 'off' : 'beat');
-    notify('Snap: $snap');
     tlDirty = true;
   }
 
@@ -1230,20 +1300,32 @@ class EventSystemState extends GoldenEditorState
     {
       var f = selFx;
       var ti = FxModel.typeInfo(f.type);
-      inspector.addHeader(ti?.title ?? f.type);
+      inspector.addBanner(ti?.title ?? f.type, '${f.track}  ·  ${FxModel.fmtTime(f.time)}' + (f.duration > 0 ? ' - ${FxModel.fmtTime(f.time + f.duration)}' : ' (instant)'),
+        FxIcons.glyph(FxIcons.forItem('fx', f.type), 20), FxIcons.trackColor(f.track));
       inspector.addNote(ti?.description ?? '');
       if (trackInfo(f.track).locked) inspector.addNote('Track "${f.track}" is locked (view only).', 0xFFFFB347);
+      inspector.addHeader('Timing');
       inspector.addNumber('Start (ms)', () -> f.time, v -> editFx(() -> f.time = Math.max(0, v)), 10);
-      inspector.addNote('= beat ${Math.round(f.time / beatMs() * 100) / 100}, step ${Math.round(f.time / stepMs())}');
+      inspector.addNote('= bar ${Math.floor(f.time / beatMs() / 4) + 1}, beat ${Math.round(f.time / beatMs() * 100) / 100}, step ${Math.round(f.time / stepMs())}');
       inspector.addNumber('Duration (ms)', () -> f.duration, v -> editFx(() -> f.duration = Math.max(0, v)), 50);
+      inspector.addButtons([
+        {caption: 'Start at playhead', fn: () -> editFx(() -> f.time = snapTime(playhead)), tooltip: 'Move the start keyframe to the playhead'},
+        {caption: 'End at playhead', fn: () -> editFx(() -> f.duration = Math.max(0, snapTime(playhead) - f.time)), tooltip: 'Move the end keyframe to the playhead'}
+      ]);
+      if (ti != null && ti.params.length > 0) inspector.addHeader('Properties');
       if (ti != null) for (p in ti.params)
       {
         var name = p.name;
         switch (p.kind)
         {
+          case 'number' if (p.min != null && p.max != null && p.max - p.min <= 20000):
+            inspector.addSlider(name, () -> Std.parseFloat(Std.string(Reflect.field(f.params, name))), v -> editFx(() -> Reflect.setField(f.params, name, v)), p.min, p.max,
+              p.step ?? 1.0);
           case 'number':
             inspector.addNumber(name, () -> Std.parseFloat(Std.string(Reflect.field(f.params, name))), v -> editFx(() -> Reflect.setField(f.params, name, v)), p.step ?? 1.0, p.min,
               p.max);
+          case 'color':
+            inspector.addColor(name, () -> Std.string(Reflect.field(f.params, name) ?? '#FFFFFF'), v -> editFx(() -> Reflect.setField(f.params, name, v)));
           case 'bool':
             inspector.addToggle(name, () -> Reflect.field(f.params, name) == true, v -> editFx(() -> Reflect.setField(f.params, name, v)));
           case 'choice':
@@ -1314,6 +1396,8 @@ class EventSystemState extends GoldenEditorState
     // Song panel
     if (!cutsceneMode)
     {
+      inspector.addHeader('Keyboard');
+      inspector.addNote([for (l in shortcutHelp()) l].concat(['Click a character / stage object in the preview and drag it to move it', 'Drag the bar above the timeline to resize it']).join('\n'));
       inspector.addHeader('How to');
       inspector.addNote('1. Pick a tab on the left (Camera, Screen FX, Text...).\n2. Click an effect to add it at the red playhead, or drag it onto the timeline.\n3. Click it on the timeline to change it here.\n4. Space plays the preview; Bot Preview plays the real game.');
     }
@@ -1569,37 +1653,301 @@ class EventSystemState extends GoldenEditorState
 
   // ---- timeline ----------------------------------------------------------------------------------
 
+  // ---- layout (resizable timeline) -----------------------------------------------------------------
+
+  var panelBgs:Array<FlxSprite> = [];
+  var centreRects:Array<FlxSprite> = [];
+  var frameRects:Array<FlxSprite> = [];
+  var browserTop:Int = 0;
+  var transport:FlxSpriteGroup;
+  var transportBg:FlxSprite;
+  var tbStart:EButton;
+  var tbBack:EButton;
+  var tbFwd:EButton;
+  var tbStop:EButton;
+  var tbGame:EButton;
+  var tbZoomOut:EButton;
+  var tbZoomIn:EButton;
+  var tlPanel:FlxSprite;
+  var splitter:FlxSprite;
+  var splitterGrip:FlxSprite;
+  var tlButtons:Array<{b:EButton, right:Bool}> = [];
+  var tlSelInfo:FlxText;
+  var playLine:FlxSprite;
+  var playHead:FlxSprite;
+  var gizmo:FlxSprite;
+  var tabChips:Map<String, CategoryChip> = [];
+  /** Preview monitor rectangle (screen pixels). */
+  var pvX:Float = 0;
+  var pvY:Float = 0;
+  var pvW:Float = 0;
+  var pvH:Float = 0;
+
+  /** Zoom that shows the whole 1280x720 game in the preview monitor. */
+  function previewBase():Float
+    return pvW / FlxG.width;
+
+  function layoutPreviewRect():Void
+  {
+    var areaW:Float = FlxG.width - leftW - rightW - 20;
+    var areaH = tlTop() - GoldenEditorState.TOP - TRANSPORT_H - 16;
+    var w = areaW, h = w * 9 / 16;
+    if (h > areaH)
+    {
+      h = areaH;
+      w = h * 16 / 9;
+    }
+    pvW = Math.round(w);
+    pvH = Math.round(h);
+    pvX = Math.round(leftW + (FlxG.width - leftW - rightW - pvW) / 2);
+    pvY = GoldenEditorState.TOP + 8 + Math.round((areaH - pvH) / 2);
+  }
+
+  /** Put the preview cameras on the monitor; `zoomScale` keeps the user's zoom relative to the fit. */
+  function applyPreviewCameras(zoomScale:Float):Void
+  {
+    var z = previewBase();
+    camWorld.setPosition(pvX, pvY);
+    camWorld.setSize(Std.int(pvW), Std.int(pvH));
+    camWorld.zoom = camWorld.zoom * zoomScale;
+    for (c in [camPreviewHUD, camPreviewTop])
+    {
+      c.setPosition(pvX, pvY);
+      c.setSize(Std.int(pvW), Std.int(pvH));
+      c.zoom = z;
+    }
+  }
+
+  /** Place every panel for the current timeline height (also after dragging the splitter). */
+  function relayout():Void
+  {
+    var oldBase = pvW > 0 ? previewBase() : 0.0;
+    layoutPreviewRect();
+    if (oldBase > 0) applyPreviewCameras(previewBase() / oldBase);
+    else
+    {
+      applyPreviewCameras(1);
+      camWorld.zoom = previewBase();
+    }
+    var top = tlTop();
+    var panelH = top - GoldenEditorState.TOP;
+    for (s in panelBgs)
+    {
+      s.setGraphicSize(Std.int(s == panelBgs[0] ? leftW : rightW), Std.int(panelH));
+      s.updateHitbox();
+    }
+    // centre background around the monitor (top, bottom, left, right) and a thin monitor frame
+    var cx0 = leftW, cx1 = FlxG.width - rightW, cy0 = GoldenEditorState.TOP, cy1 = top;
+    var boxes = [
+      [cx0, cy0, cx1 - cx0, pvY - cy0], [cx0, pvY + pvH, cx1 - cx0, cy1 - pvY - pvH],
+      [cx0, pvY, pvX - cx0, pvH], [pvX + pvW, pvY, cx1 - pvX - pvW, pvH]
+    ];
+    for (i in 0...4)
+      place(centreRects[i], boxes[i][0], boxes[i][1], boxes[i][2], boxes[i][3]);
+    var fr = [[pvX - 2, pvY - 2, pvW + 4, 2], [pvX - 2, pvY + pvH, pvW + 4, 2], [pvX - 2, pvY, 2, pvH], [pvX + pvW, pvY, 2, pvH]];
+    for (i in 0...4)
+      place(frameRects[i], fr[i][0], fr[i][1], fr[i][2], fr[i][3]);
+    browser.setHeight(top - browserTop - 4);
+    inspector.setHeight(Std.int(top - GoldenEditorState.TOP - 10));
+    for (c in tabChips)
+      c.visible = c.y + RAIL_H < top - 2;
+    // transport bar under the monitor
+    var ty = pvY + pvH + 10;
+    var tx = leftW + 10, tw = FlxG.width - leftW - rightW - 20;
+    transportBg.setGraphicSize(tw, TRANSPORT_H - 6);
+    transportBg.updateHitbox();
+    transportBg.setPosition(tx, ty);
+    var cx = tx + tw / 2;
+    tbStart.setPosition(cx - 116, ty + 3);
+    tbBack.setPosition(cx - 82, ty + 3);
+    playButton.setPosition(cx - 46, ty + 2);
+    tbFwd.setPosition(cx + 52, ty + 3);
+    tbStop.setPosition(cx + 86, ty + 3);
+    tlTime.setPosition(tx + 12, ty + 8);
+    tlInfo.setPosition(tx + 12, ty + 26);
+    tlInfo.visible = cx - 116 - (tx + 12) > 150;
+    tbZoomIn.setPosition(tx + tw - 32, ty + 4);
+    tbZoomOut.setPosition(tx + tw - 62, ty + 4);
+    tbGame.setPosition(tx + tw - 160, ty + 4);
+    for (b in [tbStart, tbBack, playButton, tbFwd, tbStop, tbZoomIn, tbZoomOut, tbGame])
+      b.relog();
+    // timeline
+    tlPanel.setGraphicSize(FlxG.width, tlHeight);
+    tlPanel.updateHitbox();
+    tlPanel.setPosition(0, top);
+    splitter.setPosition(0, top - 2);
+    splitterGrip.setPosition(FlxG.width / 2 - 22, top - 2);
+    var lx = 8.0, rx = FlxG.width - 8.0;
+    for (e in tlButtons)
+    {
+      if (e.right)
+      {
+        rx -= e.b.bw;
+        e.b.setPosition(rx, top + 7);
+        rx -= 4;
+      }
+      else
+      {
+        e.b.setPosition(lx, top + 7);
+        lx += e.b.bw + 4;
+      }
+      e.b.relog();
+    }
+    tlSelInfo.setPosition(lx + 12, top + 12);
+    tlSelInfo.fieldWidth = rx - lx - 24;
+    if (tlBmp != null) tlBmp.dispose();
+    tlBmp = new BitmapData(FlxG.width, tlHeight - HEAD, true, 0);
+    tlGrid.loadGraphic(tlBmp);
+    tlGrid.setPosition(0, top + HEAD);
+    tlDirty = true;
+    EditorUI.mapLog('timeline:splitter', 0, top - 3, FlxG.width, 6);
+  }
+
+  static function place(s:FlxSprite, x:Float, y:Float, w:Float, h:Float):Void
+  {
+    s.visible = w >= 1 && h >= 1;
+    if (!s.visible) return;
+    s.setGraphicSize(Std.int(w), Std.int(h));
+    s.updateHitbox();
+    s.setPosition(x, y);
+  }
+
+  // ---- timeline geometry -------------------------------------------------------------------------
+
+  /** Rows of the timeline, top to bottom, with their height and (effect tracks) the lane of each effect. */
+  var rowGeo:Array<{name:String, y:Float, h:Float, lanes:Int}> = [];
+  var laneOf:Map<String, Int> = [];
+  var vScroll:Float = 0;
+  var contentRowsH:Float = 0;
+
+  inline function tracksTop():Float
+    return tlTop() + HEAD + RULER;
+
+  inline function tracksH():Float
+    return tlHeight - HEAD - RULER - SCROLL_H;
+
+  function computeRows():Void
+  {
+    rowGeo = [];
+    laneOf = [];
+    var y = 0.0;
+    var minMs = 70 / pps * 1000; // markers / short clips keep room for their label
+    for (name in rowsList())
+    {
+      var folded = collapsedTracks.get(name) == true;
+      var lanes = 1;
+      if (name != 'Player notes' && name != 'Opponent notes' && name != 'Chart events')
+      {
+        var ends:Array<Float> = [];
+        for (f in fx.effects)
+        {
+          if (f.track != name) continue;
+          var s = f.time, e = f.time + Math.max(f.duration, minMs);
+          var l = 0;
+          while (l < ends.length && ends[l] > s + 0.5)
+            l++;
+          if (l == ends.length) ends.push(e);
+          else
+            ends[l] = e;
+          laneOf.set(f.id, l);
+        }
+        lanes = Std.int(Math.max(1, ends.length));
+      }
+      var h = folded ? COLLAPSED_H : (name == 'Player notes' || name == 'Opponent notes' ? NOTES_H : lanes * LANE_H + 4);
+      rowGeo.push({name: name, y: y, h: h, lanes: lanes});
+      y += h + 2;
+    }
+    contentRowsH = y;
+    vScroll = Math.max(0, Math.min(Math.max(0, contentRowsH - tracksH()), vScroll));
+  }
+
+  function rowAt(viewY:Float):Null<String>
+  {
+    var r = rowGeoAt(viewY);
+    return r?.name;
+  }
+
+  function rowGeoAt(viewY:Float):Null<{name:String, y:Float, h:Float, lanes:Int}>
+  {
+    var ry = viewY - tracksTop() + vScroll;
+    for (r in rowGeo)
+      if (ry >= r.y && ry < r.y + r.h + 2) return r;
+    return null;
+  }
+
+  function fitTimeline():Void
+  {
+    pps = Math.max(10, Math.min(1200, (FlxG.width - NAME_W - 30) / Math.max(1, songLength / 1000)));
+    scrollMs = 0;
+    tlDirty = true;
+  }
+
+  function cycleSnap():Void
+  {
+    snap = switch (snap)
+    {
+      case 'beat': 'step';
+      case 'step': 'time';
+      case 'time': 'off';
+      default: 'beat';
+    }
+    notify('Snap: ${snapName()}');
+    tlDirty = true;
+  }
+
+  function snapName():String
+    return snap == 'time' ? '0.1s' : snap;
+
+  function snapTime(ms:Float):Float
+  {
+    var s = snap == 'beat' ? beatMs() : (snap == 'step' ? stepMs() : (snap == 'time' ? 100.0 : 0.0));
+    return s <= 0 ? Math.max(0, ms) : Math.max(0, Math.round(ms / s) * s);
+  }
+
   inline function xToMs(x:Float):Float
     return scrollMs + (x - NAME_W) / pps * 1000;
 
   inline function msToX(ms:Float):Float
     return NAME_W + (ms - scrollMs) / 1000 * pps;
 
-  function rowAt(viewY:Float):Null<String>
-  {
-    var r = Std.int((viewY - (tlTop() + HEAD + RULER)) / ROW) + rowScroll;
-    var rows = rowsList();
-    return r >= 0 && r < rows.length ? rows[r] : null;
-  }
+  // ---- timeline drawing --------------------------------------------------------------------------
 
-  function visibleRows():Int
-    return Std.int((TL_H - HEAD - RULER) / ROW);
+  var tlShape:openfl.display.Shape = new openfl.display.Shape();
+
+  static inline function rgb(c:Int):Int
+    return c & 0xFFFFFF;
+
+  function drawGlyph(name:String, size:Int, x:Float, y:Float, color:Int):Void
+  {
+    var g = FxIcons.glyphBitmap(name, size);
+    var m = new openfl.geom.Matrix();
+    m.translate(Std.int(x), Std.int(y));
+    var ct = new openfl.geom.ColorTransform(((color >> 16) & 0xFF) / 255, ((color >> 8) & 0xFF) / 255, (color & 0xFF) / 255, 1);
+    tlBmp.draw(g, m, ct, null, null, true);
+  }
 
   function redrawTimeline():Void
   {
     tlDirty = false;
+    computeRows();
     var b = tlBmp;
-    b.fillRect(b.rect, 0xFF1B1820);
-    clipLabel = 0;
     var w = FlxG.width;
-    // ruler: beats and bars
-    b.fillRect(new Rectangle(NAME_W, 0, w - NAME_W, RULER - 1), 0xFF2A2633);
+    var bh = b.height;
+    b.fillRect(b.rect, 0xFF0F0B15);
+    clipLabel = 0;
+    var gr = tlShape.graphics;
+    gr.clear();
+    // ruler: bars (numbered) and beats
+    b.fillRect(new Rectangle(NAME_W, 0, w - NAME_W, RULER), 0xFF17121F);
     var bm = beatMs();
-    var firstBeat = Math.floor(scrollMs / bm);
     var labels = 0;
     for (t in tlRuler)
       t.text = '';
-    var beat = firstBeat;
+    var beat = Math.floor(scrollMs / bm);
+    var barPx = pps * bm * 4 / 1000;
+    var labelEvery = barPx > 70 ? 1 : (barPx > 30 ? 2 : (barPx > 14 ? 4 : 8));
+    var rowsTop = RULER;
+    var rowsBottom = bh - SCROLL_H;
     while (true)
     {
       var x = msToX(beat * bm);
@@ -1607,41 +1955,89 @@ class EventSystemState extends GoldenEditorState
       if (x >= NAME_W)
       {
         var bar = beat % 4 == 0;
-        b.fillRect(new Rectangle(x, bar ? 0 : RULER / 2, 1, bar ? b.height : RULER / 2), bar ? 0xFF4A4458 : 0xFF333040);
-        if (bar && labels < tlRuler.length && pps * bm * 4 / 1000 > 40)
+        b.fillRect(new Rectangle(x, bar ? 6 : 15, 1, bar ? RULER - 6 : RULER - 15), bar ? 0xFF6A5E80 : 0xFF3A3248);
+        b.fillRect(new Rectangle(x, rowsTop, 1, rowsBottom - rowsTop), bar ? 0xFF231C2E : 0xFF18131F);
+        var barNo = Std.int(beat / 4);
+        if (bar && barNo % labelEvery == 0 && labels < tlRuler.length)
         {
-          tlRuler[labels].text = FxModel.fmtTime(beat * bm).substr(0, 7);
-          tlRuler[labels].x = x + 2;
+          tlRuler[labels].text = '${barNo + 1}   ${FxModel.fmtTime(beat * bm).split(".")[0]}';
+          tlRuler[labels].setPosition(x + 3, tlTop() + HEAD + 2);
           labels++;
         }
       }
       beat++;
     }
-    var rows = rowsList();
-    var vr = visibleRows();
+    // rows
     for (t in tlNames)
-      t.text = '';
-    for (r in 0...vr)
     {
-      var idx = r + rowScroll;
-      if (idx >= rows.length) break;
-      var name = rows[idx];
-      var t = trackInfo(name);
-      var y = RULER + r * ROW;
-      b.fillRect(new Rectangle(0, y, NAME_W - 2, ROW - 1), 0xFF24212B);
-      // lock and visibility markers
-      b.fillRect(new Rectangle(4, y + 2, 10, ROW - 5), t.locked ? 0xFFFF7A5C : 0xFF4ADE80);
-      if (r < tlNames.length)
+      t.text = '';
+      t.visible = false;
+    }
+    var nameIdx = 0;
+    for (r in rowGeo)
+    {
+      var y = rowsTop + r.y - vScroll;
+      if (y + r.h < rowsTop || y > rowsBottom) continue;
+      var info = trackInfo(r.name);
+      var col = FxIcons.trackColor(r.name);
+      var folded = collapsedTracks.get(r.name) == true;
+      // header
+      var hy = Math.max(rowsTop, y), hh = Math.min(y + r.h, rowsBottom) - hy;
+      if (hh <= 0) continue;
+      b.fillRect(new Rectangle(0, hy, NAME_W - 2, hh), 0xFF18131F);
+      b.fillRect(new Rectangle(0, hy, 4, hh), 0xFF000000 | rgb(col));
+      // lane background
+      b.fillRect(new Rectangle(NAME_W, hy, w - NAME_W, hh), info.locked ? 0xFF1A1317 : 0xFF141019);
+      if (info.locked)
       {
-        tlNames[r].text = name;
-        tlNames[r].color = t.locked ? EditorUI.MUTED : EditorUI.TEXT;
+        var sx = NAME_W - ((scrollMs / 1000 * pps) % 12);
+        while (sx < w)
+        {
+          b.fillRect(new Rectangle(sx, hy, 2, hh), 0x22FF7A5C);
+          sx += 12;
+        }
       }
-      if (t.locked) b.fillRect(new Rectangle(NAME_W, y, w - NAME_W, ROW - 1), 0x22FF7A5C);
-      // contents
-      if (name == 'Player notes' || name == 'Opponent notes')
+      if (y >= rowsTop && y + 16 <= rowsBottom)
       {
-        var pl = name == 'Player notes';
+        // arrow, icon, name, lock
+        // fold arrow: pointing down when open, right when folded
+        gr.beginFill(0x9D94AF, 1);
+        if (folded)
+        {
+          gr.moveTo(10, y + 3);
+          gr.lineTo(15, y + 7);
+          gr.lineTo(10, y + 11);
+        }
+        else
+        {
+          gr.moveTo(9, y + 7);
+          gr.lineTo(17, y + 7);
+          gr.lineTo(13, y + 12);
+        }
+        gr.endFill();
+        drawGlyph(FxIcons.TRACK_ICONS.get(r.name) ?? 'event', folded ? 10 : 14, 22, y + (folded ? 2 : 4), col);
+        if (nameIdx < tlNames.length)
+        {
+          var nt = tlNames[nameIdx++];
+          nt.text = r.name;
+          nt.size = folded ? 10 : 11;
+          nt.color = info.locked ? 0xFF9D94AF : 0xFFF4EEDD;
+          nt.setPosition(42, tlTop() + HEAD + y + (folded ? 0 : 3));
+          nt.visible = true;
+        }
+        // lock button (right of the header)
+        var lx = NAME_W - 22, ly = y + (folded ? 1 : 4);
+        b.fillRect(new Rectangle(lx, ly + 5, 12, 8), info.locked ? 0xFFFF7A5C : 0xFF4ADE80);
+        b.fillRect(new Rectangle(lx + 2, ly, 2, 6), info.locked ? 0xFFFF7A5C : 0xFF4ADE80);
+        b.fillRect(new Rectangle(lx + 8, ly + (info.locked ? 0 : 2), 2, info.locked ? 6 : 3), info.locked ? 0xFFFF7A5C : 0xFF4ADE80);
+        b.fillRect(new Rectangle(lx + 2, ly, 8, 2), info.locked ? 0xFFFF7A5C : 0xFF4ADE80);
+      }
+      // contents
+      if (r.name == 'Player notes' || r.name == 'Opponent notes')
+      {
+        var pl = r.name == 'Player notes';
         var cols = [0xFFC24B99, 0xFF00FFFF, 0xFF12FA05, 0xFFF9393F];
+        var laneH = folded ? 3 : 7;
         for (n in notes())
         {
           var d = Std.int(n.d);
@@ -1650,75 +2046,262 @@ class EventSystemState extends GoldenEditorState
           if (x < NAME_W - 4 || x > w) continue;
           var sel = selNotes.contains(n);
           var lane = d % 4;
-          var ny = y + 1 + lane * 3;
+          var ny = y + 3 + lane * laneH;
+          if (ny < rowsTop || ny > rowsBottom - laneH) continue;
           var sus:Float = n.l ?? 0.0;
-          if (sus > 0) b.fillRect(new Rectangle(x, ny + 1, Math.max(1, sus / 1000 * pps), 1), cols[lane]);
-          b.fillRect(new Rectangle(x - 1, ny, 3, 3), sel ? 0xFFFFFFFF : cols[lane]);
+          if (sus > 0) b.fillRect(new Rectangle(x, ny + laneH / 2 - 1, Math.max(1, sus / 1000 * pps), 2), (cols[lane] & 0xFFFFFF) | 0x99000000);
+          b.fillRect(new Rectangle(x - 2, ny, 5, laneH - 1), sel ? 0xFFFFFFFF : cols[lane]);
         }
       }
-      else if (name == 'Chart events')
+      else if (r.name == 'Chart events')
       {
         for (e in events())
         {
           var x = msToX(e.t);
           if (x < NAME_W - 4 || x > w) continue;
-          b.fillRect(new Rectangle(x - 2, y + 2, 5, ROW - 5), e == selEvent ? 0xFFFFFFFF : 0xFFB98CFF);
+          var cy = y + r.h / 2;
+          gr.beginFill(e == selEvent ? 0xFFFFFF : rgb(col), 1);
+          var s = folded ? 4 : 7;
+          gr.moveTo(x, cy - s);
+          gr.lineTo(x + s, cy);
+          gr.lineTo(x, cy + s);
+          gr.lineTo(x - s, cy);
+          gr.endFill();
         }
       }
       else
       {
         for (f in fx.effects)
         {
-          if (f.track != name) continue;
+          if (f.track != r.name) continue;
           var x0 = msToX(f.time), x1 = msToX(f.time + Math.max(f.duration, 0));
-          if (x1 < NAME_W || x0 > w) continue;
-          var wpx = Math.max(4, x1 - x0);
-          // one colour per track (like clips in a video editor); selected = bright with a white edge
-          var base = TRACK_COLORS.get(name) ?? 0xFFC9A040;
-          var col = f.enabled == false ? 0xFF4A4458 : base;
-          var cx0 = Math.max(NAME_W, x0), cw = wpx - Math.max(0, NAME_W - x0);
-          if (f == selFx) b.fillRect(new Rectangle(cx0 - 1, y, cw + 2, ROW - 1), 0xFFFFFFFF);
-          b.fillRect(new Rectangle(cx0, y + 1, cw, ROW - 3), col);
-          b.fillRect(new Rectangle(Math.max(NAME_W, x0 + wpx - 2), y + 1, 2, ROW - 3), 0x66000000);
-          if (cw > 34 && clipLabel < tlClips.length)
+          var zero = f.duration <= 0;
+          if (x1 + (zero ? 80 : 0) < NAME_W || x0 > w) continue;
+          var lane = folded ? 0 : (laneOf.get(f.id) ?? 0);
+          var by = y + 2 + lane * LANE_H;
+          var bhh = folded ? COLLAPSED_H - 4 : LANE_H - 3;
+          if (by < rowsTop - 1 || by + bhh > rowsBottom + 1) continue;
+          var sel = f == selFx;
+          var c = f.enabled == false ? 0x4A4458 : rgb(col);
+          var title = FxModel.typeInfo(f.type)?.title ?? f.type;
+          if (zero)
           {
-            var lt = tlClips[clipLabel++];
-            lt.text = FxModel.typeInfo(f.type)?.title ?? f.type;
-            lt.x = cx0 + 3;
-            lt.y = tlTop() + HEAD + y;
-            lt.fieldWidth = cw - 5;
-            lt.visible = true;
+            // instant effect: a diamond marker with its name next to it
+            var cy = by + bhh / 2, s = bhh / 2;
+            if (sel)
+            {
+              gr.beginFill(0xF5C542, 1);
+              gr.moveTo(x0, cy - s - 2);
+              gr.lineTo(x0 + s + 2, cy);
+              gr.lineTo(x0, cy + s + 2);
+              gr.lineTo(x0 - s - 2, cy);
+              gr.endFill();
+            }
+            gr.beginFill(c, 1);
+            gr.moveTo(x0, cy - s);
+            gr.lineTo(x0 + s, cy);
+            gr.lineTo(x0, cy + s);
+            gr.lineTo(x0 - s, cy);
+            gr.endFill();
+            if (!folded && clipLabel < tlClips.length && x0 + 8 > NAME_W)
+            {
+              var lt = tlClips[clipLabel++];
+              lt.text = title;
+              lt.color = 0xFFDCD3EA;
+              lt.setPosition(x0 + s + 3, tlTop() + HEAD + by + 3);
+              lt.fieldWidth = 140;
+              lt.wordWrap = false;
+              lt.visible = true;
+            }
+            continue;
+          }
+          var cx0 = Math.max(NAME_W, x0), cw = Math.max(4, x1 - cx0);
+          if (sel)
+          {
+            gr.beginFill(0xF5C542, 1);
+            gr.drawRoundRect(cx0 - 2, by - 2, cw + 4, bhh + 4, 10, 10);
+            gr.endFill();
+          }
+          gr.beginFill(c, sel ? 1 : 0.88);
+          gr.drawRoundRect(cx0, by, cw, bhh, 8, 8);
+          gr.endFill();
+          if (!folded)
+          {
+            gr.beginFill(0xFFFFFF, 0.16);
+            gr.drawRoundRect(cx0 + 1, by + 1, cw - 2, 5, 6, 6);
+            gr.endFill();
+            // resize grip at the end
+            if (cw > 16)
+            {
+              gr.beginFill(0x000000, 0.35);
+              gr.drawRect(cx0 + cw - 6, by + 5, 1, bhh - 10);
+              gr.drawRect(cx0 + cw - 4, by + 5, 1, bhh - 10);
+              gr.endFill();
+            }
+          }
+          if (!folded && cw > 24)
+          {
+            iconQueue.push({name: FxIcons.forItem('fx', f.type), x: cx0 + 4, y: by + 3});
+            if (cw > 44 && clipLabel < tlClips.length)
+            {
+              var lt = tlClips[clipLabel++];
+              lt.text = f.label != null && f.label != '' ? f.label : title;
+              lt.color = 0xFF120E18;
+              lt.setPosition(cx0 + 21, tlTop() + HEAD + by + 3);
+              lt.fieldWidth = cw - 28;
+              lt.wordWrap = false;
+              lt.visible = true;
+            }
           }
         }
       }
-      EditorUI.mapLog('track:$name', NAME_W, tlTop() + HEAD + y, w - NAME_W, ROW);
-      EditorUI.mapLog('lock:$name', 4, tlTop() + HEAD + y, 10, ROW);
+      if (y >= rowsTop && y + r.h <= rowsBottom + 2)
+      {
+        EditorUI.mapLog('track:${r.name}', NAME_W, tlTop() + HEAD + y, w - NAME_W, r.h);
+        EditorUI.mapLog('lock:${r.name}', NAME_W - 22, tlTop() + HEAD + y + (folded ? 1 : 4), 12, 13);
+        EditorUI.mapLog('collapse:${r.name}', 4, tlTop() + HEAD + y, 30, Math.min(r.h, 16));
+      }
     }
-    // playhead
-    var px = msToX(playhead);
-    if (px >= NAME_W && px < w) b.fillRect(new Rectangle(px - 1, 0, 2, b.height), 0xFFFF5C5C);
-    tlTime.text = '${FxModel.fmtTime(playhead)} / ${FxModel.fmtTime(songLength)}';
+    b.draw(tlShape, null, null, null, null, true);
+    for (q in iconQueue)
+      drawGlyph(q.name, 13, q.x, q.y, 0x120E18);
+    iconQueue = [];
+    // header column edge + ruler corner
+    b.fillRect(new Rectangle(NAME_W - 2, 0, 2, bh), 0xFF241D30);
+    b.fillRect(new Rectangle(0, 0, NAME_W - 2, RULER), 0xFF17121F);
+    // scrollbars: horizontal (song) and vertical (tracks)
+    var sbY = bh - SCROLL_H + 2;
+    b.fillRect(new Rectangle(NAME_W, sbY, w - NAME_W - 4, SCROLL_H - 4), 0xFF17121F);
+    var visMs = (w - NAME_W) / pps * 1000;
+    var total = Math.max(songLength, scrollMs + visMs);
+    var tx0 = NAME_W + (scrollMs / total) * (w - NAME_W - 4);
+    var tw = Math.max(24, visMs / total * (w - NAME_W - 4));
+    b.fillRect(new Rectangle(tx0, sbY, tw, SCROLL_H - 4), 0xFF4B3F5E);
+    hThumb = {x: tx0, w: tw};
+    if (contentRowsH > tracksH())
+    {
+      var vh = tracksH();
+      var th = Math.max(20, vh * vh / contentRowsH);
+      var ty = RULER + (vScroll / (contentRowsH - vh)) * (vh - th);
+      b.fillRect(new Rectangle(w - 6, RULER, 4, vh), 0xFF17121F);
+      b.fillRect(new Rectangle(w - 6, ty, 4, th), 0xFF4B3F5E);
+    }
     for (i in clipLabel...tlClips.length)
       tlClips[i].visible = false;
-    tlInfo.text = 'beat ${Math.floor(playhead / beatMs())}  ${Math.round(bpm)} BPM';
-    if (snapButton.caption != 'Snap: $snap') snapButton.setCaption('Snap: $snap');
+    tlGrid.dirty = true;
+    tlInfo.text = 'bar ${Math.floor(playhead / beatMs() / 4) + 1}  beat ${Math.floor(playhead / beatMs()) % 4 + 1}   ${Math.round(bpm)} BPM';
+    if (snapButton.caption != 'Snap: ${snapName()}') snapButton.setCaption('Snap: ${snapName()}');
+    tlSelInfo.text = selectionSummary();
     EditorUI.mapLog('timeline:ruler', NAME_W, tlTop() + HEAD, w - NAME_W, RULER);
+    placePlayhead();
   }
+
+  var iconQueue:Array<{name:String, x:Float, y:Float}> = [];
+  var hThumb:{x:Float, w:Float} = {x: 0, w: 0};
+
+  function selectionSummary():String
+  {
+    if (selFx != null)
+      return '${FxModel.typeInfo(selFx.type)?.title ?? selFx.type}  ${FxModel.fmtTime(selFx.time)}' + (selFx.duration > 0 ? ' - ${FxModel.fmtTime(selFx.time + selFx.duration)}' : '') + '  (${selFx.track})';
+    if (selNotes.length > 0) return '${selNotes.length} note${selNotes.length > 1 ? "s" : ""} selected';
+    if (selEvent != null) return 'Chart event ${selEvent.e} at ${FxModel.fmtTime(selEvent.t)}';
+    return '${fx.effects.length} effects   drag clips to move, drag their end to resize';
+  }
+
+  /** The playhead is its own sprite, so playback does not redraw the whole timeline every frame. */
+  function placePlayhead():Void
+  {
+    var px = msToX(playhead);
+    var vis = px >= NAME_W && px < FlxG.width;
+    playLine.visible = playHead.visible = vis;
+    if (!vis) return;
+    var top = tlTop() + HEAD;
+    playLine.setGraphicSize(2, Std.int(tlHeight - HEAD - SCROLL_H));
+    playLine.updateHitbox();
+    playLine.setPosition(px - 1, top);
+    playHead.setPosition(px - 6.5, top + 2);
+    tlTime.text = '${FxModel.fmtTime(playhead)}  /  ${FxModel.fmtTime(songLength)}';
+  }
+
+  // ---- timeline mouse ----------------------------------------------------------------------------
+
+  var splitDrag:Null<{y0:Float, h0:Int}> = null;
+  var hScrollDrag:Null<{x0:Float, s0:Float}> = null;
 
   function timelineMouse():Void
   {
     var p = FlxG.mouse.getViewPosition(camUI);
     var top = tlTop() + HEAD;
-    var inTl = p.y >= top && p.y < tlTop() + TL_H;
+    var tlBottom = tlTop() + tlHeight;
+    // splitter: drag the top edge of the timeline to resize it
+    var onSplit = Math.abs(p.y - tlTop()) <= 4;
+    splitterGrip.color = onSplit || splitDrag != null ? 0xFFF5C542 : 0xFF5A4E6E;
+    if (FlxG.mouse.justPressed && onSplit)
+    {
+      splitDrag = {y0: p.y, h0: tlHeight};
+      p.put();
+      return;
+    }
+    if (splitDrag != null)
+    {
+      if (FlxG.mouse.pressed)
+      {
+        var nh = Std.int(Math.max(MIN_TL, Math.min(MAX_TL, splitDrag.h0 - (p.y - splitDrag.y0))));
+        if (nh != tlHeight)
+        {
+          tlHeight = nh;
+          relayout();
+        }
+      }
+      else
+      {
+        splitDrag = null;
+        trace('[GOLDEN EDITOR] Event System: timeline height $tlHeight');
+      }
+      p.put();
+      return;
+    }
+    var inTl = p.y >= top && p.y < tlBottom;
+    // horizontal scrollbar
+    var sbTop = tlBottom - SCROLL_H;
+    if (FlxG.mouse.justPressed && inTl && p.y >= sbTop && p.x >= NAME_W)
+    {
+      if (p.x >= hThumb.x && p.x <= hThumb.x + hThumb.w) hScrollDrag = {x0: p.x, s0: scrollMs};
+      else
+        scrollMs = Math.max(0, scrollMs + (p.x < hThumb.x ? -1 : 1) * (FlxG.width - NAME_W) / pps * 800);
+      tlDirty = true;
+      p.put();
+      return;
+    }
+    if (hScrollDrag != null)
+    {
+      if (FlxG.mouse.pressed)
+      {
+        var visMs = (FlxG.width - NAME_W) / pps * 1000;
+        var total = Math.max(songLength, scrollMs + visMs);
+        scrollMs = Math.max(0, hScrollDrag.s0 + (p.x - hScrollDrag.x0) / (FlxG.width - NAME_W - 4) * total);
+        tlDirty = true;
+      }
+      else
+        hScrollDrag = null;
+      p.put();
+      return;
+    }
     if (inTl && FlxG.mouse.wheel != 0)
     {
-      if (FlxG.keys.pressed.CONTROL) zoomTimeline(FlxG.mouse.wheel > 0 ? 1.2 : 1 / 1.2);
-      else if (FlxG.keys.pressed.SHIFT) rowScroll = Std.int(Math.max(0, Math.min(rowsList().length - visibleRows(), rowScroll - FlxG.mouse.wheel)));
+      if (FlxG.keys.pressed.CONTROL)
+      {
+        // zoom around the time under the mouse
+        var at = xToMs(Math.max(NAME_W, p.x));
+        zoomTimeline(FlxG.mouse.wheel > 0 ? 1.2 : 1 / 1.2);
+        scrollMs = Math.max(0, at - (Math.max(NAME_W, p.x) - NAME_W) / pps * 1000);
+      }
+      else if (FlxG.keys.pressed.SHIFT || p.x < NAME_W) vScroll = Math.max(0, vScroll - FlxG.mouse.wheel * 24);
       else
         scrollMs = Math.max(0, scrollMs - FlxG.mouse.wheel * 120000 / pps);
       tlDirty = true;
     }
-    if (FlxG.mouse.justPressed && inTl)
+    if (FlxG.mouse.justPressed && inTl && p.y < sbTop)
     {
       var ms = xToMs(p.x);
       trace('[GOLDEN EDITOR] Event System: timeline click at ${Std.int(p.x)},${Std.int(p.y)} (${rowAt(p.y) ?? "ruler"}, ${Math.round(ms)} ms)');
@@ -1730,7 +2313,7 @@ class EventSystemState extends GoldenEditorState
       else
       {
         var row = rowAt(p.y);
-        if (row != null && p.x < 16)
+        if (row != null && p.x >= NAME_W - 26 && p.x < NAME_W - 4)
         {
           var t = trackInfo(row);
           t.locked = !t.locked;
@@ -1739,8 +2322,15 @@ class EventSystemState extends GoldenEditorState
           notify('Track "$row" ${t.locked ? "locked" : "unlocked"}');
           tlDirty = inspectorDirty = true;
         }
+        else if (row != null && p.x < NAME_W - 26)
+        {
+          collapsedTracks.set(row, collapsedTracks.get(row) != true);
+          UISound.play(Scroll);
+          trace('[GOLDEN EDITOR] Event System: track "$row" ${collapsedTracks.get(row) ? "collapsed" : "expanded"}');
+          tlDirty = true;
+        }
         else if (row != null && p.x >= NAME_W)
-          pickAt(row, ms, p.x);
+          pickAt(row, ms, p.x, p.y);
       }
     }
     if (drag != null && FlxG.mouse.pressed)
@@ -1765,6 +2355,9 @@ class EventSystemState extends GoldenEditorState
           tlDirty = true;
         default:
       }
+      // dragging near the edges scrolls the timeline
+      if (drag.kind != 'scrub' && p.x > FlxG.width - 30) scrollMs += 2000 / pps * 10;
+      if (drag.kind != 'scrub' && p.x < NAME_W + 10 && scrollMs > 0) scrollMs = Math.max(0, scrollMs - 2000 / pps * 10);
     }
     if (drag != null && FlxG.mouse.justReleased)
     {
@@ -1788,7 +2381,7 @@ class EventSystemState extends GoldenEditorState
     p.put();
   }
 
-  function pickAt(row:String, ms:Float, px:Float):Void
+  function pickAt(row:String, ms:Float, px:Float, py:Float):Void
   {
     var tol = 6 / pps * 1000;
     var locked = trackInfo(row).locked;
@@ -1826,12 +2419,18 @@ class EventSystemState extends GoldenEditorState
     }
     else
     {
+      // the lane under the mouse (expanded tracks stack overlapping clips)
+      var g = rowGeoAt(py);
+      var folded = collapsedTracks.get(row) == true;
+      var lane = g == null || folded ? -1 : Std.int((py - tracksTop() + vScroll - g.y - 2) / LANE_H);
       var i = fx.effects.length - 1;
+      var labelMs = 70 / pps * 1000;
       while (i >= 0)
       {
         var f = fx.effects[i--];
         if (f.track != row) continue;
-        var end = f.time + Math.max(f.duration, tol);
+        if (lane >= 0 && (laneOf.get(f.id) ?? 0) != lane) continue;
+        var end = f.time + Math.max(f.duration, f.duration <= 0 ? labelMs : tol);
         if (ms >= f.time - tol && ms <= end)
         {
           selFx = f;
@@ -1843,6 +2442,256 @@ class EventSystemState extends GoldenEditorState
     }
     if (locked && (selFx != null || selNotes.length > 0 || selEvent != null)) setStatus('Track "$row" is locked: selected for viewing only');
     inspectorDirty = tlDirty = true;
+  }
+
+  // ---- preview: select and move things visually -------------------------------------------------
+
+  /** What is selected in the preview: a character, a stage object, an extra prop, or the selected text/image effect. */
+  var pvSel:Null<{kind:String, key:String}> = null;
+  var pvDrag:Null<{mx:Float, my:Float, ox:Float, oy:Float, moved:Bool}> = null;
+
+  /** Screen position of a point on a camera (any preview camera). */
+  static function camToScreen(cam:FlxCamera, wx:Float, wy:Float):{x:Float, y:Float}
+    return {x: (wx - cam.scroll.x - cam.viewMarginX) * cam.zoom + cam.x, y: (wy - cam.scroll.y - cam.viewMarginY) * cam.zoom + cam.y};
+
+  /** Screen rectangle of the current preview selection (for the gold selection frame). */
+  function pvSelRect():Null<{x:Float, y:Float, w:Float, h:Float}>
+  {
+    if (pvSel == null) return null;
+    switch (pvSel.kind)
+    {
+      case 'overlay':
+        if (selFx == null || selFx.id != pvSel.key) return null;
+        var pr:Dynamic = selFx.params;
+        var w:Float, h:Float;
+        if (selFx.type == 'text')
+        {
+          var sz:Float = pr.size ?? 64.0;
+          var lines = Std.string(pr.text ?? '').split('\n');
+          var longest = 0;
+          for (l in lines)
+            longest = Std.int(Math.max(longest, l.length));
+          w = Math.max(40, longest * sz * 0.62);
+          h = lines.length * sz * 1.15;
+        }
+        else
+        {
+          var sc:Float = pr.scale ?? 1.0;
+          w = 300 * sc;
+          h = 200 * sc;
+        }
+        var cam = camPreviewHUD;
+        var a = camToScreen(cam, (pr.x ?? 640.0) - w / 2, (pr.y ?? 360.0) - h / 2);
+        return {x: a.x, y: a.y, w: w * cam.zoom, h: h * cam.zoom};
+      default:
+        var s = pvSprite(pvSel);
+        if (s == null) return null;
+        var a = camToScreen(camWorld, s.x, s.y);
+        return {x: a.x, y: a.y, w: s.width * camWorld.zoom, h: s.height * camWorld.zoom};
+    }
+  }
+
+  function pvSprite(sel:{kind:String, key:String}):Null<FlxSprite>
+  {
+    return switch (sel.kind)
+    {
+      case 'char': chars.get(sel.key);
+      case 'prop': stage?.getNamedProp(sel.key);
+      case 'extra': extrasProp(sel.key);
+      default: null;
+    }
+  }
+
+  /** What is under the mouse in the preview: overlay of the selected effect first, then characters, props. */
+  function pvPick():Null<{kind:String, key:String}>
+  {
+    if (selFx != null && (selFx.type == 'text' || selFx.type == 'image' || selFx.type == 'jumpscare'))
+    {
+      var old = pvSel;
+      pvSel = {kind: 'overlay', key: selFx.id};
+      var r = pvSelRect();
+      pvSel = old;
+      var m = FlxG.mouse.getViewPosition(camUI);
+      var hit = r != null && m.x >= r.x && m.x <= r.x + r.w && m.y >= r.y && m.y <= r.y + r.h;
+      m.put();
+      if (hit) return {kind: 'overlay', key: selFx.id};
+    }
+    var wp = FlxG.mouse.getWorldPosition(camWorld);
+    var found:Null<{kind:String, key:String}> = null;
+    for (k in ['bf', 'dad', 'gf'])
+    {
+      var c = chars.get(k);
+      if (c != null && c.visible && c.alpha > 0.05 && c.overlapsPoint(wp, true, camWorld)) found = {kind: 'char', key: k};
+    }
+    if (found == null && extras != null)
+      for (pr in extras.props)
+        if (pr.s != null && pr.s.visible && pr.s.overlapsPoint(wp, true, camWorld)) found = {kind: 'extra', key: Std.string(pr.data.image)};
+    if (found == null && stage != null)
+    {
+      // topmost named stage object under the mouse
+      var best:Null<String> = null;
+      for (name => s in @:privateAccess stage.namedProps)
+        if (s != null && s.visible && s.alpha > 0.05 && s.overlapsPoint(wp, true, camWorld)) best = name;
+      if (best != null) found = {kind: 'prop', key: best};
+    }
+    wp.put();
+    return found;
+  }
+
+  static function targetFor(charKey:String):String
+    return charKey == 'bf' ? 'player' : (charKey == 'dad' ? 'opponent' : 'girlfriend');
+
+  /** Left-drag in the preview: select a character / stage object / the selected text or image and move it. */
+  function previewMouse():Void
+  {
+    if (FlxG.mouse.justPressed && mouseInWorkspace() && !FlxG.keys.pressed.SPACE)
+    {
+      var hit = pvPick();
+      pvSel = hit;
+      if (hit != null)
+      {
+        var ox = 0.0, oy = 0.0;
+        if (hit.kind == 'overlay')
+        {
+          ox = selFx.params.x ?? 640.0;
+          oy = selFx.params.y ?? 360.0;
+        }
+        else
+        {
+          var s = pvSprite(hit);
+          if (s != null)
+          {
+            ox = s.x;
+            oy = s.y;
+          }
+        }
+        var m = FlxG.mouse.getViewPosition(camUI);
+        pvDrag = {mx: m.x, my: m.y, ox: ox, oy: oy, moved: false};
+        m.put();
+        trace('[GOLDEN EDITOR] Event System: preview selected ${hit.kind} "${hit.key}"');
+        setStatus(switch (hit.kind)
+        {
+          case 'overlay': 'Drag to move the ${selFx.type} on screen';
+          case 'char': 'Drag to move ${hit.key} (adds a Character Move at the playhead)';
+          case 'prop': 'Drag to move the stage object "${hit.key}" (adds a Stage Object Move at the playhead)';
+          default: 'Drag to move the extra prop "${hit.key}"';
+        });
+      }
+    }
+    if (pvDrag != null && pvSel != null && FlxG.mouse.pressed)
+    {
+      var m = FlxG.mouse.getViewPosition(camUI);
+      var dxs = m.x - pvDrag.mx, dys = m.y - pvDrag.my;
+      m.put();
+      if (Math.abs(dxs) + Math.abs(dys) > 3) pvDrag.moved = true;
+      if (pvDrag.moved)
+      {
+        if (pvSel.kind == 'overlay')
+        {
+          var z = camPreviewHUD.zoom;
+          Reflect.setField(selFx.params, 'x', Math.round(pvDrag.ox + dxs / z));
+          Reflect.setField(selFx.params, 'y', Math.round(pvDrag.oy + dys / z));
+          runtime.reset();
+          runtime.skipTo(playhead);
+        }
+        else
+        {
+          var s = pvSprite(pvSel);
+          if (s != null) s.setPosition(pvDrag.ox + dxs / camWorld.zoom, pvDrag.oy + dys / camWorld.zoom);
+        }
+      }
+    }
+    if (pvDrag != null && FlxG.mouse.justReleased)
+    {
+      var d = pvDrag;
+      pvDrag = null;
+      if (d.moved && pvSel != null) finishPreviewMove(d);
+    }
+    // gold selection frame
+    var r = pvSelRect();
+    gizmo.visible = r != null;
+    if (r != null)
+    {
+      var w = Std.int(Math.max(4, r.w)), h = Std.int(Math.max(4, r.h));
+      if (gizmo.frameWidth != w + 4 || gizmo.frameHeight != h + 4)
+      {
+        gizmo.makeGraphic(w + 4, h + 4, 0, true);
+        var gb = gizmo.pixels;
+        var c = 0xFFF5C542;
+        gb.fillRect(new Rectangle(0, 0, w + 4, 2), c);
+        gb.fillRect(new Rectangle(0, h + 2, w + 4, 2), c);
+        gb.fillRect(new Rectangle(0, 0, 2, h + 4), c);
+        gb.fillRect(new Rectangle(w + 2, 0, 2, h + 4), c);
+        for (pt in [[0, 0], [w - 4, 0], [0, h - 4], [w - 4, h - 4]])
+          gb.fillRect(new Rectangle(pt[0], pt[1], 8, 8), c);
+        gizmo.dirty = true;
+      }
+      gizmo.setPosition(r.x - 2, r.y - 2);
+      // keep the frame inside the preview monitor
+      gizmo.visible = r.x + r.w > pvX && r.x < pvX + pvW && r.y + r.h > pvY && r.y < pvY + pvH;
+    }
+  }
+
+  /** A finished preview drag becomes real data: effect parameters, a move effect, or an extra prop position. */
+  function finishPreviewMove(d:{mx:Float, my:Float, ox:Float, oy:Float, moved:Bool}):Void
+  {
+    switch (pvSel.kind)
+    {
+      case 'overlay':
+        changed();
+        inspectorDirty = true;
+        trace('[GOLDEN EDITOR] Event System: ${selFx.type} moved to ${selFx.params.x}, ${selFx.params.y}');
+      case 'char' | 'prop':
+        var s = pvSprite(pvSel);
+        if (s == null) return;
+        var dx = Math.round(s.x - d.ox), dy = Math.round(s.y - d.oy);
+        s.setPosition(d.ox, d.oy); // the effect moves it from now on
+        var type = pvSel.kind == 'char' ? 'charMove' : 'propMove';
+        var track = pvSel.kind == 'char' ? 'Character Movement' : 'Stage Objects';
+        if (trackInfo(track).locked)
+        {
+          lockedMsg(track);
+          return;
+        }
+        // reuse the selected move effect of the same thing, else add one at the playhead
+        var f = selFx;
+        var same = f != null && f.type == type && (type == 'charMove' ? f.params.target == targetFor(pvSel.key) : f.params.object == pvSel.key);
+        if (!same)
+        {
+          f = FxModel.create(type, snapTime(playhead));
+          f.duration = 500;
+          if (type == 'charMove') Reflect.setField(f.params, 'target', targetFor(pvSel.key));
+          else
+            Reflect.setField(f.params, 'object', pvSel.key);
+          fx.effects.push(f);
+          FxModel.sortEffects(fx);
+        }
+        Reflect.setField(f.params, 'moveX', (same ? (f.params.moveX ?? 0.0) : 0.0) + dx);
+        Reflect.setField(f.params, 'moveY', (same ? (f.params.moveY ?? 0.0) : 0.0) + dy);
+        selFx = f;
+        runtime.reset();
+        runtime.skipTo(playhead);
+        changed();
+        inspectorDirty = tlDirty = true;
+        trace('[GOLDEN EDITOR] Event System: ${pvSel.key} moved by $dx, $dy (${type} at ${Math.round(f.time)} ms)');
+      case 'extra':
+        var s = pvSprite(pvSel);
+        if (s == null) return;
+        var dx = s.x - d.ox, dy = s.y - d.oy;
+        var pl:Array<Dynamic> = fx.props ?? [];
+        for (pd in pl)
+          if (pd.image == pvSel.key)
+          {
+            var key = pvSel.key;
+            editExtras(() ->
+            {
+              pd.x = Math.round((pd.x ?? 0.0) + dx) + 0.0;
+              pd.y = Math.round((pd.y ?? 0.0) + dy) + 0.0;
+            });
+            trace('[GOLDEN EDITOR] Event System: prop "$key" moved to ${pd.x}, ${pd.y}');
+            break;
+          }
+    }
   }
 
   override function editorKeys():Void
@@ -1863,17 +2712,34 @@ class EventSystemState extends GoldenEditorState
     }
   }
 
+  /** During playback only the playhead moves; the timeline redraws when it pages to the next screen. */
+  function followPlayhead():Void
+  {
+    var px = msToX(playhead);
+    if (px > FlxG.width - 40 || px < NAME_W)
+    {
+      scrollMs = Math.max(0, playhead - 1000);
+      tlDirty = true;
+    }
+    placePlayhead();
+    tlInfo.text = 'bar ${Math.floor(playhead / beatMs() / 4) + 1}  beat ${Math.floor(playhead / beatMs()) % 4 + 1}   ${Math.round(bpm)} BPM';
+  }
+
   override function update(elapsed:Float):Void
   {
     super.update(elapsed);
     if (leaving) return;
     if (playButton != null && playButton.caption != (playing ? 'PAUSE' : 'PLAY')) playButton.setCaption(playing ? 'PAUSE' : 'PLAY');
-    if (subState == null && armed) timelineMouse();
+    if (subState == null && armed)
+    {
+      timelineMouse();
+      previewMouse();
+    }
     if (playing && cutsceneMode)
     {
       playhead += elapsed * 1000;
       runtime.update(playhead, elapsed);
-      tlDirty = true;
+      followPlayhead();
       if (playhead >= songLength) playing = false;
     }
     else if (playing && music != null)
@@ -1897,9 +2763,7 @@ class EventSystemState extends GoldenEditorState
         if (c != null) c.playSingAnimation(funkin.play.notes.NoteDirection.fromInt(Std.int(n.d) % 4), false);
         if (extras != null) extras.sing(Std.int(n.d) < 4, Std.int(n.d) % 4);
       }
-      var px = msToX(playhead);
-      if (px > FlxG.width - 40) scrollMs = playhead - 1000;
-      tlDirty = true;
+      followPlayhead();
       if (playhead >= songLength) stopPlayback();
     }
     else if (runtime != null) runtime.update(playhead, elapsed);
@@ -1972,4 +2836,75 @@ class CaptureHost implements FxHost
 
   public function stepMs():Float
     return inner.stepMs();
+}
+
+/** Browser category tile (icon + short name), gold when selected. Logged as `button:<category>`. */
+class CategoryChip extends FlxSpriteGroup
+{
+  public var selectedChip(default, set):Bool = false;
+
+  var bg:FlxSprite;
+  var icon:FlxSprite;
+  var label:FlxText;
+  var tint:Int;
+  var cw:Int;
+  var ch:Int;
+  var onClick:Void->Void;
+  var hovered:Bool = false;
+  var tip:String;
+
+  public function new(x:Float, y:Float, w:Int, h:Int, name:String, short:String, glyph:String, color:Int, onClick:Void->Void)
+  {
+    super(x, y);
+    this.tint = color;
+    this.onClick = onClick;
+    cw = w;
+    ch = h;
+    tip = 'Show ' + (name == 'All' ? 'everything' : name);
+    bg = EditorUI.roundRect(0, 0, w, h, 8, 0xFF1D1727);
+    add(bg);
+    icon = new FlxSprite(Std.int((w - 16) / 2), 3).loadGraphic(FxIcons.glyph(glyph, 16));
+    icon.color = color;
+    add(icon);
+    label = EditorUI.text(0, 21, w, short, 9, 0xFFCFC6DE);
+    label.alignment = CENTER;
+    add(label);
+    scrollFactor.set();
+    EditorUI.mapLog('button:$name', x, y, w, h);
+  }
+
+  function set_selectedChip(v:Bool):Bool
+  {
+    selectedChip = v;
+    refresh();
+    return v;
+  }
+
+  function refresh():Void
+  {
+    if (bg == null) return;
+    bg.color = selectedChip ? 0xFF4B3A12 : (hovered ? 0xFF2B2338 : 0xFF1D1727);
+    label.color = selectedChip ? 0xFFF5C542 : 0xFFCFC6DE;
+    icon.color = selectedChip ? 0xFFF5C542 : tint;
+  }
+
+  override function update(elapsed:Float):Void
+  {
+    super.update(elapsed);
+    if (!visible) return;
+    var over = EditorUI.mouseOver(camera, x, y, cw, ch);
+    if (over != hovered)
+    {
+      hovered = over;
+      refresh();
+      if (over) EditorTooltip.show(tip);
+      else
+        EditorTooltip.hide(tip);
+    }
+    if (over && FlxG.mouse.justReleased)
+    {
+      UISound.play(Click);
+      onClick();
+    }
+  }
 }

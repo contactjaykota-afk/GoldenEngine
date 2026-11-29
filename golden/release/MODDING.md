@@ -94,7 +94,7 @@ plain names.
 | `data/characters/<id>.json`, `images/characters/<id>.png/.xml`, `images/icons/icon-<id>.png` | Animation Studio, Character Editor | gameplay (FNF character format) |
 | `golden/animstudio/<id>/project.json` + `parts/` | Animation Studio | reopening the project |
 | `data/golden/events/<song>.json` | Event System | gameplay effects |
-| `data/golden/cutscenes/<song>.json` | Cutscene Editor | cutscene before the countdown |
+| `data/golden/cutscenes/<song>.json` | Event System → Cutscene | cutscene before the countdown |
 | `data/songs/<song>/<song>-chart.json` / `-metadata.json` (copies) | Event System / Note Skin Editor | replace the original chart/metadata while the mod is enabled |
 | `data/golden/gameover.json` | Game Over Editor | Game Over screen |
 | `data/levels/<id>.json`, `data/golden/weeks.json` | Week Editor | Story Mode / Freeplay |

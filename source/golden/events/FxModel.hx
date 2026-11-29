@@ -70,9 +70,13 @@ class FxModel
 {
   public static inline var VERSION:Int = 1;
 
+  /** Timeline tracks for effects (the notes and chart events have their own rows in the editor). */
   public static final TRACKS:Array<String> = [
-    'Camera', 'Zoom', 'Shake', 'Flash', 'Color', 'Screen FX', 'Overlays', 'Text', 'Characters', 'Note Layout', 'Audio', 'Scripts'
+    'Camera', 'Character Animation', 'Character Movement', 'Screen Effects', 'Overlays', 'Text', 'Stage Objects', 'Note Layout', 'Audio', 'Scripts'
   ];
+
+  /** Tracks of older files (before the timeline redesign); their effects move to their type's track. */
+  public static final LEGACY_TRACKS:Array<String> = ['Zoom', 'Shake', 'Flash', 'Color', 'Screen FX', 'Characters'];
 
   public static final EASES:Array<String> = [
     'linear', 'quadOut', 'quadIn', 'quadInOut', 'cubeOut', 'cubeIn', 'cubeInOut', 'sineOut', 'sineIn', 'sineInOut', 'expoOut', 'expoIn', 'backOut',
@@ -101,36 +105,36 @@ class FxModel
     // Camera movement
     {type: 'focus', title: 'Camera Focus', category: 'Camera movement', track: 'Camera', description: 'Move the camera to a character or a point (FNF FocusCamera).', duration: 1000,
       params: [ch('target', 'player', ['player', 'opponent', 'girlfriend', 'point']), n('x', 0, -5000, 5000, 10), n('y', 0, -5000, 5000, 10)], native: 'FocusCamera'},
-    {type: 'zoom', title: 'Camera Zoom', category: 'Camera movement', track: 'Zoom', description: 'Zoom the game camera in or out (FNF ZoomCamera).', duration: 1000,
+    {type: 'zoom', title: 'Camera Zoom', category: 'Camera movement', track: 'Camera', description: 'Zoom the game camera in or out (FNF ZoomCamera).', duration: 1000,
       params: [n('zoom', 1.2, 0.1, 5, 0.05)], native: 'ZoomCamera'},
-    {type: 'bop', title: 'Camera Bop', category: 'Camera movement', track: 'Zoom', description: 'Camera bop strength/rate (FNF SetCameraBop).', duration: 0,
+    {type: 'bop', title: 'Camera Bop', category: 'Camera movement', track: 'Camera', description: 'Camera bop strength/rate (FNF SetCameraBop).', duration: 0,
       params: [n('intensity', 1.5, 0, 10, 0.1), n('rate', 1, 0, 8, 1)], native: 'SetCameraBop'},
     {type: 'rotate', title: 'Camera Rotation / Tilt', category: 'Camera movement', track: 'Camera', description: 'Rotate (tilt) a camera to an angle.', duration: 800,
       params: [n('angle', 8, -180, 180, 1), ch('camera', 'game', CAMS), b('returnAfter', true)]},
     {type: 'drift', title: 'Camera Drift', category: 'Camera movement', track: 'Camera', description: 'Slowly move the camera by an offset and back.', duration: 4000,
       params: [n('x', 60, -1000, 1000, 5), n('y', -30, -1000, 1000, 5)]},
-    {type: 'shake', title: 'Camera Shake', category: 'Camera movement', track: 'Shake', description: 'Shake a camera (both axes, horizontal or vertical).', duration: 400,
+    {type: 'shake', title: 'Camera Shake', category: 'Camera movement', track: 'Camera', description: 'Shake a camera (both axes, horizontal or vertical).', duration: 400,
       params: [n('intensity', 0.02, 0, 0.2, 0.005), ch('axis', 'xy', ['xy', 'x', 'y']), ch('camera', 'game', CAMS)]},
     // Screen effects
-    {type: 'flash', title: 'Screen Flash', category: 'Screen effects', track: 'Flash', description: 'Flash the screen (respects the reduced-flashing option).', duration: 500,
+    {type: 'flash', title: 'Screen Flash', category: 'Screen effects', track: 'Screen Effects', description: 'Flash the screen (respects the reduced-flashing option).', duration: 500,
       params: [c('color', '#FFFFFF'), n('alpha', 1, 0, 1, 0.05), ch('camera', 'hud', CAMS)]},
-    {type: 'fade', title: 'Screen Fade', category: 'Screen effects', track: 'Flash', description: 'Fade to a colour (and optionally back).', duration: 1000,
+    {type: 'fade', title: 'Screen Fade', category: 'Screen effects', track: 'Screen Effects', description: 'Fade to a colour (and optionally back).', duration: 1000,
       params: [c('color', '#000000'), n('alpha', 1, 0, 1, 0.05), b('fadeBack', true), n('hold', 500, 0, 20000, 50)]},
-    {type: 'color', title: 'Color Adjust / Grading', category: 'Screen effects', track: 'Color', description: 'Brightness, contrast, saturation, hue, temperature, tint, sepia, invert (tweened).', duration: 1000,
+    {type: 'color', title: 'Color Adjust / Grading', category: 'Screen effects', track: 'Screen Effects', description: 'Brightness, contrast, saturation, hue, temperature, tint, sepia, invert (tweened).', duration: 1000,
       params: [
         n('brightness', 0, -1, 1, 0.05), n('contrast', 0, -1, 1, 0.05), n('saturation', 0, -1, 1, 0.05), n('hue', 0, -180, 180, 5), n('exposure', 0, -2, 2, 0.1),
         n('temperature', 0, -1, 1, 0.05), c('tint', '#FFFFFF'), n('tintAmount', 0, 0, 1, 0.05), n('sepia', 0, 0, 1, 0.05), n('invert', 0, 0, 1, 0.05),
         ch('camera', 'game', CAMS)
       ]},
-    {type: 'vignette', title: 'Vignette / Darkness', category: 'Screen effects', track: 'Screen FX', description: 'Darken the screen edges (or all of it).', duration: 1500,
+    {type: 'vignette', title: 'Vignette / Darkness', category: 'Screen effects', track: 'Screen Effects', description: 'Darken the screen edges (or all of it).', duration: 1500,
       params: [n('strength', 0.7, 0, 1, 0.05), c('color', '#000000'), n('size', 0.6, 0.1, 1.5, 0.05)]},
-    {type: 'bars', title: 'Cinematic Bars', category: 'Screen effects', track: 'Screen FX', description: 'Letterbox bars slide in for the duration.', duration: 4000,
+    {type: 'bars', title: 'Cinematic Bars', category: 'Screen effects', track: 'Screen Effects', description: 'Letterbox bars slide in for the duration.', duration: 4000,
       params: [n('height', 90, 10, 300, 5), c('color', '#000000')]},
-    {type: 'blur', title: 'Blur', category: 'Screen effects', track: 'Screen FX', description: 'Gaussian blur on a camera.', duration: 1500,
+    {type: 'blur', title: 'Blur', category: 'Screen effects', track: 'Screen Effects', description: 'Gaussian blur on a camera.', duration: 1500,
       params: [n('amount', 2, 0, 10, 0.25), ch('camera', 'game', CAMS)]},
-    {type: 'glitch', title: 'Glitch / RGB Split / VHS', category: 'Screen effects', track: 'Screen FX', description: 'RGB split, scanlines, noise and jitter (Golden shader).', duration: 1000,
+    {type: 'glitch', title: 'Glitch / RGB Split / VHS', category: 'Screen effects', track: 'Screen Effects', description: 'RGB split, scanlines, noise and jitter (Golden shader).', duration: 1000,
       params: [n('rgbSplit', 4, 0, 30, 0.5), n('noise', 0.15, 0, 1, 0.05), n('scanlines', 0.3, 0, 1, 0.05), n('jitter', 2, 0, 30, 0.5), ch('camera', 'game', CAMS)]},
-    {type: 'mosaic', title: 'Pixelate / Distortion', category: 'Screen effects', track: 'Screen FX', description: 'Mosaic pixelation on a camera.', duration: 800,
+    {type: 'mosaic', title: 'Pixelate / Distortion', category: 'Screen effects', track: 'Screen Effects', description: 'Mosaic pixelation on a camera.', duration: 800,
       params: [n('size', 12, 1, 80, 1), ch('camera', 'game', CAMS)]},
     // Overlays and text
     {type: 'image', title: 'Image Overlay', category: 'Images & text', track: 'Overlays', description: 'Show an image (PNG from the mod images folder) with fade, scale and motion.', duration: 2000,
@@ -153,11 +157,11 @@ class FxModel
         n('x', 640, -2000, 4000, 10), n('y', 360, -2000, 4000, 10)
       ]},
     // Characters / gameplay
-    {type: 'anim', title: 'Character Animation', category: 'Characters & gameplay', track: 'Characters', description: 'Play an animation on a character (FNF PlayAnimation).', duration: 0,
+    {type: 'anim', title: 'Character Animation', category: 'Characters & gameplay', track: 'Character Animation', description: 'Play an animation on a character (FNF PlayAnimation).', duration: 0,
       params: [ch('target', 'boyfriend', ['boyfriend', 'dad', 'girlfriend']), t('anim', 'hey'), b('force', true)], native: 'PlayAnimation'},
-    {type: 'charMove', title: 'Character Move / Fade', category: 'Characters & gameplay', track: 'Characters', description: 'Move, scale or fade a character over time.', duration: 1000,
+    {type: 'charMove', title: 'Character Move / Fade', category: 'Characters & gameplay', track: 'Character Movement', description: 'Move, scale or fade a character over time.', duration: 1000,
       params: [ch('target', 'opponent', ['player', 'opponent', 'girlfriend']), n('moveX', 0, -3000, 3000, 10), n('moveY', 0, -3000, 3000, 10), n('alpha', 1, 0, 1, 0.05), n('scale', 1, 0.05, 5, 0.05)]},
-    {type: 'propMove', title: 'Stage Object Move / Fade', category: 'Stage objects', track: 'Characters', description: 'Move, resize, turn, show or hide a stage object (its Stage Editor name) or an extra prop (its image name).', duration: 1000,
+    {type: 'propMove', title: 'Stage Object Move / Fade', category: 'Stage objects', track: 'Stage Objects', description: 'Move, resize, turn, show or hide a stage object (its Stage Editor name) or an extra prop (its image name).', duration: 1000,
       params: [t('object', 'stageBack'), n('moveX', 0, -3000, 3000, 10), n('moveY', 0, -3000, 3000, 10), n('scale', 1, 0.05, 5, 0.05), n('angle', 0, -360, 360, 5), n('alpha', 1, 0, 1, 0.05)]},
     {type: 'layout', title: 'Note Layout', category: 'Characters & gameplay', track: 'Note Layout', description: 'Middle scroll, swap sides, or move the note lanes (notes follow).', duration: 1000,
       params: [ch('layout', 'middle', ['normal', 'middle', 'swap', 'offset']), n('x', 0, -1000, 1000, 10), n('y', 0, -600, 600, 10), n('opponentAlpha', 0.35, 0, 1, 0.05)]},
@@ -209,6 +213,7 @@ class FxModel
     if (d == null || !Std.isOfType(d.effects, Array)) throw 'Not a Golden events file (no "effects" list).';
     var p:FxProject = d;
     if (p.tracks == null) p.tracks = [];
+    p.tracks = p.tracks.filter(x -> !LEGACY_TRACKS.contains(x.name));
     for (t in TRACKS)
       if (!p.tracks.exists(x -> x.name == t)) p.tracks.push({name: t, locked: false, hidden: false});
     for (f in p.effects)
@@ -223,7 +228,7 @@ class FxModel
         if (problems != null) problems.push('Unknown effect type "${f.type}" at ${Math.round(f.time)} ms');
         continue;
       }
-      if (f.track == null) f.track = ti.track;
+      if (f.track == null || LEGACY_TRACKS.contains(f.track)) f.track = ti.track;
       for (pp in ti.params)
         if (!Reflect.hasField(f.params, pp.name)) Reflect.setField(f.params, pp.name, pp.def);
     }

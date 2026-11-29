@@ -39,6 +39,12 @@ class MainMenuEditorState extends GoldenEditorState
   public function new()
     super('Main Menu Editor');
 
+  override function shortcutHelp():Array<String>
+    return [
+      'Click / drag an element   Arrows move (Shift x10)   + / - size',
+      'R / E rotate (Shift 15 deg)   Page Up / Down layer'
+    ];
+
   override function buildEditor():Void
   {
     scene = new flixel.group.FlxGroup();

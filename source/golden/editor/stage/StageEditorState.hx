@@ -76,6 +76,16 @@ class StageEditorState extends GoldenEditorState
   public function new()
     super('Stage Editor');
 
+  override function shortcutBottom():Float
+    return FlxG.height - GoldenEditorState.BOTTOM - BAR_H - 4;
+
+  override function shortcutHelp():Array<String>
+    return [
+      'Arrows move (Shift x10)   Page Up / Down layer   Delete remove',
+      'Ctrl+C / Ctrl+V copy / paste   Ctrl+D duplicate   H / L hide / lock',
+      'G grid   N snap   C camera view   Home reset view'
+    ];
+
   override function buildEditor():Void
   {
     addTool('New', () -> confirmDiscard(() -> newStage('golden-stage')), 'New empty stage');

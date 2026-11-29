@@ -24,7 +24,7 @@ in `DEVELOPMENT_STATUS.md` (Implemented → Compiled → Tested → Runtime veri
 | 11 | Stage Editor | NOT started (upstream stage editor exists) |
 | 12 | Note Skin Editor | NOT started |
 | 13 | Main Menu Editor | NOT started |
-| 14 | Cutscene Editor | NOT started |
+| 14 | Cutscene Editor | Replaced: cutscenes are made in the Event System (Cutscene timeline) |
 | 15 | Story / Week Editor | NOT started |
 | 16 | 3D support | NOT started — investigation only (see below) |
 | 17 | Optimization (lazy loading, unloading, caching, budgets) | NOT started; baseline measurements pending |

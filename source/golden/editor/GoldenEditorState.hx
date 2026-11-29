@@ -61,8 +61,13 @@ class GoldenEditorState extends MusicBeatState
     editorTitle = title;
   }
 
+  /** The Event System uses Golden's studio look; the other editors the Psych in-game editor look. */
+  function editorTheme():String
+    return 'psych';
+
   override function create():Void
   {
+    EditorUI.useTheme(editorTheme());
     super.create();
     camWorld = new FlxCamera();
     camWorld.bgColor = EditorUI.BG;
@@ -72,13 +77,14 @@ class GoldenEditorState extends MusicBeatState
     FlxG.cameras.add(camUI, false);
     FlxG.mouse.visible = true;
 
+    // Psych-style bars: translucent black strips over the workspace (no studio header)
     ui(EditorUI.rect(0, 0, FlxG.width, TOP, EditorUI.HEADER));
-    ui(EditorUI.rect(0, TOP - 2, FlxG.width, 2, EditorUI.ACCENT));
-    var t = EditorUI.text(10, 11, 260, editorTitle, 16, EditorUI.ACCENT);
+    var t = EditorUI.text(8, 12, 260, editorTitle, 14, EditorUI.theme == 'studio' ? EditorUI.ACCENT : EditorUI.TEXT);
+    if (EditorUI.theme != 'studio') t.setBorderStyle(OUTLINE, FlxColor.BLACK, 1);
     ui(t);
-    toolX = Math.max(200, t.textField.textWidth + 30);
+    toolX = Math.max(150, t.textField.textWidth + 22);
     toolRightX = FlxG.width - 6;
-    ui(EditorUI.rect(0, FlxG.height - BOTTOM, FlxG.width, BOTTOM, 0xFF0E0C12));
+    ui(EditorUI.rect(0, FlxG.height - BOTTOM, FlxG.width, BOTTOM, EditorUI.HEADER));
     statusText = EditorUI.text(8, FlxG.height - BOTTOM + 4, FlxG.width - 16, '', 12, EditorUI.MUTED);
     ui(statusText);
 
@@ -89,9 +95,10 @@ class GoldenEditorState extends MusicBeatState
       leave();
     }, 'Back to the Editors list');
     addToolRight('Save (Ctrl+S)', doSave, 'Save into the target mod');
-    targetButton = addToolRight('Mod: ' + (EditorFiles.target() ?? '(none)'), cycleTarget, 'Mod the editor saves into (click to change)', 210);
+    targetButton = addToolRight('Mod: ' + (EditorFiles.target() ?? '(none)'), cycleTarget, 'Mod the editor saves into (click to change)', 150);
 
     buildEditor();
+    buildShortcutHelp();
     toasts = new Toasts();
     ui(toasts);
     committed = serialize();
@@ -99,6 +106,35 @@ class GoldenEditorState extends MusicBeatState
     trace('[GOLDEN EDITOR] $editorTitle opened (target mod: ${EditorFiles.target() ?? "none"})');
     if (EditorFiles.target() == null) notify('No mod to save into yet: create one in Mods > New first.', EditorUI.ACCENT);
     else if (!EditorFiles.targetEnabled()) notify('Target mod "${EditorFiles.target()}" is disabled; enable it to see saved content in-game.', 0xFFFFB347);
+  }
+
+  /**
+   * Psych-style on-screen keyboard shortcuts: white text with a black outline in the bottom-left corner of
+   * the workspace. Each editor lists its own keys (`shortcutHelp`); the common ones are added here.
+   */
+  var shortcutText:Null<FlxText> = null;
+
+  function shortcutHelp():Array<String>
+    return [];
+
+  /** Bottom edge of the area the shortcut text sits in (the Event System puts it above its timeline). */
+  function shortcutBottom():Float
+    return FlxG.height - BOTTOM - 4;
+
+  /** Editors that draw their own key list over the preview (Character Editor) turn this off. */
+  function showShortcutHelp():Bool
+    return true;
+
+  function buildShortcutHelp():Void
+  {
+    if (!showShortcutHelp()) return;
+    var lines = shortcutHelp().concat(['Ctrl+S save   Ctrl+Z / Ctrl+Y undo / redo', 'Mouse wheel zoom   Right-drag pan   Esc back']);
+    var t = EditorUI.text(leftW + 8, 0, FlxG.width - leftW - rightW - 16, lines.join('\n'), 12, EditorUI.TEXT);
+    t.setBorderStyle(OUTLINE, FlxColor.BLACK, 1.5);
+    t.y = shortcutBottom() - t.height;
+    t.alpha = 0.9;
+    shortcutText = ui(t);
+    EditorUI.mapLog('shortcuts', t.x, t.y, t.width, t.height);
   }
 
   /** Add something to the UI camera. */
@@ -111,17 +147,17 @@ class GoldenEditorState extends MusicBeatState
 
   public function addTool(caption:String, fn:Void->Void, ?tooltip:String, w:Int = 0):EButton
   {
-    if (w == 0) w = Std.int(Math.max(60, caption.length * 8 + 18));
-    var b = new EButton(toolX, 7, w, 26, caption, fn, tooltip);
+    if (w == 0) w = Std.int(Math.max(52, caption.length * 8 + 12));
+    var b = new EButton(toolX, 8, w, 24, caption, fn, tooltip);
     toolX += w + 4;
     return ui(b);
   }
 
   public function addToolRight(caption:String, fn:Void->Void, ?tooltip:String, w:Int = 0):EButton
   {
-    if (w == 0) w = Std.int(Math.max(60, caption.length * 8 + 18));
+    if (w == 0) w = Std.int(Math.max(52, caption.length * 8 + 12));
     toolRightX -= w;
-    var b = new EButton(toolRightX, 7, w, 26, caption, fn, tooltip);
+    var b = new EButton(toolRightX, 8, w, 24, caption, fn, tooltip);
     toolRightX -= 4;
     return ui(b);
   }
@@ -416,6 +452,7 @@ class GoldenEditorState extends MusicBeatState
 
   override function destroy():Void
   {
+    EditorUI.useTheme('psych'); // other screens using the kit get the default look back
     panLast.put();
     super.destroy();
   }
