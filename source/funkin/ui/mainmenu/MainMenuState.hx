@@ -262,7 +262,10 @@ class MainMenuState extends MusicBeatState
       if (index == 1) camFollow.setPosition(menuItem.getGraphicMidpoint().x, menuItem.getGraphicMidpoint().y);
     }
 
-    menuItems.selectItem(rememberedSelectedIndex);
+    // Golden Engine: Golden menu look (slanted buttons on a dark panel, options gear top-right).
+    if (golden.ui.GoldenMenuTheme.enabled()) setupGoldenTheme();
+
+    menuItems.selectItem(Std.int(Math.min(rememberedSelectedIndex, menuItems.length - 1)));
 
     if (!hasUpgraded)
     {
@@ -363,6 +366,11 @@ class MainMenuState extends MusicBeatState
 
   function resetCamStuff(snap:Bool = true):Void
   {
+    if (goldenTheme)
+    {
+      goldenFixedCamera();
+      return;
+    }
     FlxG.camera.follow(camFollow, null, 0.06);
 
     if (snap) FlxG.camera.snapToTarget();
@@ -381,6 +389,234 @@ class MainMenuState extends MusicBeatState
     item.centered = true;
     item.changeAnim('idle');
     menuItems.addItem(name, item);
+  }
+
+  var goldenTheme:Bool = false;
+  var goldenIntro:Null<Void->Void> = null;
+
+  /**
+   * Golden Engine: the Golden menu look (see golden.ui.GoldenMenuTheme). The FNF entries keep working
+   * exactly as before (same callbacks, keyboard and mouse); only their pictures and places change.
+   * Options becomes the gear in the top-right corner (still reachable with the arrow keys); entries that
+   * are not in the design (credits, merch) are hidden unless the Main Menu Editor lists them as visible.
+   */
+  @:nullSafety(Off)
+  function goldenFixedCamera():Void
+  {
+    // Golden look: a fixed screen, nothing scrolls
+    FlxG.camera.follow(null);
+    FlxG.camera.scroll.set();
+  }
+
+  @:nullSafety(Off)
+  function setupGoldenTheme():Void
+  {
+    if (menuItems == null) return;
+    goldenTheme = true;
+    var T = golden.ui.GoldenMenuTheme;
+    var c:Dynamic = golden.GoldenMainMenu.config;
+    var listed:Array<Dynamic> = c?.items ?? [];
+    for (m in menuItems.members.copy())
+    {
+      if (m == null) continue;
+      var shownByEditor = listed.exists(o -> o.id == m.name && o.visible != false);
+      if (m.name == 'options' || T.DEFAULT_VISIBLE.contains(m.name) || m.name.startsWith('golden-custom') || shownByEditor) continue;
+      @:privateAccess menuItems.byName.remove(m.name);
+      menuItems.remove(m, true);
+      m.kill();
+    }
+    // design order (Story Mode, Freeplay, Editor, Mods) unless the Main Menu Editor set an order
+    if (listed.length == 0)
+    {
+      var ordered = menuItems.members.copy();
+      ordered.sort((a, b) ->
+      {
+        var ia = a == null ? 99 : T.DEFAULT_VISIBLE.indexOf(a.name), ib = b == null ? 99 : T.DEFAULT_VISIBLE.indexOf(b.name);
+        return (ia < 0 ? 50 : ia) - (ib < 0 ? 50 : ib);
+      });
+      for (m in menuItems.members.copy())
+        menuItems.remove(m, true);
+      for (m in ordered)
+        if (m != null) menuItems.add(m);
+    }
+    // options last in the list, so Down from the last button reaches the gear
+    var opt = menuItems.members.find(m -> m != null && m.name == 'options');
+    if (opt != null)
+    {
+      menuItems.remove(opt, true);
+      menuItems.add(opt);
+    }
+    var idx = 0;
+    for (m in menuItems.members)
+      if (m != null) m.ID = idx++;
+
+    // scene: background picture (or FNF's menu background in grey), texture layers, BF & GF on the bench
+    var scene:Array<FlxSprite> = [];
+    var bgKey = T.image('background');
+    if (bgKey != null && bg != null)
+    {
+      bg.loadGraphic(bgKey);
+      bg.setGraphicSize(FlxG.width, FlxG.height);
+      bg.updateHitbox();
+      bg.setPosition(0, 0);
+      bg.color = FlxColor.WHITE;
+    }
+    else if (bg != null)
+    {
+      // no background picture yet: a dark grey glow (the design is black and white)
+      bg.loadGraphic(T.fallbackBackground());
+      bg.setPosition(0, 0);
+      bg.color = FlxColor.WHITE;
+    }
+    if (bg != null)
+    {
+      bg.scrollFactor.set();
+      scene.push(bg);
+    }
+    magenta.visible = false;
+    magenta.alpha = 0;
+    var behind = members.indexOf(menuItems);
+    function addBehind(sp:FlxSprite):Void
+    {
+      sp.scrollFactor.set();
+      insert(behind++, sp);
+    }
+    var benchKey = T.image('bench');
+    if (benchKey != null)
+    {
+      var bench = new FlxSprite().loadGraphic(T.cutWhite(openfl.Assets.getBitmapData(benchKey)));
+      bench.antialiasing = true;
+      var bc:Dynamic = c?.bench;
+      var bw:Float = bc?.width ?? 445.0;
+      bench.setGraphicSize(Std.int(bw));
+      bench.updateHitbox();
+      bench.setPosition(bc?.x ?? 130.0, bc?.y ?? 296.0);
+      addBehind(bench);
+      scene.push(bench);
+    }
+    for (i in 1...6)
+    {
+      var key = T.image('texture$i');
+      if (key == null) continue;
+      var tex = new FlxSprite().loadGraphic(key);
+      tex.setGraphicSize(FlxG.width, FlxG.height);
+      tex.updateHitbox();
+      tex.setPosition(0, 0);
+      var mode:String = Reflect.field(c?.textureBlend ?? {}, 'texture$i') ?? 'multiply';
+      tex.blend = switch (mode)
+      {
+        case 'add': openfl.display.BlendMode.ADD;
+        case 'screen': openfl.display.BlendMode.SCREEN;
+        case 'overlay': openfl.display.BlendMode.OVERLAY;
+        case 'normal': openfl.display.BlendMode.NORMAL;
+        default: openfl.display.BlendMode.MULTIPLY;
+      }
+      addBehind(tex);
+      scene.push(tex);
+    }
+    // wind, rain and butterflies around the bench
+    var bcfg:Dynamic = c?.bench;
+    var weather = new golden.ui.GoldenMenuWeather({
+      x: (bcfg?.x ?? 130.0) + 60,
+      y: (bcfg?.y ?? 296.0) - 40,
+      w: (bcfg?.width ?? 445.0) - 120,
+      h: 150
+    }, golden.GoldenSettings.graphicsPreset == 'low' ? 0.4 : 1.0);
+    insert(behind++, weather);
+    var panel = new FlxSprite().loadGraphic(T.panelGraphic());
+    addBehind(panel);
+    var gearKey = T.image('logo-gear');
+    var logoGear:Null<FlxSprite> = null;
+    if (gearKey != null)
+    {
+      logoGear = new FlxSprite().loadGraphic(T.cutWhite(openfl.Assets.getBitmapData(gearKey), true));
+      logoGear.antialiasing = true;
+      logoGear.setGraphicSize(322);
+      logoGear.updateHitbox();
+      logoGear.setPosition(903 - logoGear.width / 2, 207 - logoGear.height / 2);
+      logoGear.angularVelocity = 6; // turns slowly
+      addBehind(logoGear);
+      scene.push(logoGear);
+    }
+    var logoKey = T.image('logo');
+    var logo = new FlxSprite();
+    if (logoKey != null) logo.loadGraphic(T.cutWhite(openfl.Assets.getBitmapData(logoKey))) else logo.loadGraphic(T.logoFallback());
+    logo.antialiasing = true;
+    var lw:Float = c?.themeLogoWidth ?? 490.0;
+    logo.setGraphicSize(Std.int(Math.min(lw, logo.frameWidth * 2.0)));
+    logo.updateHitbox();
+    logo.setPosition(1041 - logo.width / 2, 232 - logo.height / 2);
+    addBehind(logo);
+
+    // buttons
+    var buttons:Array<FlxSprite> = [];
+    var row = 0;
+    var gear:Null<FlxSprite> = null;
+    for (m in menuItems.members)
+    {
+      if (m == null) continue;
+      if (m.name == 'options')
+      {
+        var gKey = T.image('options');
+        var size = 58;
+        var idleB = gKey != null ? openfl.Assets.getBitmapData(gKey) : T.gearGraphic(size, false);
+        var selB = gKey != null ? idleB : T.gearGraphic(size, true);
+        var bmp = new openfl.display.BitmapData(size, size * 2, true, 0);
+        var mtx = new openfl.geom.Matrix();
+        mtx.scale(size / idleB.width, size / idleB.height);
+        bmp.draw(idleB, mtx, null, null, null, true);
+        mtx.translate(0, size);
+        bmp.draw(selB, mtx, gKey != null ? new openfl.geom.ColorTransform(0.75, 0.75, 0.75) : null, null, null, true);
+        var fr = new flixel.graphics.frames.FlxAtlasFrames(flixel.graphics.FlxGraphic.fromBitmapData(bmp, false, 'golden-theme-gear', false));
+        fr.addAtlasFrame(flixel.math.FlxRect.get(0, 0, size, size), flixel.math.FlxPoint.get(size, size), flixel.math.FlxPoint.get(), 'options idle0000');
+        fr.addAtlasFrame(flixel.math.FlxRect.get(0, size, size, size), flixel.math.FlxPoint.get(size, size), flixel.math.FlxPoint.get(),
+          'options selected0000');
+        retheme(m, fr);
+        m.setPosition(FlxG.width - size - 18, 16);
+        gear = m;
+        continue;
+      }
+      var label = T.LABELS.get(m.name) ?? m.name.toUpperCase();
+      var st = golden.GoldenMainMenu.styleFor(m.name);
+      if (st != null && (st.label ?? '') != '') label = Std.string(st.label).toUpperCase();
+      if (m.name.startsWith('golden-custom'))
+      {
+        var e:Dynamic = (c?.custom ?? [])[Std.parseInt(m.name.substr('golden-custom'.length))];
+        label = Std.string(e?.label ?? 'ENTRY').toUpperCase();
+      }
+      retheme(m, T.buttonFrames(m.name, label));
+      m.setPosition(T.BUTTON_X + T.SELECTED_SHIFT, T.BUTTON_TOP + T.BUTTON_STEP * row - 6);
+      if (st != null)
+      {
+        m.x += st.dx ?? 0.0;
+        m.y += st.dy ?? 0.0;
+      }
+      buttons.push(m);
+      row++;
+    }
+    trace('[GOLDEN] Golden main menu: ${buttons.length} buttons (' + [for (b in buttons) cast(b, AtlasMenuItem).name].join(', ') + ')'
+      + ', gear ${gear != null}, background ${bgKey != null ? "picture" : "drawn glow (no background.png yet)"}, bench ${benchKey != null}, logo ${logoKey != null ? "picture" : "lettering"}');
+    resetCamStuff();
+    // the intro starts on the first frame that is actually shown (after loading), so none of it is skipped
+    var longIntro = golden.ui.GoldenMenuTheme.fromTitle;
+    golden.ui.GoldenMenuTheme.fromTitle = false;
+    golden.ui.GoldenMenuTheme.prepareIntro(scene, panel, logo, buttons, gear);
+    goldenIntro = () -> golden.ui.GoldenMenuTheme.playIntro(scene, panel, logo, buttons, gear, longIntro);
+  }
+
+  @:nullSafety(Off)
+  function retheme(m:AtlasMenuItem, frames:flixel.graphics.frames.FlxAtlasFrames):Void
+  {
+    m.frames = frames;
+    m.animation.addByPrefix('idle', '${m.name} idle', 24);
+    m.animation.addByPrefix('selected', '${m.name} selected', 24);
+    m.centered = false;
+    m.scale.set(1, 1);
+    m.color = FlxColor.WHITE;
+    m.changeAnim('idle');
+    m.updateHitbox();
+    m.offset.set();
+    m.scrollFactor.set();
   }
 
   /** Golden Engine: apply data/golden/mainmenu.json (order, visibility, custom entries). */
@@ -532,6 +768,12 @@ class MainMenuState extends MusicBeatState
 
   override function update(elapsed:Float):Void
   {
+    if (goldenIntro != null)
+    {
+      var start = goldenIntro;
+      goldenIntro = null;
+      start();
+    }
     super.update(elapsed);
 
     Conductor.instance.update();

@@ -328,6 +328,13 @@ class TitleState extends MusicBeatState
     #end
 
     funkin.FunkinMemory.purgeCache();
+    // Golden Engine: the Golden main menu plays its own smooth intro instead of the screen wipe
+    if (golden.ui.GoldenMenuTheme.enabled())
+    {
+      golden.ui.GoldenMenuTheme.fromTitle = true;
+      flixel.addons.transition.FlxTransitionableState.skipNextTransIn = true;
+      flixel.addons.transition.FlxTransitionableState.skipNextTransOut = true;
+    }
     FlxG.switchState(() -> new MainMenuState());
   }
 

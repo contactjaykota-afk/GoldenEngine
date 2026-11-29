@@ -23,13 +23,13 @@ for RES in $SIZES; do
     shot_after() { # $1 = log text to wait for, $2 = name
       wait_for "$1" 1 120; local r=$?; check "[$RES] $2 reached" $r
       [ $r = 0 ] || return; sleep 1.5; local m; m=$(shot "$2"); not_black "$m"; check "[$RES] $2 renders (mean=$m)" $?; }
-    shot_after "AUTOTEST\] main menu reached" main-menu
+    shot_after "GOLDEN AUTOTEST.*main menu reached" main-menu
     shot_after "Editors hub ready for input" editors-hub
     for E in "Animation Studio" "Event System" "Week Editor" "Game Over Editor" "Stage Editor" "Character Editor" \
       "Note Skin Editor" "Main Menu Editor" "Song Editor" "3D Model Viewer"; do
       shot_after "$E ready for input" "$(echo "$E" | tr 'A-Z ' 'a-z-')"
     done
-    wait_for "AUTOTEST\] done" 1 60; check "[$RES] route finished" $?
+    wait_for "GOLDEN AUTOTEST.*done" 1 60; check "[$RES] route finished" $?
     finish
   ) | tee /dev/stderr | grep -E "passed, .* failed" | sed -E 's/^([0-9]+) passed, ([0-9]+) failed.*/\1 \2/' > "$ROOT/golden/tests/results/.res-$RES"
   read p f < "$ROOT/golden/tests/results/.res-$RES"; rm -f "$ROOT/golden/tests/results/.res-$RES"

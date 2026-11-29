@@ -28,6 +28,7 @@ class AutoHit extends FlxBasic
   var splashLogged:Int = 0;
   var seenSplash:Map<Int, Bool> = [];
   var reportTimer:Float = 0;
+  var lastReportPos:Float = -1;
 
   public static function initIfRequested():Void
   {
@@ -77,9 +78,10 @@ class AutoHit extends FlxBasic
     }
     watchSplashes(play);
     reportTimer += elapsed;
-    if (reportTimer >= 5)
+    if (reportTimer >= 5 && pos != lastReportPos)
     {
       reportTimer = 0;
+      lastReportPos = pos;
       var t = funkin.Highscore.tallies;
       trace('[GOLDEN AUTOHIT] ${presses} key presses, ${splashesSeen} note splashes seen so far (song position ${Math.round(pos)} ms); '
         + 'judgements: sick ${t.sick}, good ${t.good}, bad ${t.bad}, shit ${t.shit}, missed ${t.missed}');
