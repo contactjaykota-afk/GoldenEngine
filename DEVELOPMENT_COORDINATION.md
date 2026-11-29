@@ -113,6 +113,10 @@ Use it as a visual reference (layout, proportions, colour), not as code or asset
 - 2026-11-29, Claude B: took over (see "Claude B — takeover notes"); claimed the Chart Editor redesign
   (Codename reference), Event System seek fix, Windows hands-on testing.
 
+- 2026-11-29, previous developer (after B's takeover): on the WIP build 2621f53 the Chart Editor tests pass
+  on Linux: chart-keys 11/11, chart-esc 26/26, chart-midi 7/7 (recorded in REGRESSION_REPORT.md). No more
+  code changes from the previous developer; the Chart Editor is B's.
+
 ## Next tasks
 
 - Claude A (if resuming): Character Editor (Psych), Stage Editor (Psych), Script Editor source browser on
