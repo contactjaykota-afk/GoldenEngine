@@ -1012,9 +1012,9 @@ class ScriptEditorState extends MusicBeatState
     }
 
     // Mouse: click a file in the list.
-    if (FlxG.mouse.justReleased && FlxG.mouse.screenX < TREE_W && FlxG.mouse.screenY > TOP)
+    if (FlxG.mouse.justReleased && FlxG.mouse.viewX < TREE_W && FlxG.mouse.viewY > TOP)
     {
-      var idx = treeScroll + Std.int((FlxG.mouse.screenY - TOP) / 16);
+      var idx = treeScroll + Std.int((FlxG.mouse.viewY - TOP) / 16);
       if (idx >= 0 && idx < files.length)
       {
         treeSel = idx;

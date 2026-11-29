@@ -239,7 +239,7 @@ class GoldenOptionsPage extends Page<OptionsMenuPageName>
 
     if (FlxG.mouse.justReleased) for (i in 0...rows.length)
     {
-      if (FlxG.mouse.screenY >= 120 + i * ROW && FlxG.mouse.screenY < 120 + i * ROW + ROW - 4)
+      if (FlxG.mouse.viewY >= 120 + i * ROW && FlxG.mouse.viewY < 120 + i * ROW + ROW - 4)
       {
         if (i == selected) rows[i].accept();
         else

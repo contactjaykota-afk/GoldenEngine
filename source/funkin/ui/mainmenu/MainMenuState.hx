@@ -894,6 +894,8 @@ class MainMenuState extends MusicBeatState
    */
   function handleMouse():Void
   {
+    if (FlxG.mouse.justReleased && golden.editor.EditorUI.uiMapOn())
+      trace('[GOLDEN] Main menu: mouse click at ${FlxG.mouse.viewX},${FlxG.mouse.viewY} (visible ${FlxG.mouse.visible}, busy ${menuItems?.busy}, can interact ${canInteract})');
     if (menuItems == null || menuItems.busy || !canInteract) return;
     if (FlxG.mouse.justMoved) FlxG.mouse.visible = true;
     if (!FlxG.mouse.visible) return;
@@ -912,11 +914,11 @@ class MainMenuState extends MusicBeatState
       // classic layout: where the entry is DRAWN (FNF centres menu pictures with an offset, so the plain hit
       // box is half an entry off to the bottom-right). The Golden look sizes its hit boxes to its buttons.
       var over = golden.ui.GoldenMenuTheme.enabled() ? FlxG.mouse.overlaps(item, FlxG.camera) : item.getScreenBounds(null, FlxG.camera)
-        .containsXY(FlxG.mouse.screenX, FlxG.mouse.screenY);
+        .containsXY(FlxG.mouse.viewX, FlxG.mouse.viewY);
       if (!over) continue;
       if (i != menuItems.selectedIndex && FlxG.mouse.justMoved)
       {
-        goldenSelectSource = 'mouse hover at ${FlxG.mouse.screenX},${FlxG.mouse.screenY}';
+        goldenSelectSource = 'mouse hover at ${FlxG.mouse.viewX},${FlxG.mouse.viewY}';
         menuItems.selectItem(i);
         FunkinSound.playOnce(Paths.sound('scrollMenu'), 0.4);
       }
