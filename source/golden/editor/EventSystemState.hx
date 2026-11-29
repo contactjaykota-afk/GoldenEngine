@@ -1206,11 +1206,18 @@ class EventSystemState extends GoldenEditorState
     playing = true;
     runtime.reset();
     runtime.skipTo(playhead);
+    resyncNoteCursor();
+    trace('[GOLDEN EDITOR] Event System: playing "$songId" from ${Math.round(playhead)} ms');
+  }
+
+  /** Point the in-editor bot at the first note at/after the playhead (start of playback and seeks). */
+  function resyncNoteCursor():Void
+  {
     nextNote = 0;
     var ns = notes();
     while (nextNote < ns.length && ns[nextNote].t < playhead)
       nextNote++;
-    trace('[GOLDEN EDITOR] Event System: playing "$songId" from ${Math.round(playhead)} ms');
+    lastBeat = Math.floor(playhead / beatMs());
   }
 
   function stopPlayback():Void
@@ -1238,12 +1245,13 @@ class EventSystemState extends GoldenEditorState
     {
       music.time = playhead;
       if (vocals != null) vocals.time = playhead;
+      // Seeking while playing: rebuild the scene for the new time, like a seek while paused. Without this a
+      // backward seek kept effects that had already run (e.g. a character swap's fade left the original
+      // character invisible before the swap) and a forward seek fired every skipped note at once.
+      resyncNoteCursor();
     }
-    else
-    {
-      runtime.reset();
-      runtime.skipTo(playhead);
-    }
+    runtime.reset();
+    runtime.skipTo(playhead);
     if (playLine != null) followPlayhead();
     else
       tlDirty = true;

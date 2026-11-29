@@ -101,6 +101,20 @@ A bug is only marked fixed after its regression test has been re-run.
 
 ## Fixed
 
+### GE-033 — Characters stayed hidden / visible at the wrong time after seeking — high (FIXED, Claude B)
+- A *character swap* (or any Character / Stage Object Move-Fade, or note layout change) leaves a lasting
+  state. Seeking backward while the Event System was playing kept the original character at alpha 0 (it
+  disappeared before its swap); seeking forward while paused, starting playback after a swap, Bot Preview
+  and any gameplay started mid-song (`startTimestamp`) skipped the fade without applying it (the character
+  stayed visible). A forward seek while playing also fired every skipped note's sing animation at once.
+- Fix: `FxRuntime.skipTo` applies finished lasting effects (`charMove`, `propMove`, `layout`) instantly, in
+  time order; `EventSystemState.setPlayhead` rebuilds the runtime and the bot's note cursor on every seek,
+  also while playing. Separate from the camera fix in 1091d56 (characters cut off by small preview cameras).
+- Verified on **Windows 11 (Radeon RX 5500 XT), real mouse / keyboard input**: Bopeebo with an opponent fade
+  at 10 s: seek forward while playing (hidden), Home while playing (visible again), seek while paused to 12 s
+  (hidden), back to 8 s (visible), play across 10 s (fades), Bot Preview from 24 s in real gameplay (hidden).
+  Screenshots w14–w23 in `golden/tests/results/windows/` (local, not in git).
+
 ### GE-021 — Main Menu Editor preview showed the classic layout — medium (FIXED, after 0.3.0-rc1)
 - The editor now builds its preview with the same code and settings as the game's Golden menu (one menu
   system), so every element can be selected, dragged, rotated, re-layered and given a new picture there.

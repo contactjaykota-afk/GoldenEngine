@@ -53,6 +53,33 @@ Download of the d110a5e Windows build:
 https://github.com/contactjaykota-afk/GoldenEngine/actions/runs/46294141559/artifacts/15323884495
 **Not manually tested on Windows.** Commits after d110a5e: check the CI runs.
 
+## Windows — local build and hands-on (Claude B, 2026-11-29)
+
+First Golden Engine build on a real Windows PC: Windows 11, AMD Radeon RX 5500 XT, real speakers / audio
+device, 1920x1080 desktop, game window 1280x720. Built locally (Haxe 4.3.7, VS 2022): `lime rebuild windows
+-64 -release` ~3 min, `lime build windows -release` ~14 min, `Funkin.exe` 94 MB. Source: `golden-engine`
+3dc027d + the uncommitted Event System seek fix (now commit on `claude-b-gameplay-3d`).
+
+**Automated (Windows):**
+- Unit tests (`golden/tests/unit/run-unit-tests.sh` in Git Bash): **141 passed, 0 failed** (MIDI 30, highlight
+  21, voices 11, rig 67, 3D 12).
+- In-game AutoTest route `play`: title → main menu → Bopeebo gameplay → done; GL renderer "Radeon RX 5500 XT";
+  Bopeebo vocals "separate (player 1, opponent 1)".
+- The Linux end-to-end scripts (`*-linux.sh`) need X11 and were **not** run on Windows.
+
+**Hands-on (real OS mouse / keyboard input, screenshots of the game window):**
+- Title, Golden main menu, Bopeebo gameplay render correctly on the GPU (framing = stock FNF `mainStage`
+  zoom 1.1).
+- Main menu → Editor → Editors hub with keys; Event System opened by clicking its card.
+- Event System on Bopeebo: stage, three characters, strumlines, notes, health bar, score in the preview.
+  Play / pause / Home / ruler seeks; playhead matches wall-clock time within screenshot latency
+  (e.g. 3.0 s played from 12.063 s → paused at 15.061 s); character visibility correct after every seek
+  (GE-033); Bot Preview from the playhead into real gameplay.
+- **Audio output measured** with the Windows session peak meter of `Funkin.exe` (no listening):
+  gameplay peak 0.263 (sound in 60/60 samples), Event System playing 0.259 (60/60), paused 0.000 (0/40).
+  **Not done: a person listening for vocal / instrumental sync.**
+- Not yet tested on Windows by hand: the other editors, Chart Editor, mods screen, options, 1920x1080 window.
+
 ## Hands-on (screenshots of the running game, Linux)
 
 - Event System: gameplay preview (stage, three characters, strumlines, scrolling notes, splashes, health

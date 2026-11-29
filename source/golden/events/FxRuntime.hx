@@ -110,11 +110,40 @@ class FxRuntime
     tweens = new flixel.tweens.FlxTween.FlxTweenManager();
   }
 
-  /** Mark everything before `songMs` as done without running it (e.g. a song started mid-way). */
+  /**
+   * Effects whose result lasts after they finish: a character / stage object moved or faded (this is how a
+   * character swap hides the original), or the note layout changed. When a song starts or is seeked past
+   * them, their end state must be shown, otherwise characters are visible / hidden at the wrong time.
+   */
+  static final LASTING_TYPES:Array<String> = ['charMove', 'propMove', 'layout'];
+
+  /**
+   * Mark everything that finished before `songMs` as done (e.g. a song started mid-way, or a seek). Short
+   * effects (flashes, shakes, text...) are skipped; lasting ones (`LASTING_TYPES`) are applied instantly,
+   * in time order, so the scene looks as if the song had played up to `songMs`.
+   */
   public function skipTo(songMs:Float):Void
   {
+    var lasting:Array<Fx> = [];
     for (f in project.effects)
-      if (f.time + Math.max(0, f.duration) < songMs) fired.set(f.id, true);
+      if (f.time + Math.max(0, f.duration) < songMs)
+      {
+        fired.set(f.id, true);
+        if (f.enabled != false && LASTING_TYPES.contains(f.type)) lasting.push(f);
+      }
+    lasting.sort((a, b) -> a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
+    for (f in lasting)
+    {
+      try
+      {
+        fire(f);
+        tweens.completeAll(); // jump this effect's tweens to their end values before the next one starts
+      }
+      catch (e:Dynamic)
+      {
+        trace('[GOLDEN FX] Skipping to ${Math.round(songMs)} ms: ${f.type} at ${Math.round(f.time)} ms failed: $e');
+      }
+    }
     lastSong = songMs;
   }
 
