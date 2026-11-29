@@ -264,6 +264,8 @@ class MainMenuState extends MusicBeatState
 
     // Golden Engine: Golden menu look (slanted buttons on a dark panel, options gear top-right).
     if (golden.ui.GoldenMenuTheme.enabled()) setupGoldenTheme();
+    else
+      logClassicItems();
 
     menuItems.selectItem(Std.int(Math.min(rememberedSelectedIndex, menuItems.length - 1)));
 
@@ -691,8 +693,29 @@ class MainMenuState extends MusicBeatState
     });
   }
 
+  var classicLoggedScroll:Float = -99999;
+
+  /**
+   * Golden Engine: classic layout — where each entry is ON SCREEN (the camera scrolls with the selection, so
+   * the entries' world positions are not where they are drawn). Logged again whenever the camera has moved,
+   * for tests that click entries by name.
+   */
+  function logClassicItems():Void
+  {
+    if (golden.ui.GoldenMenuTheme.enabled() || !golden.editor.EditorUI.uiMapOn()) return;
+    var items = menuItems;
+    if (items == null) return;
+    var sy = FlxG.camera.scroll.y;
+    if (Math.abs(sy - classicLoggedScroll) < 2) return;
+    classicLoggedScroll = sy;
+    for (m in items.members)
+      if (m != null) golden.editor.EditorUI.mapLog('menu:${m.name}', m.x - m.width / 2 - FlxG.camera.scroll.x * m.scrollFactor.x,
+        m.y - m.height / 2 - sy * m.scrollFactor.y, m.width, m.height);
+  }
+
   override function update(elapsed:Float):Void
   {
+    if (menuItems != null) logClassicItems();
     if (goldenIntro != null)
     {
       var start = goldenIntro;

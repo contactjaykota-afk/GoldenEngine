@@ -89,6 +89,7 @@ class ChartEditorDialogHandler
   public static function openWelcomeDialog(state:ChartEditorState, closable:Bool = true):Null<Dialog>
   {
     var dialog = ChartEditorWelcomeDialog.build(state, closable);
+    state.goldenWelcomeDialog = dialog; // Golden Engine: Esc on it goes back to the Editors hub
 
     dialog.zIndex = 1000;
     state.isHaxeUIDialogOpen = true;
@@ -1584,14 +1585,30 @@ class ChartEditorDialogHandler
    */
   public static function openLeaveConfirmationDialog(state:ChartEditorState):Dialog
   {
-    var dialog:Null<Dialog> = Dialogs.messageBox("You are about to leave the editor without saving.\n\nAre you sure?", "Leave Editor",
-      MessageBoxType.TYPE_YESNO, true, function(button:DialogButton)
+    // Golden Engine: Save and leave / Leave without saving / Cancel (stay). Esc in the dialog = Cancel.
+    var dialog:Null<Dialog> = Dialogs.messageBox("This chart has unsaved changes.\n\nYes: save, then leave\nNo: leave without saving (an autosave backup is kept)\nCancel: keep editing",
+      "Leave Editor", MessageBoxType.TYPE_QUESTION, true, function(button:DialogButton)
     {
       state.isHaxeUIDialogOpen = false;
       if (button == DialogButton.YES)
       {
+        trace('[GOLDEN] Chart Editor: save and leave');
+        if (state.currentWorkingFilePath != null)
+        {
+          state.exportAllSongData(true, state.currentWorkingFilePath);
+          state.quitChartEditor();
+        }
+        else
+          // never saved yet: ask where; cancelling the file dialog keeps you in the editor
+          state.exportAllSongData(false, null, function(path:String) state.quitChartEditor(), function() trace('[GOLDEN] Chart Editor: save cancelled, staying'));
+      }
+      else if (button == DialogButton.NO)
+      {
+        trace('[GOLDEN] Chart Editor: leave without saving');
         state.quitChartEditor();
       }
+      else
+        trace('[GOLDEN] Chart Editor: leave cancelled, staying');
     });
 
     dialog.destroyOnClose = true;
@@ -1603,6 +1620,14 @@ class ChartEditorDialogHandler
     };
 
     dialog.zIndex = 1000;
+    trace('[GOLDEN] Chart Editor: leave dialog shown (unsaved changes)');
+    // UI map (tests): where the dialog's buttons are
+    if (golden.editor.EditorUI.uiMapOn())
+      haxe.ui.Toolkit.callLater(() -> haxe.ui.Toolkit.callLater(() ->
+      {
+        for (b in dialog.findComponents(haxe.ui.components.Button))
+          golden.editor.EditorUI.mapLog('chartdialog:' + Std.string(b.text), b.screenLeft, b.screenTop, b.width, b.height);
+      }));
 
     return dialog;
   }

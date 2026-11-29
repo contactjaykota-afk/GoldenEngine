@@ -3793,8 +3793,9 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
     // Golden Engine: Esc leaves to the Editors hub, like the other editors. With unsaved changes FNF's
     // leave dialog asks first. Not while a dialog is open or a text field has focus (Esc closes those).
-    if (FlxG.keys.justPressed.ESCAPE && !isHaxeUIDialogOpen && !isHaxeUIFocused)
+    if (FlxG.keys.justPressed.ESCAPE && !isHaxeUIFocused && (!isHaxeUIDialogOpen || onlyWelcomeDialogOpen()))
     {
+      if (isHaxeUIDialogOpen) trace('[GOLDEN] Chart Editor: Esc on the welcome dialog');
       trace('[GOLDEN] Chart Editor: Esc -> Editors hub' + (saveDataDirty ? ' (unsaved changes: asking first)' : ''));
       quitChartEditor(true);
       return;
@@ -6166,6 +6167,19 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   }
 
   @:nullSafety(Off)
+  /** Golden Engine: the welcome dialog shown at start-up (Esc there also goes back to the Editors hub). */
+  public var goldenWelcomeDialog:Null<haxe.ui.containers.dialogs.Dialog> = null;
+
+  /** True when the welcome dialog is open and no other dialog is on screen. */
+  function onlyWelcomeDialogOpen():Bool
+  {
+    var w = goldenWelcomeDialog;
+    if (w == null || !Screen.instance.rootComponents.contains(w)) return false;
+    for (c in Screen.instance.rootComponents)
+      if (c != w && Std.isOfType(c, haxe.ui.containers.dialogs.Dialog)) return false;
+    return true;
+  }
+
   function quitChartEditor(exitPrompt:Bool = false):Void
   {
     if (saveDataDirty && exitPrompt)

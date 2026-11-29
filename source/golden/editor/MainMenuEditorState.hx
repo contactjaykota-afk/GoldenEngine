@@ -726,7 +726,9 @@ class MainMenuEditorState extends GoldenEditorState
       v -> edit(() ->
       {
         cfg.theme = v.indexOf('Classic') == 0 ? 'classic' : 'golden';
+        selTarget = null; // the two looks have different elements
         rebuildBrowser();
+        inspectorDirty = true; // the properties differ between the looks: rebuild them now
         trace('[GOLDEN EDITOR] Main Menu Editor: menu style ${cfg.theme}');
       }));
     if (isGolden())

@@ -17,7 +17,7 @@ sleep 0.5; shot 00-before-handle >/dev/null; read hx hy <<<"$(where menu:handle)
 iclick "button:Blue"; sleep 0.4
 read x y <<<"$(where menuitem:golden-custom0)"; click_at "$x" "$y"; wait_for "Main Menu Editor: selected golden-custom0" 1 5; check "the custom entry can be selected" $?
 iclick "field:Text colour"; combo ctrl+a; typetext "#FF5C5C"; key Return; sleep 0.4
-read x y <<<"$(where menuitem:logo)"; [ -z "$x" ]; check "(no logo set, so none to select)" $?
+! clean_log | sed -n '/menu style classic/,$p' | grep -qF " menuitem:logo @ "; check "(no logo set in the classic layout, so none to select)" $?
 sleep 0.5; m=$(shot 01-menu-mouse); not_black "$m"; check "preview renders (mean=$m)" $?
 combo ctrl+s; wait_for 'Saved to mod "edit-test"' 1 10; check "saved" $?
 python3 - "$MOD/data/golden/mainmenu.json" <<'PY'; check "mainmenu.json has position, size, tint and letter colours" $?
