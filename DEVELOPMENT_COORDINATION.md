@@ -71,13 +71,51 @@ dialog also returns to the hub. Test: `golden/tests/chart-esc-linux.sh` (26/26 o
   (it is the exception to the FNF look) but must keep the UI-map ids for tests.
 - Any change to the test helper or to window/mouse mapping affects every test (both developers).
 
+## Claude B — takeover notes (2026-11-29, after hand-off 47ba977)
+
+Claude B took over from the hand-off and verified it against the repository (HEAD 47ba977, tree clean,
+every commit in `CLAUDE_HANDOFF.md` §3 present). Claude B works on **Windows 11 with a real GPU and sound**
+(Haxe 4.3.7 + VS 2022 locally), so B also owns **hands-on Windows testing** from now on.
+
+**Claimed by Claude B (do not edit these files without writing here first):**
+
+| Task | Files | Status |
+|---|---|---|
+| Event System: seeking while playing leaves effects in a stale state. Seeking backward over a *character swap* keeps the original character at alpha 0 (it disappears); seeking forward past one leaves it visible (`setPlayhead` does not reset the runtime or the note cursor while playing; `FxRuntime.skipTo` marks finished persistent effects as done without applying their end state). Second cause of "disappearing characters", separate from the camera fix in 1091d56 | `EventSystemState.hx`, `source/golden/events/FxRuntime.hx` | In progress on `claude-b-gameplay-3d` |
+| **Chart Editor redesign — taken over from Claude A** (A's WIP 2621f53 is the base; nothing in it is thrown away). New user reference: the **Codename Engine chart editor** (see spec below) | `GoldenChartEditorHandler.hx`, `ChartEditorThemeHandler.hx`, `assets/exclude/data/ui/chart-editor/**` | Claimed by B. **Claude A: if you resume, take Character / Stage / Script editors; ask here before touching the Chart Editor** |
+| Windows local build + hands-on regression | — | In progress |
+| Review: Chart Editor Esc; Event System audio/preview | — | Pending (needs the local build) |
+| ENGINE_AUDIT.md, 3D Studio | see Assignments | Queued |
+
+### Chart Editor visual reference (user, 2026-11-29): Codename Engine chart editor
+
+The user sent a screenshot of Codename Engine's chart editor and asked that Golden's look similar.
+Use it as a visual reference (layout, proportions, colour), not as code or assets to copy:
+- **Top menubar**: purple gradient, pixel font: `File  Edit  Chart  View  Song  Note >  (0) Default Note`;
+  on the right `Snap >  12 [16] 20` (selected snap boxed) and `Playback >  (1) .25 ——o—— 2` (speed slider).
+- **Strumline header strip** under the menubar (dark purple gradient, ~120 px): one column per strumline,
+  each column = the character's **health icon** centred + an `Options v` drop-down under it; a
+  **Lock/Unlock** padlock button at the left of the strumlines; a green **+ Create New** button at the
+  right (add a strumline). A hidden/inactive strumline (3rd, GF) is drawn faded.
+- **Song info, top right**: `00:00.000 / 01:16.000`, `Step`, `Beat`, `Measure`, `BPM`, `Time Signature`.
+- **Grid**: strumlines of 4 lanes side by side (no gap), dark two-tone **checkerboard** (black / charcoal);
+  thin white lines between strumlines, white **measure lines**, the **current strum line** a brighter
+  white horizontal bar; the part of the grid below the strum line is a lighter checker than above it.
+- **Background**: very dark, faded FNF sketch artwork behind the grid; vertical scrollbar at the far right.
+- Golden identity on top: gold (#F5C542) for selected items. Keep every existing feature and shortcut
+  (A's sidebar + note inspector stay; their placement may change to fit this layout).
+
 ## Log (append: date, developer, branch, commits, what, tests)
 
 - 2026-11-29, previous developer, `golden-engine`: b24434e … 2621f53 (see `CLAUDE_HANDOFF.md` §3). Full Linux
   suite + Windows CI results in `REGRESSION_REPORT.md`.
 
+- 2026-11-29, Claude B: took over (see "Claude B — takeover notes"); claimed the Chart Editor redesign
+  (Codename reference), Event System seek fix, Windows hands-on testing.
+
 ## Next tasks
 
-- Claude A: finish the Chart Editor redesign (§ table) on `claude-a-editors`, then Character Editor (Psych).
+- Claude A (if resuming): Character Editor (Psych), Stage Editor (Psych), Script Editor source browser on
+  `claude-a-editors`. The Chart Editor is now claimed by Claude B (see above).
 - Claude B: review Chart Editor Esc + Event System audio/preview on the current build (manual playback and
   seeking), then start `ENGINE_AUDIT.md`, then the 3D Studio phase 1 (GPU viewport + scene tree + inspector).
