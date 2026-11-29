@@ -892,12 +892,21 @@ class MainMenuState extends MusicBeatState
    * selects it, clicking the selected entry accepts it, the wheel moves the selection.
    * Keyboard and controller navigation are unchanged.
    */
+  var goldenMouseX:Int = -1;
+  var goldenMouseY:Int = -1;
+
   function handleMouse():Void
   {
+    // Flixel's justMoved also fires when the CAMERA moves (it compares world positions); the classic menu's
+    // camera follows the selection, so hovering one entry would select the next one under the pointer, and
+    // so on. Only a real pointer movement on screen counts.
+    var moved = goldenMouseX >= 0 && (FlxG.mouse.gameX != goldenMouseX || FlxG.mouse.gameY != goldenMouseY);
+    goldenMouseX = FlxG.mouse.gameX;
+    goldenMouseY = FlxG.mouse.gameY;
     if (FlxG.mouse.justReleased && golden.editor.EditorUI.uiMapOn())
       trace('[GOLDEN] Main menu: mouse click at ${FlxG.mouse.viewX},${FlxG.mouse.viewY} (visible ${FlxG.mouse.visible}, busy ${menuItems?.busy}, can interact ${canInteract})');
     if (menuItems == null || menuItems.busy || !canInteract) return;
-    if (FlxG.mouse.justMoved) FlxG.mouse.visible = true;
+    if (moved) FlxG.mouse.visible = true;
     if (!FlxG.mouse.visible) return;
     if (FlxG.mouse.wheel != 0)
     {
@@ -916,7 +925,7 @@ class MainMenuState extends MusicBeatState
       var over = golden.ui.GoldenMenuTheme.enabled() ? FlxG.mouse.overlaps(item, FlxG.camera) : item.getScreenBounds(null, FlxG.camera)
         .containsXY(FlxG.mouse.viewX, FlxG.mouse.viewY);
       if (!over) continue;
-      if (i != menuItems.selectedIndex && FlxG.mouse.justMoved)
+      if (i != menuItems.selectedIndex && moved)
       {
         goldenSelectSource = 'mouse hover at ${FlxG.mouse.viewX},${FlxG.mouse.viewY}';
         menuItems.selectItem(i);
