@@ -16,7 +16,7 @@ pick "Text styles" "Cinematic Title" "Cinematic Title"; wait_for "added text at"
 iclick "field:text"; combo ctrl+a; typetext "PROLOGUE"; key Return; sleep 0.3
 pick "Effects/Camera movement" "Camera Focus" "Focus"; sleep 0.3
 iclick "field:Start (ms)"; combo ctrl+a; typetext "1000"; key Return; sleep 0.3
-pick "Effects/Screen effects" "Screen Fade" "Fade"; sleep 0.3
+pick "Effects/Screen effects" "Screen Fade" "Screen Fade"; sleep 0.3
 iclick "field:Start (ms)"; combo ctrl+a; typetext "3500"; key Return; sleep 0.3
 click_at 640 712
 key space; wait_for "Event System (cutscene): playing" 1 5; check "the cutscene plays in the editor preview" $?
