@@ -392,6 +392,7 @@ class MainMenuState extends MusicBeatState
   }
 
   var goldenTheme:Bool = false;
+  var goldenSelectSource:String = 'keyboard';
   var goldenIntro:Null<Void->Void> = null;
 
   /**
@@ -723,6 +724,9 @@ class MainMenuState extends MusicBeatState
 
   function onMenuItemChange(selected:MenuListItem)
   {
+    // Golden Engine: every selection change, with what caused it (tests and bug reports read this)
+    trace('[GOLDEN] Main menu selection -> ${selected.name} (at ${FlxG.game.ticks} ms, by ${goldenSelectSource})');
+    goldenSelectSource = 'keyboard';
     if (#if mobile ControlsHandler.usingExternalInputDevice #else true #end) camFollow.setPosition(selected.getGraphicMidpoint().x,
       selected.getGraphicMidpoint().y);
   }
@@ -965,6 +969,7 @@ class MainMenuState extends MusicBeatState
     if (FlxG.mouse.wheel != 0)
     {
       var next = (menuItems.selectedIndex - FlxG.mouse.wheel + menuItems.length) % menuItems.length;
+      goldenSelectSource = 'mouse wheel';
       menuItems.selectItem(next);
       FunkinSound.playOnce(Paths.sound('scrollMenu'), 0.4);
       return;
@@ -976,6 +981,7 @@ class MainMenuState extends MusicBeatState
       if (!FlxG.mouse.overlaps(item, FlxG.camera)) continue;
       if (i != menuItems.selectedIndex && FlxG.mouse.justMoved)
       {
+        goldenSelectSource = 'mouse hover at ${FlxG.mouse.screenX},${FlxG.mouse.screenY}';
         menuItems.selectItem(i);
         FunkinSound.playOnce(Paths.sound('scrollMenu'), 0.4);
       }

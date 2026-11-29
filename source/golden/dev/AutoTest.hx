@@ -119,6 +119,7 @@ class AutoTest extends FlxBasic
       if (--p.frames <= 0)
       {
         key(KeyboardEvent.KEY_UP, p.code);
+        trace('[GOLDEN AUTOTEST] key ${p.code} up (at ${FlxG.game.ticks} ms)');
         pendingUp.remove(p);
       }
     if (steps.length == 0) return;
@@ -146,14 +147,14 @@ class AutoTest extends FlxBasic
       case Press(code):
         key(KeyboardEvent.KEY_DOWN, code);
         pendingUp.push({code: code, frames: 4});
-        trace('[GOLDEN AUTOTEST] key $code in ${stateName()}');
+        trace('[GOLDEN AUTOTEST] key $code down in ${stateName()} (at ${FlxG.game.ticks} ms)');
         next();
       case PressIf(state, code):
         if (stateName() == state)
         {
           key(KeyboardEvent.KEY_DOWN, code);
           pendingUp.push({code: code, frames: 4});
-          trace('[GOLDEN AUTOTEST] key $code in ${stateName()}');
+          trace('[GOLDEN AUTOTEST] key $code down in ${stateName()} (at ${FlxG.game.ticks} ms)');
         }
         next();
       case PlaySong(songId, difficulty):
