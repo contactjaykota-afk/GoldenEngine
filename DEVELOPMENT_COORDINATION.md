@@ -105,6 +105,18 @@ Use it as a visual reference (layout, proportions, colour), not as code or asset
 - Golden identity on top: gold (#F5C542) for selected items. Keep every existing feature and shortcut
   (A's sidebar + note inspector stay; their placement may change to fit this layout).
 
+### Hand-off reconciliation (Claude B, verified with git on 2026-11-29)
+
+| Claim in Claude A's final hand-off | Verified state |
+|---|---|
+| Final commit `d1c6ae5` | True: `d1c6ae5` is in `origin/golden-engine`; its last code commit is `2621f53`. The two commits after it (`8a0d153`, `d1c6ae5`) change docs only. On top of it: `7ba36b2` (Claude B, docs only). No Claude A commit was rewritten. |
+| chart-keys 11/11, chart-esc 26/26, chart-midi 7/7 | Recorded in `REGRESSION_REPORT.md` for build `2621f53`, **Linux only** (X11 test scripts; they do not run on Windows). Not re-run by Claude B. |
+| Chart Editor redesign visually incomplete; note inspector not tested by editing notes; purple menubar, HaxeUI windows / dialogs and play bar not restyled | Matches the code (`GoldenChartEditorHandler.hx` sets a charcoal menubar style that the hand-off says is not applied). Now Claude B's task, with the Codename Engine look as the target (the user replaced the charcoal / Psych direction). |
+| Character, Stage, Script editors assigned to the other developer | The **Claude A** column of the assignments. Claude A also wrote "no more code changes from the previous developer", so these have **no active owner**. Claude B does them after the Chart Editor unless Claude A resumes and claims them here. |
+| No Windows hands-on testing, no audio listening | True so far. Claude B is setting up the first local Windows build (Windows 11, real GPU and sound) for exactly this. |
+| (Claude B's earlier report: hand-off at `47ba977`) | Both correct: `47ba977` was the first hand-off commit; `8a0d153` and `d1c6ae5` added the Chart Editor test results. |
+| Branches | Only `golden-engine` and `main` exist remotely. `claude-a-editors` was never created; `claude-b-gameplay-3d` is local only (Event System seek fix + Chart Editor event-count fix, uncommitted until the Windows build verifies them). |
+
 ## Log (append: date, developer, branch, commits, what, tests)
 
 - 2026-11-29, previous developer, `golden-engine`: b24434e … 2621f53 (see `CLAUDE_HANDOFF.md` §3). Full Linux

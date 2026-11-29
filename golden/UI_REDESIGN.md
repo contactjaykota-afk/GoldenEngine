@@ -7,7 +7,35 @@ FNF look, check results with screenshots and tests after each batch.
 Status words: **DONE** (implemented, built, screenshot-checked and covered by an automated test),
 **PARTIAL** (some of the plan done), **TODO**, **NOT PLANNED** (with the reason).
 
-## Design standard (user's editor UI design guide, 2026-11-29) — applies to every editor
+## Design standard — CURRENT (user, 2026-11-29, supersedes the Psych debug-window look below)
+
+**2D editors follow the Codename Engine chart editor** (reference screenshot described in
+`DEVELOPMENT_COORDINATION.md`, Claude B takeover notes). Someone opening any Golden 2D editor should
+recognise that style immediately. The Psych Engine debug-window look (grey boxes, white fields) is **no
+longer the target**.
+
+- Full-window editors; **purple-tinted full-width top toolbar** (compact menus / drop-downs, editor tools,
+  current settings shown on the right, e.g. snap / playback speed / time info).
+- **Dark, semi-transparent panels** with thin borders and dividers; no giant cards, little empty space.
+- **Real FNF artwork visible behind the workspace** (dark, faded), large central workspace with grid /
+  guides / clear selection.
+- **Character icons and visual selectors** (health icons, big icon buttons like Lock/Unlock, + Create New),
+  clear active / inactive (faded) states.
+- FNF pixel typography. **Purple = main interface colour, gold (#F5C542) = secondary accent** (selection,
+  important actions). Never an all-gold interface. Golden Engine branding and icons.
+- Per editor: Chart (follow the screenshot closely: icon header over the strumlines, checker grid, info top
+  right), Character (big character, compact animation / property panels), Stage (big stage, compact object /
+  property controls, grid + transforms), Event System (big gameplay preview, timeline below, purple toolbar,
+  dark panels), Song Editor (preview + timeline/tracks), Script Editor (real code editor in the same chrome).
+- **Shared kit vs. editor layouts (user, 2026-11-29):** `EditorUI` + `GoldenEditorState` own only the visual
+  identity — purple toolbar styling, dark translucent panels, typography, buttons / drop-downs / tabs /
+  check boxes, gold accents, borders, spacing, hover / selected / disabled states. **Each editor keeps its own
+  layout, workspace, tools and workflow**; never force the 11 editors into one layout. After a kit change,
+  inspect all 11 editors one by one (nothing overlapping, missing, broken or cramped).
+- Check every redesigned editor in the running game at **1280x720 and 1920x1080** with screenshots.
+- **3D Studio stays Godot / Blender-like.**
+
+## Design standard (first version, 2026-11-29) — layout rules still apply; the Psych look is replaced above
 
 **2D editors** = FNF art direction + Psych Engine in-game editor layouts + compact grey panels + dark
 workspace + gold (#F5C542) accents. Never a generic website / dashboard / desktop-app look.
