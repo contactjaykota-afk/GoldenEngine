@@ -16,13 +16,6 @@ A bug is only marked fixed after its regression test has been re-run.
   the Golden-kit editors, which return to the main menu / have an *Editors* button. Not changed in this
   release candidate (editor behaviour is kept as it was).
 
-### GE-021 — Main Menu Editor preview shows the classic layout — medium
-- The game's main menu now uses the Golden look (pictures in `images/mainmenu/golden`, drawn slanted
-  buttons, options gear, weather, intro). The Main Menu Editor still previews FNF's classic layout, so
-  dragging/resizing entries there does not match what the Golden menu shows. Settings that do apply to the
-  Golden menu: entry visibility/order, renamed labels, custom entries, per-entry position nudges (dx/dy).
-  `"theme": "classic"` in `data/golden/mainmenu.json` restores the classic layout the editor previews.
-
 ### GE-022 — Crown from the menu mock-up not included — low (planned)
 - The crown above the logo gear in the design was not among the supplied pictures; to be added later.
 
@@ -87,6 +80,23 @@ A bug is only marked fixed after its regression test has been re-run.
   must be re-measured on a real GPU on Windows before optimizing.
 
 ## Fixed
+
+### GE-021 — Main Menu Editor preview showed the classic layout — medium (FIXED, after 0.3.0-rc1)
+- The editor now builds its preview with the same code and settings as the game's Golden menu (one menu
+  system), so every element can be selected, dragged, rotated, re-layered and given a new picture there.
+  The classic FNF layout is still available ("Menu style"). Verified: menu-editor-golden-linux.sh 21/21
+  (incl. the saved menu after a restart), editors4 26/26, menu-gameover-import 15/15, menu-mouse 18/18.
+
+### GE-027 — Mouse ignored on the classic main menu, Options rows and the Script Editor file list — high (FIXED, after 0.3.0-rc1)
+- These read `FlxG.mouse.screenX/screenY`, which this Flixel version never updates (always 0), so clicks
+  were seen at the top-left corner. The classic menu also checked FNF's offset hit box (half an entry
+  down-right of the picture) and treated camera movement as mouse movement, so hovering one entry chained
+  the selection down the list. All fixed. Verified: menu-gameover-import 15/15, golden-ui 48/48,
+  script-editor2 16/16, menu-mouse 18/18.
+
+### GE-028 — Chart Editor Esc went to the main menu without the Editors hub — medium (FIXED, after 0.3.0-rc1)
+- Esc returns to the Editors hub (also from the welcome dialog); unsaved changes: Save / Leave / Cancel.
+  Verified: chart-esc-linux.sh 26/26.
 
 ### GE-024 — Editors hub opened the wrong editor / went back / ignored clicks — high (FIXED, 0.3.0-rc1)
 - After entering from the main menu with the mouse, a click or key press made while the hub's first frame
