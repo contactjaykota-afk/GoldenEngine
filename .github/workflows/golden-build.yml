@@ -86,6 +86,30 @@ jobs:
         if: matrix.target == 'windows'
         run: golden/scripts/verify-windows-package.sh export/release/windows/bin "${GITHUB_SHA}"
 
+  # The Windows release ZIP exactly as the release workflow builds it (golden/scripts/make-release-zip.sh,
+  # reproducible), extracted into an empty folder and checked there. Prints its size and SHA-256.
+  # Nothing is uploaded or published by this job.
+  release-zip-check:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: golden-engine-windows-x64
+          path: pkg/GoldenEngine
+      - name: Build the release ZIP, extract it into a clean folder and check it
+        run: |
+          set -e
+          VER="v$(sed -nE "s/.*VERSION:String = '([^']+)'.*/\1/p" source/golden/GoldenVersion.hx)"
+          ZIP="GoldenEngine-${VER}-windows-x64.zip"
+          golden/scripts/make-release-zip.sh pkg/GoldenEngine "$ZIP"
+          unzip -l "$ZIP" | tail -1
+          mkdir clean && (cd clean && unzip -q "../$ZIP")
+          test -d clean/GoldenEngine && [ "$(ls clean)" = GoldenEngine ] || { echo "::error::the ZIP must contain one GoldenEngine folder"; exit 1; }
+          golden/scripts/verify-windows-package.sh clean/GoldenEngine "${GITHUB_SHA}"
+          echo "RELEASE ZIP: $ZIP"
+
   # Startup regression test on the Linux artifact produced above (see golden-test.yml).
   startup-test:
     needs: build

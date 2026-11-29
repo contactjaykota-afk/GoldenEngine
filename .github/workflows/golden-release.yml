@@ -97,7 +97,7 @@ jobs:
           ZIP="GoldenEngine-${VER}-windows-x64.zip"
           test -f GoldenEngine/Funkin.exe
           test "$(cat GoldenEngine/BUILD_COMMIT.txt)" = "${GITHUB_SHA}"
-          zip -q -r -9 "$ZIP" GoldenEngine
+          golden/scripts/make-release-zip.sh GoldenEngine "$ZIP"   # reproducible: same SHA-256 as the build check
           unzip -l "$ZIP" | grep -q "GoldenEngine/Funkin.exe"
           unzip -l "$ZIP" | grep -q "GoldenEngine/mods/_ModTemplate/README.md"
           sha256sum "$ZIP" | tee "$ZIP.sha256"
