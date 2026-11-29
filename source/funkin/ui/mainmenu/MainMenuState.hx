@@ -709,8 +709,11 @@ class MainMenuState extends MusicBeatState
     if (Math.abs(sy - classicLoggedScroll) < 2) return;
     classicLoggedScroll = sy;
     for (m in items.members)
-      if (m != null) golden.editor.EditorUI.mapLog('menu:${m.name}', m.x - m.width / 2 - FlxG.camera.scroll.x * m.scrollFactor.x,
-        m.y - m.height / 2 - sy * m.scrollFactor.y, m.width, m.height);
+      if (m != null)
+      {
+        var r = m.getScreenBounds(null, FlxG.camera);
+        golden.editor.EditorUI.mapLog('menu:${m.name}', r.x, r.y, r.width, r.height);
+      }
   }
 
   override function update(elapsed:Float):Void
@@ -906,7 +909,9 @@ class MainMenuState extends MusicBeatState
     {
       var item = menuItems.members[i];
       if (item == null || !item.visible || !item.available) continue;
-      if (!FlxG.mouse.overlaps(item, FlxG.camera)) continue;
+      // where the entry is DRAWN (FNF centres menu pictures with an offset, so the plain hit box is half
+      // an entry off to the bottom-right)
+      if (!item.getScreenBounds(null, FlxG.camera).containsXY(FlxG.mouse.screenX, FlxG.mouse.screenY)) continue;
       if (i != menuItems.selectedIndex && FlxG.mouse.justMoved)
       {
         goldenSelectSource = 'mouse hover at ${FlxG.mouse.screenX},${FlxG.mouse.screenY}';
