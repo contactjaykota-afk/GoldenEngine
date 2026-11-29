@@ -7,6 +7,41 @@ FNF look, check results with screenshots and tests after each batch.
 Status words: **DONE** (implemented, built, screenshot-checked and covered by an automated test),
 **PARTIAL** (some of the plan done), **TODO**, **NOT PLANNED** (with the reason).
 
+## Design standard (user's editor UI design guide, 2026-11-29) — applies to every editor
+
+**2D editors** = FNF art direction + Psych Engine in-game editor layouts + compact grey panels + dark
+workspace + gold (#F5C542) accents. Never a generic website / dashboard / desktop-app look.
+
+- **Top toolbar**: editor name; current song / character / stage; New, Open, Save, Save As; Undo / Redo;
+  editor-specific actions.
+- **Left panel**: lists (objects, assets, animations, characters, events, tools) with search, folders /
+  categories, add / remove / duplicate / organise.
+- **Centre**: the largest area; the real game preview or canvas, grid and guides where useful, selection
+  outlines, transform handles.
+- **Right**: properties (position, scale, angle, opacity...) with drop-downs, check boxes, sliders, number
+  fields; context-sensitive.
+- **Bottom**: timeline / playback / shortcuts / status, only where the editor needs it.
+- Styling: charcoal + grey panels, lighter grey control areas, gold for selected tools and important
+  actions, FNF pixel font, small but readable labels, compact controls and tabs, clear hover / selected /
+  disabled / active states, subtle borders. Avoid huge empty panels, big rounded cards, heavy gradients,
+  neon, giant buttons, web-app navigation, decoration, text too small to read.
+- **3D Studio is the exception**: Godot / Blender-like (GPU viewport, scene tree, inspector, modelling,
+  camera / light, materials, animation timeline, scripts, play mode, import / export).
+- Redesigns never remove functionality; every control does something real; verify with real input,
+  screenshots at the real resolution (clipping, overlap, unreadable text, empty space) and regression tests.
+  Changing colours is not a redesign.
+
+**Reference screenshots the user supplied (described; the images are not in the repo):**
+- *Psych Engine Character Editor*: the character on the real stage background fills the screen; top-left the
+  animation list with offsets (`singLEFT: [-9,10]`) in white pixel font, current animation name large at the
+  top centre; top-right a small grey **Settings** box (Character drop-down, Reload Char, red Load Template,
+  Playable Character check box) and under it a grey **tab box** (Animations | Character): Animations
+  drop-down, Animation Ghost drop-down, name / framerate stepper / XML prefix fields, Should it Loop?,
+  indices, Add/Update + Remove; a small "Pixel BG" toggle; bottom-left the health icon + health bar in the
+  character's colour; bottom-right the **on-screen shortcut list** (E/Q zoom, JKLI camera, W/S animation,
+  Space play, arrows offset, Z reset, Shift x10).
+- *Codename Engine Chart Editor*: see the spec in `DEVELOPMENT_COORDINATION.md` (Claude B takeover notes).
+
 ## Audit: problems found (before this pass)
 
 | Area | Problem | Where |
