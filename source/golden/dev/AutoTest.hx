@@ -42,7 +42,7 @@ class AutoTest extends FlxBasic
   {
     #if sys
     var route = Sys.getEnv('GOLDEN_AUTOTEST');
-    if (!['play', 'mods', 'gameover', 'editors'].contains(route)) return;
+    if (!['play', 'mods', 'gameover', 'editors', 'hit'].contains(route)) return;
     FlxG.plugins.addPlugin(new AutoTest(route));
     trace('[GOLDEN AUTOTEST] enabled (route: $route)');
     #end
@@ -84,6 +84,12 @@ class AutoTest extends FlxBasic
     else if (route == 'gameover') steps = steps.concat([
       PlaySong(#if sys Sys.getEnv('GOLDEN_AUTOTEST_SONG') ?? #end 'bopeebo', 'normal'),
       WaitState('PlayState', 90), Log('gameplay reached'), Delay(8), Die, Delay(8),
+      Log('done')
+    ]);
+    else if (route == 'hit') steps = steps.concat([
+      // with GOLDEN_TEST_AUTOHIT=1 (AutoHit) the notes are hit through the real input path
+      PlaySong(#if sys Sys.getEnv('GOLDEN_AUTOTEST_SONG') ?? #end 'bopeebo', 'normal'),
+      WaitState('PlayState', 90), Log('gameplay reached'), Delay(40),
       Log('done')
     ]);
     else steps = steps.concat([

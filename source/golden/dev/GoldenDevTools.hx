@@ -34,6 +34,7 @@ class GoldenDevTools extends FlxBasic
     instance = new GoldenDevTools();
     FlxG.plugins.addPlugin(instance);
     AutoTest.initIfRequested(); // CI smoke test driver, only with GOLDEN_AUTOTEST=1
+    AutoHit.initIfRequested(); // test-only real-input player, only with GOLDEN_TEST_AUTOHIT=1
     trace('[GOLDEN] Developer tools plugin ready (developerMode=${GoldenSettings.developerMode})');
   }
 

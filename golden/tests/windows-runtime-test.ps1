@@ -62,7 +62,7 @@ $env:GALLIUM_DRIVER = 'llvmpipe'
 $p = Run-Route 'mods'
 Start-Sleep -Seconds 5
 Record 'process_started' (-not $p.HasExited) "pid $($p.Id)"
-Record 'golden_engine_started' (Wait-For 'Golden Engine 0\.2\.0' 90) ''
+Record 'golden_engine_started' (Wait-For 'Golden Engine 0\.3\.0-rc\.1' 90) ''
 Record 'reached_title' (Wait-For 'TitleState' 180) ''
 Record 'renderer_detected' (Wait-For 'GL renderer:' 5) (([regex]::Match((Log-Text), 'GL renderer: [^\r\n]*')).Value)
 Start-Sleep -Seconds 15

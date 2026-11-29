@@ -426,5 +426,9 @@ class GameOverEditorState extends GoldenEditorState
   {
     music?.stop();
     super.destroy();
+    // the browser draws its own copies, so the library thumbnails are only ours to free
+    for (b in libThumbs)
+      b.dispose();
+    libThumbs.clear();
   }
 }
