@@ -10,7 +10,7 @@ mk Mouth '#c03030' 'ellipse 100,95 12,5 0,360'; mk LeftArm '#3060c0' 'roundrecta
 start_game; check "game boots" $?
 to_hub; check "hub" $?
 open_editor "Animation Studio"; check "Studio opens" $?
-pick "Projects" "New empty character" "empty"; sleep 0.8; key y 2>/dev/null; sleep 0.5
+pick_confirm "Projects" "New empty character" "empty"
 pick "Import" "Import PNG folder..." "folder"; dialog_path "Folder with body-part PNGs" "$PARTS/"
 wait_for "Animation Studio import:" 1 15; check "parts imported" $?
 pick "Character" "Setup pose (4 parts)" "Setup"; sleep 0.6

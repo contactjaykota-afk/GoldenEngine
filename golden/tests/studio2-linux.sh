@@ -21,7 +21,7 @@ X
 start_game; check "game boots" $?
 to_hub; check "hub" $?
 open_editor "Animation Studio"; check "Studio opens" $?
-pick "Projects" "New empty character" "empty"; sleep 0.8; key y 2>/dev/null; sleep 0.5
+pick_confirm "Projects" "New empty character" "empty"
 pick "Import" "Import PNG folder..." "folder"; dialog_path "Folder with body-part PNGs" "$PARTS/"
 wait_for "Animation Studio import:" 1 15; check "parts imported" $?
 click "button:Generate"; wait_for "Generated [0-9]* poses/animations" 1 10; check "poses generated" $?

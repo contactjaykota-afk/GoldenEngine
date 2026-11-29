@@ -42,6 +42,13 @@ where_fresh() { clean_log | awk '/GOLDEN UI  inspector:(layout|cleared) @/{buf="
 # pick <folder> <label>: find a browser item through the search box (as a user would) and click it
 pick() { click "field:browser search" && combo ctrl+a && xdotool key BackSpace && typetext "${3:-$2}" && sleep 0.8 && click "item:$1/$2"; local r=$?
   click "field:browser search"; combo ctrl+a; xdotool key BackSpace; sleep 0.3; click_at 640 712; return $r; }  # clicking the status bar ends text focus
+# pick_confirm <folder> <item> <search>: like pick, but answers a Yes/No dialog the item may open (e.g.
+# "discard unsaved changes?") with Y BEFORE clearing the search: pick's BackSpace is FNF's "back" key and
+# would cancel the dialog.
+pick_confirm() { local ny; ny=$(count "gbutton:Yes (Y)")
+  click "field:browser search" && combo ctrl+a && xdotool key BackSpace && typetext "$3" && sleep 0.8 && click "item:$1/$2"; local r=$?
+  wait_for "gbutton:Yes (Y)" $((ny+1)) 4 && key y; sleep 0.5
+  click "field:browser search"; combo ctrl+a; xdotool key BackSpace; sleep 0.3; click_at 640 712; return $r; }
 # drag from (x1,y1) to (x2,y2) in steps with the left button held
 drag() { mouse_to "$1" "$2"; xdotool mousedown 1; sleep 0.15; local i; for i in 1 2 3 4 5 6 7 8; do
   xdotool mousemove --window "$(win)" $(to_win $(( $1 + ($3-$1)*i/8 )) $(( $2 + ($4-$2)*i/8 ))); sleep 0.06; done; sleep 0.15; xdotool mouseup 1; sleep 0.5; }

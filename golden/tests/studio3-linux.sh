@@ -15,7 +15,9 @@ wait_for 'Import check "shared:characters/bf": 223 frames, max error 0 px, wrong
 wait_for 'talk animation generated (part "Face"' 1 10; check "a talk animation is made automatically for Boyfriend (his singing face)" $?
 sleep 0.5; shot 00-tools >/dev/null
 pick "Presets/Generate animation" "Bounce" "Bounce"; wait_for 'generated animation "bounce"' 1 10; check "Bounce animation generated" $?
-pick "Projects" "New empty character" "empty"; sleep 0.8; key y 2>/dev/null; sleep 0.5
+NE=$(count "Empty character. Import body-part PNGs")
+pick_confirm "Projects" "New empty character" "empty"
+wait_for "Empty character. Import body-part PNGs" $((NE+1)) 10; check "New empty character (after confirming the unsaved-changes dialog)" $?
 pick "Import" "Import PNG folder..." "folder"; dialog_path "Folder with body-part PNGs" "$PARTS/"
 wait_for "Animation Studio import:" 1 15; check "parts imported" $?
 wait_for 'open mouth generated for "Head"' 1 10; check "an open mouth is drawn automatically on the head" $?
