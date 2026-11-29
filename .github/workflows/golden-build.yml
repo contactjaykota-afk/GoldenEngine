@@ -75,6 +75,7 @@ jobs:
           cp golden/CHANGELOG.md "$BIN/GOLDEN-CHANGELOG.md"
           mkdir -p "$BIN/mods"
           echo "Put mods here (one folder per mod), or use Main menu > Mods." > "$BIN/mods/README.txt"
+          echo "${GITHUB_SHA}" > "$BIN/BUILD_COMMIT.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: golden-engine-${{ matrix.target }}-x64
@@ -83,14 +84,7 @@ jobs:
       # --- Golden Engine verification (runs after the artifact upload so a failing test never hides a good build) ---
       - name: Verify Windows package contents
         if: matrix.target == 'windows'
-        run: |
-          BIN=export/release/windows/bin
-          test -f "$BIN/Funkin.exe" || { echo "::error::Funkin.exe missing"; exit 1; }
-          test -d "$BIN/assets" || { echo "::error::assets folder missing"; exit 1; }
-          echo "Funkin.exe: $(stat -c %s "$BIN/Funkin.exe") bytes"
-          echo "DLLs: $(ls "$BIN"/*.dll 2>/dev/null | wc -l)"; ls "$BIN"/*.dll || true
-          echo "Total size: $(du -sm "$BIN" | cut -f1) MB"
-          grep -c "Golden Engine" "$BIN/Funkin.exe" >/dev/null && echo "window title string present in Funkin.exe" || echo "::warning::title string not found in exe"
+        run: golden/scripts/verify-windows-package.sh export/release/windows/bin "${GITHUB_SHA}"
 
   # Startup regression test on the Linux artifact produced above (see golden-test.yml).
   startup-test:

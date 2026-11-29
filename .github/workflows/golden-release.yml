@@ -63,6 +63,8 @@ jobs:
           mkdir -p "$BIN/mods"
           echo "Put mods here (one folder per mod), or use Main menu > Mods." > "$BIN/mods/README.txt"
           echo "${GITHUB_SHA}" > "$BIN/BUILD_COMMIT.txt"
+      - name: Verify Windows package contents
+        run: golden/scripts/verify-windows-package.sh export/release/windows/bin "${GITHUB_SHA}"
       - uses: actions/upload-artifact@v4
         with:
           name: golden-engine-windows-x64-release
