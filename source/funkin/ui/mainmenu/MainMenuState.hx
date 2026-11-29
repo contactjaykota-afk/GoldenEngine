@@ -451,105 +451,29 @@ class MainMenuState extends MusicBeatState
     for (m in menuItems.members)
       if (m != null) m.ID = idx++;
 
-    // scene: background picture (or FNF's menu background in grey), texture layers, BF & GF on the bench
-    var scene:Array<FlxSprite> = [];
-    var bgKey = T.image('background');
-    // The scene picture and the light layers (texture1-5.png) never move on their own, so they are
-    // combined into ONE screen-sized picture here: one full-screen blend per frame instead of up to six
-    // (software renderers dropped into the 40s FPS with separate layers). Same look, same intro.
-    var sceneBmp = new openfl.display.BitmapData(FlxG.width, FlxG.height, false, 0xFF000000);
-    var srcBg = bgKey != null ? openfl.Assets.getBitmapData(bgKey) : T.fallbackBackground();
-    var fit = new openfl.geom.Matrix();
-    fit.scale(FlxG.width / srcBg.width, FlxG.height / srcBg.height);
-    sceneBmp.draw(srcBg, fit, null, null, null, true);
-    var lightLayers = 0;
-    for (i in 1...6)
-    {
-      var key = T.image('texture$i');
-      if (key == null) continue;
-      var tex = openfl.Assets.getBitmapData(key);
-      var tm = new openfl.geom.Matrix();
-      tm.scale(FlxG.width / tex.width, FlxG.height / tex.height);
-      var mode:String = Reflect.field(c?.textureBlend ?? {}, 'texture$i') ?? 'normal';
-      var blendMode = switch (mode)
-      {
-        case 'add': openfl.display.BlendMode.ADD;
-        case 'screen': openfl.display.BlendMode.SCREEN;
-        case 'overlay': openfl.display.BlendMode.OVERLAY;
-        case 'multiply': openfl.display.BlendMode.MULTIPLY;
-        default: openfl.display.BlendMode.NORMAL;
-      }
-      sceneBmp.draw(tex, tm, null, blendMode, null, true);
-      lightLayers++;
-    }
+    // scene: built by golden.ui.GoldenMenuScene from data/golden/mainmenu.json, the SAME builder the Main
+    // Menu Editor uses for its preview (one menu system). Layers go behind the buttons, in the saved order.
+    var built = golden.ui.GoldenMenuScene.build(c);
     if (bg != null)
     {
-      bg.loadGraphic(sceneBmp);
-      bg.setGraphicSize(FlxG.width, FlxG.height);
-      bg.updateHitbox();
-      bg.setPosition(0, 0);
-      bg.color = FlxColor.WHITE;
+      remove(bg, true);
+      bg.destroy();
     }
-    if (bg != null)
-    {
-      bg.scrollFactor.set();
-      scene.push(bg);
-    }
+    bg = built.sprites.get('background');
     magenta.visible = false;
     magenta.alpha = 0;
     var behind = members.indexOf(menuItems);
-    function addBehind(sp:FlxSprite):Void
-    {
-      sp.scrollFactor.set();
-      insert(behind++, sp);
-    }
-    var benchSprite:Null<FlxSprite> = null;
-    var benchKey = T.image('bench');
-    if (benchKey != null)
-    {
-      var bench = new FlxSprite().loadGraphic(T.cutWhite(openfl.Assets.getBitmapData(benchKey)));
-      bench.antialiasing = true;
-      var bc:Dynamic = c?.bench;
-      var bw:Float = bc?.width ?? 445.0;
-      bench.setGraphicSize(Std.int(bw));
-      bench.updateHitbox();
-      bench.setPosition(bc?.x ?? 130.0, bc?.y ?? 312.0);
-      addBehind(bench);
-      scene.push(bench);
-      benchSprite = bench;
-    }
-    // wind, rain and butterflies around the bench
-    var bcfg:Dynamic = c?.bench;
-    var weather = new golden.ui.GoldenMenuWeather({
-      x: (bcfg?.x ?? 130.0) + 60,
-      y: (bcfg?.y ?? 312.0) - 40,
-      w: (bcfg?.width ?? 445.0) - 120,
-      h: 150
-    }, golden.GoldenSettings.graphicsPreset == 'low' ? 0.4 : 1.0);
-    insert(behind++, weather);
-    var panel = new FlxSprite().loadGraphic(T.panelGraphic());
-    addBehind(panel);
-    var gearKey = T.image('logo-gear');
-    var logoGear:Null<FlxSprite> = null;
-    if (gearKey != null)
-    {
-      logoGear = new FlxSprite().loadGraphic(T.cutWhite(openfl.Assets.getBitmapData(gearKey), true));
-      logoGear.antialiasing = true;
-      logoGear.setGraphicSize(322);
-      logoGear.updateHitbox();
-      logoGear.setPosition(903 - logoGear.width / 2, 207 - logoGear.height / 2);
-      logoGear.angularVelocity = 6; // turns slowly
-      addBehind(logoGear);
-    }
-    var logoKey = T.image('logo');
-    var logo = new FlxSprite();
-    if (logoKey != null) logo.loadGraphic(T.cutWhite(openfl.Assets.getBitmapData(logoKey))) else logo.loadGraphic(T.logoFallback());
-    logo.antialiasing = true;
-    var lw:Float = c?.themeLogoWidth ?? 490.0;
-    logo.setGraphicSize(Std.int(Math.min(lw, logo.frameWidth * 2.0)));
-    logo.updateHitbox();
-    logo.setPosition(1041 - logo.width / 2, 232 - logo.height / 2);
-    addBehind(logo);
+    for (o in built.ordered)
+      insert(behind++, o.obj);
+    var scene:Array<FlxSprite> = [for (id in ['background', 'bench']) if (built.sprites.exists(id)) built.sprites.get(id)];
+    var benchSprite:Null<FlxSprite> = built.sprites.get('bench');
+    var panel = built.sprites.get('panel');
+    var logoGear:Null<FlxSprite> = built.sprites.get('logoGear');
+    var logo = built.sprites.get('logo');
+    var bgKey:Null<String> = built.bgPicture ? 'picture' : null;
+    var benchKey:Null<String> = built.benchPicture ? 'picture' : null;
+    var logoKey:Null<String> = built.logoPicture ? 'picture' : null;
+    var lightLayers = built.lightLayers;
 
     // buttons
     var buttons:Array<FlxSprite> = [];
@@ -560,35 +484,16 @@ class MainMenuState extends MusicBeatState
       if (m == null) continue;
       if (m.name == 'options')
       {
-        var gKey = T.image('options');
-        var size = 58;
-        var idleB = gKey != null ? openfl.Assets.getBitmapData(gKey) : T.gearGraphic(size, false);
-        var selB = gKey != null ? idleB : T.gearGraphic(size, true);
-        var bmp = new openfl.display.BitmapData(size, size * 2, true, 0);
-        var mtx = new openfl.geom.Matrix();
-        mtx.scale(size / idleB.width, size / idleB.height);
-        bmp.draw(idleB, mtx, null, null, null, true);
-        mtx.translate(0, size);
-        bmp.draw(selB, mtx, gKey != null ? new openfl.geom.ColorTransform(0.75, 0.75, 0.75) : null, null, null, true);
-        var fr = new flixel.graphics.frames.FlxAtlasFrames(flixel.graphics.FlxGraphic.fromBitmapData(bmp, false, 'golden-theme-gear', false));
-        fr.addAtlasFrame(flixel.math.FlxRect.get(0, 0, size, size), flixel.math.FlxPoint.get(size, size), flixel.math.FlxPoint.get(), 'options idle0000');
-        fr.addAtlasFrame(flixel.math.FlxRect.get(0, size, size, size), flixel.math.FlxPoint.get(size, size), flixel.math.FlxPoint.get(),
-          'options selected0000');
-        retheme(m, fr);
-        m.setPosition(FlxG.width - size - 18, 16);
+        var gp = golden.ui.GoldenMenuScene.gearPlace(c);
+        retheme(m, golden.ui.GoldenMenuScene.gearFrames(gp.size));
+        m.setPosition(gp.x, gp.y);
         gear = m;
         continue;
       }
-      var label = T.LABELS.get(m.name) ?? m.name.toUpperCase();
       var st = golden.GoldenMainMenu.styleFor(m.name);
-      if (st != null && (st.label ?? '') != '') label = Std.string(st.label).toUpperCase();
-      if (m.name.startsWith('golden-custom'))
-      {
-        var e:Dynamic = (c?.custom ?? [])[Std.parseInt(m.name.substr('golden-custom'.length))];
-        label = Std.string(e?.label ?? 'ENTRY').toUpperCase();
-      }
-      retheme(m, T.buttonFrames(m.name, label));
-      m.setPosition(T.BUTTON_X + T.SELECTED_SHIFT, T.BUTTON_TOP + T.BUTTON_STEP * row - 6);
+      retheme(m, T.buttonFrames(m.name, golden.ui.GoldenMenuScene.buttonLabel(c, m.name)));
+      var bo = golden.ui.GoldenMenuScene.buttonOrigin(c);
+      m.setPosition(bo.x, bo.y + T.BUTTON_STEP * row);
       if (st != null)
       {
         m.x += st.dx ?? 0.0;

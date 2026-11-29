@@ -20,7 +20,16 @@ class MainMenuEditorState extends GoldenEditorState
   static final ACTIONS:Array<String> = ['song:bopeebo', 'state:freeplay', 'state:story', 'state:options', 'state:credits', 'state:mods', 'state:editors', 'url:https://'];
 
   var cfg:Dynamic;
+  /** Golden look: the real menu's layers (built by golden.ui.GoldenMenuScene, like the game does). */
+  var scene:flixel.group.FlxGroup;
   var preview:FlxSpriteGroup;
+  var built:Null<golden.ui.GoldenMenuScene.GoldenMenuParts> = null;
+  var previewButtons:Array<FlxSprite> = [];
+  var previewGear:Null<FlxSprite> = null;
+
+  /** The editor shows and edits the Golden menu unless the menu is set to FNF's classic layout. */
+  function isGolden():Bool
+    return (cfg?.theme ?? 'golden') != 'classic';
   var inspector:Inspector;
   var browser:Browser;
   var inspectorDirty:Bool = true;
@@ -32,6 +41,8 @@ class MainMenuEditorState extends GoldenEditorState
 
   override function buildEditor():Void
   {
+    scene = new flixel.group.FlxGroup();
+    add(scene);
     preview = new FlxSpriteGroup();
     add(preview);
     var path = EditorFiles.modPath('data/golden/mainmenu.json');
@@ -47,13 +58,23 @@ class MainMenuEditorState extends GoldenEditorState
       music: '',
       spacing: 0.0,
       offsetX: 0.0,
-      items: [for (b in BUILTIN) {id: b, visible: true}],
+      // the Golden menu's defaults: Story Mode, Freeplay, Editor, Mods, options gear; Credits hidden
+      items: [for (b in ['storymode', 'freeplay', 'editors', 'mods', 'options', 'credits']) {id: b, visible: b != 'credits'}],
       custom: []
     };
     browser = ui(new Browser(0, GoldenEditorState.TOP, leftW, FlxG.height - GoldenEditorState.TOP - GoldenEditorState.BOTTOM));
     browser.onSelect = it ->
     {
       var d:Dynamic = it.data;
+      if (d.kind == 'element')
+      {
+        selItem = -1;
+        selCustom = -1;
+        selTarget = null;
+        select(d.id);
+        inspectorDirty = true;
+        return;
+      }
       selItem = d.kind == 'item' ? d.index : -1;
       selCustom = d.kind == 'custom' ? d.index : -1;
       // selecting an entry in the list also selects it in the preview (to drag / resize it)
@@ -63,6 +84,7 @@ class MainMenuEditorState extends GoldenEditorState
     };
     inspector = ui(new Inspector(FlxG.width - rightW, GoldenEditorState.TOP, rightW, FlxG.height - GoldenEditorState.TOP - GoldenEditorState.BOTTOM));
     addTool('Add Entry', addCustom, 'Add a custom menu entry');
+    addTool('Play intro', playIntroPreview, 'Play the menu entrance (as after the title screen)');
     addTool('Undo', undo, 'Undo (Ctrl+Z)');
     addTool('Redo', redo, 'Redo (Ctrl+Y)');
     addTool('Open Main Menu', () ->
@@ -81,6 +103,9 @@ class MainMenuEditorState extends GoldenEditorState
   function rebuildBrowser():Void
   {
     var items:Array<BrowserItem> = [];
+    if (isGolden())
+      for (id in golden.ui.GoldenMenuScene.order(cfg).concat(['buttons', 'gear']))
+        items.push({folder: 'Menu elements (back to front)', label: golden.ui.GoldenMenuScene.NAMES.get(id) ?? id, data: {kind: 'element', id: id}});
     var list:Array<Dynamic> = cfg.items;
     for (i in 0...list.length)
       items.push({folder: 'Entries (order)', label: '${i + 1}. ${ENTRY_NAMES.get(list[i].id) ?? list[i].id}' + (list[i].visible == false ? ' (hidden)' : ''), data: {kind: 'item', index: i}});
@@ -144,7 +169,17 @@ class MainMenuEditorState extends GoldenEditorState
     if (preview == null) return;
     preview.forEach(s -> s.destroy());
     preview.clear();
+    if (scene != null)
+    {
+      scene.forEach(o -> o.destroy());
+      scene.clear();
+    }
     targets = [];
+    if (isGolden())
+    {
+      rebuildGoldenPreview();
+      return;
+    }
     var bgKey:String = cfg.background ?? 'menuBG';
     var bg = new FlxSprite().loadGraphic(Paths.image(Assets.exists(Paths.image(bgKey)) ? bgKey : 'menuBG'));
     bg.setGraphicSize(Std.int(FlxG.width * 1.2));
@@ -223,6 +258,169 @@ class MainMenuEditorState extends GoldenEditorState
     }
   }
 
+  /** The real Golden menu, built by the same code as the game (golden.ui.GoldenMenuScene). */
+  function rebuildGoldenPreview():Void
+  {
+    var S = golden.ui.GoldenMenuScene, T = golden.ui.GoldenMenuTheme;
+    golden.GoldenMainMenu.clearCache();
+    built = S.build(cfg, false);
+    for (o in built.ordered)
+    {
+      scene.add(o.obj);
+      if (o.id != 'weather') targets.push({id: o.id, s: built.sprites.get(o.id)});
+    }
+    // buttons: same entries, order, labels and places as the real menu
+    var available = BUILTIN.concat(['merch']).concat([for (i in 0...(cfg.custom : Array<Dynamic>).length) 'golden-custom$i']);
+    previewButtons = [];
+    var bo = S.buttonOrigin(cfg);
+    var row = 0;
+    for (id in S.buttonIds(cfg, available))
+    {
+      var b = new FlxSprite();
+      b.frames = T.buttonFrames(id, S.buttonLabel(cfg, id));
+      b.animation.addByPrefix('idle', '$id idle', 24);
+      b.animation.addByPrefix('selected', '$id selected', 24);
+      b.animation.play(row == 0 ? 'selected' : 'idle');
+      b.updateHitbox();
+      var st = style(id, false);
+      b.setPosition(bo.x + (st?.dx ?? 0.0), bo.y + T.BUTTON_STEP * row + (st?.dy ?? 0.0));
+      preview.add(b);
+      previewButtons.push(b);
+      targets.push({id: id, s: b});
+      row++;
+    }
+    var gp = S.gearPlace(cfg);
+    previewGear = new FlxSprite();
+    previewGear.frames = S.gearFrames(gp.size);
+    previewGear.animation.addByPrefix('idle', 'options idle', 24);
+    previewGear.animation.play('idle');
+    previewGear.updateHitbox();
+    previewGear.setPosition(gp.x, gp.y);
+    preview.add(previewGear);
+    targets.push({id: 'gear', s: previewGear});
+    if (selTarget != null && selTarget != 'weather' && selTarget != 'buttons' && !targets.exists(t -> t.id == selTarget)) selTarget = null;
+    lastHandleLog = '';
+    if (EditorUI.uiMapOn())
+      for (t in targets)
+      {
+        // a point ON the visible picture (searching outwards from the centre), for tests that click it
+        var gx = t.s.x + t.s.width / 2, gy = t.s.y + t.s.height / 2;
+        var found = false;
+        var r = 0.0;
+        while (!found && r < Math.max(t.s.width, t.s.height) / 2)
+        {
+          for (k in 0...16)
+          {
+            var a = k / 16 * Math.PI * 2;
+            var px = t.s.x + t.s.width / 2 + Math.cos(a) * r, py = t.s.y + t.s.height / 2 + Math.sin(a) * r;
+            if (opaqueAt(t.s, px, py))
+            {
+              gx = px;
+              gy = py;
+              found = true;
+              break;
+            }
+          }
+          r += 6;
+        }
+        var c = worldToScreen(gx, gy);
+        EditorUI.mapLog('menuitem:${t.id}', c.x - 1, c.y - 1, 2, 2);
+      }
+    trace('[GOLDEN EDITOR] Main Menu Editor: Golden menu preview: ' + [for (o in built.ordered) o.id].join(', ') + ', buttons '
+      + [for (t in targets) if (previewButtons.contains(t.s)) t.id].join('/') + ', options gear; pictures: background ${built.bgPicture}, bench ${built.benchPicture}, logo ${built.logoPicture}, logo gear ${built.logoGearPicture}, light layers ${built.lightLayers}');
+  }
+
+  /**
+   * Is the sprite's picture visible (not transparent) at this world point? Pictures like the dark panel
+   * cover the whole screen but are see-through on one side: clicking there must reach what is behind.
+   * Takes the sprite's scale and rotation into account.
+   */
+  function opaqueAt(s:FlxSprite, wx:Float, wy:Float):Bool
+  {
+    var cx = s.x - s.offset.x + s.origin.x, cy = s.y - s.offset.y + s.origin.y; // rotation centre in the world
+    var a = -s.angle * Math.PI / 180;
+    var dx = wx - cx, dy = wy - cy;
+    var lx = (dx * Math.cos(a) - dy * Math.sin(a)) / (s.scale.x == 0 ? 1 : s.scale.x) + s.origin.x;
+    var ly = (dx * Math.sin(a) + dy * Math.cos(a)) / (s.scale.y == 0 ? 1 : s.scale.y) + s.origin.y;
+    if (lx < 0 || ly < 0 || lx >= s.frameWidth || ly >= s.frameHeight) return false;
+    s.drawFrame(true);
+    var fp = s.framePixels;
+    return fp == null || (fp.getPixel32(Std.int(lx), Std.int(ly)) >>> 24) > 40;
+  }
+
+  static final LAYER_IDS:Array<String> = ['background', 'bench', 'weather', 'panel', 'logoGear', 'logo'];
+
+  function isLayer(id:Null<String>):Bool
+    return id != null && LAYER_IDS.contains(id);
+
+  /** Golden settings block (created on demand). */
+  function gold():Dynamic
+  {
+    if (cfg.golden == null) cfg.golden = {};
+    return cfg.golden;
+  }
+
+  /** Saved settings of a Golden element (created on demand, from its current place in the preview). */
+  function elRec(id:String):Dynamic
+  {
+    var g = gold();
+    if (g.elements == null) g.elements = {};
+    var e:Dynamic = Reflect.field(g.elements, id);
+    if (e == null)
+    {
+      var s = targetSprite(id);
+      e = {x: s != null ? s.x + s.width / 2 : 640.0, y: s != null ? s.y + s.height / 2 : 360.0, scale: 1.0, angle: 0.0, alpha: 1.0, visible: true};
+      Reflect.setField(g.elements, id, e);
+    }
+    return e;
+  }
+
+  /** Move a layer one step forward (+1) or back (-1) in the drawing order. */
+  function relayer(id:String, d:Int):Void
+  {
+    if (!isLayer(id)) return;
+    var ord = golden.ui.GoldenMenuScene.order(cfg);
+    var i = ord.indexOf(id), j = i + d;
+    if (j < 0 || j >= ord.length) return;
+    ord[i] = ord[j];
+    ord[j] = id;
+    gold().order = ord;
+    changed();
+    rebuildBrowser();
+    inspectorDirty = true;
+    trace('[GOLDEN EDITOR] Main Menu Editor: layer order ' + ord.join(' < '));
+  }
+
+  function rotate(id:String, deg:Float):Void
+  {
+    if (!isLayer(id) || id == 'weather') return;
+    var e = elRec(id);
+    e.angle = Math.round(((e.angle ?? 0.0) + deg) * 10) / 10;
+    changed();
+    inspectorDirty = true;
+    trace('[GOLDEN EDITOR] Main Menu Editor: rotated $id to ${e.angle} degrees');
+  }
+
+  /** The menu entrance, played on the preview with the game's own intro code. */
+  function playIntroPreview():Void
+  {
+    if (!isGolden() || built == null) return;
+    var sp = built.sprites;
+    var parts:golden.ui.GoldenMenuTheme.IntroParts = {
+      bg: sp.get('background'),
+      layers: [],
+      bench: sp.get('bench'),
+      panel: sp.get('panel'),
+      logoGear: sp.get('logoGear'),
+      logo: sp.get('logo'),
+      buttons: previewButtons,
+      gear: previewGear
+    };
+    golden.ui.GoldenMenuTheme.prepareIntro(parts);
+    golden.ui.GoldenMenuTheme.playIntro(parts, true);
+    trace('[GOLDEN EDITOR] Main Menu Editor: playing the menu intro');
+  }
+
   /** Style record of an entry (created on demand). */
   function style(name:String, create:Bool = true):Null<Dynamic>
   {
@@ -249,6 +447,7 @@ class MainMenuEditorState extends GoldenEditorState
 
   function targetLabel(id:String):String
   {
+    if (isGolden() && golden.ui.GoldenMenuScene.NAMES.exists(id)) return golden.ui.GoldenMenuScene.NAMES.get(id);
     if (id.startsWith('golden-custom'))
     {
       var e:Dynamic = (cfg.custom : Array<Dynamic>)[Std.parseInt(id.substr(13))];
@@ -260,6 +459,26 @@ class MainMenuEditorState extends GoldenEditorState
   /** Position (a, b) and scale (c) of a target, in the units saved in the config. */
   function getPlace(id:String):{a:Float, b:Float, c:Float}
   {
+    if (isGolden())
+    {
+      if (isLayer(id))
+      {
+        var e:Dynamic = golden.ui.GoldenMenuScene.el(cfg, id);
+        var s = targetSprite(id);
+        return {a: e?.x ?? (s != null ? s.x + s.width / 2 : 640.0), b: e?.y ?? (s != null ? s.y + s.height / 2 : 360.0), c: e?.scale ?? 1.0};
+      }
+      if (id == 'gear')
+      {
+        var g:Dynamic = gold().gear;
+        var gp = golden.ui.GoldenMenuScene.gearPlace(cfg);
+        return {a: gp.x + gp.size / 2, b: gp.y + gp.size / 2, c: g?.scale ?? 1.0};
+      }
+      if (id == 'buttons')
+      {
+        var b:Dynamic = gold().buttons;
+        return {a: b?.dx ?? 0.0, b: b?.dy ?? 0.0, c: 1.0};
+      }
+    }
     return switch (id)
     {
       case 'background': {a: cfg.bgX ?? 0.0, b: cfg.bgY ?? 0.0, c: cfg.bgScale ?? 1.0};
@@ -275,6 +494,32 @@ class MainMenuEditorState extends GoldenEditorState
     a = Math.round(a);
     b = Math.round(b);
     c = Math.round(Math.max(0.05, Math.min(10, c)) * 100) / 100;
+    if (isGolden())
+    {
+      if (isLayer(id))
+      {
+        var e = elRec(id);
+        e.x = a;
+        e.y = b;
+        e.scale = c;
+        return;
+      }
+      if (id == 'gear')
+      {
+        gold().gear = {x: a, y: b, scale: c};
+        return;
+      }
+      if (id == 'buttons')
+      {
+        gold().buttons = {dx: a, dy: b};
+        return;
+      }
+      // a single button: moved only (the Golden buttons keep their drawn size)
+      var st = style(id);
+      st.dx = a;
+      st.dy = b;
+      return;
+    }
     switch (id)
     {
       case 'background':
@@ -344,7 +589,8 @@ class MainMenuEditorState extends GoldenEditorState
         while (i >= 0)
         {
           var t = targets[i--];
-          if (mx >= t.s.x && mx <= t.s.x + t.s.width && my >= t.s.y && my <= t.s.y + t.s.height)
+          if (!t.s.visible || t.s.alpha <= 0.02) continue;
+          if (mx >= t.s.x && mx <= t.s.x + t.s.width && my >= t.s.y && my <= t.s.y + t.s.height && (!isGolden() || opaqueAt(t.s, mx, my)))
           {
             hit = t.id;
             break;
@@ -445,6 +691,15 @@ class MainMenuEditorState extends GoldenEditorState
   override function editorKeys():Void
   {
     if (selTarget == null) return;
+    if (isGolden() && isLayer(selTarget))
+    {
+      var big = FlxG.keys.pressed.SHIFT ? 15.0 : 5.0;
+      if (FlxG.keys.justPressed.R) rotate(selTarget, big);
+      if (FlxG.keys.justPressed.E) rotate(selTarget, -big);
+      if (FlxG.keys.justPressed.PAGEUP) relayer(selTarget, 1);
+      if (FlxG.keys.justPressed.PAGEDOWN) relayer(selTarget, -1);
+      if (selTarget == 'weather') return;
+    }
     var step = FlxG.keys.pressed.SHIFT ? 10 : 1;
     var dx = 0, dy = 0;
     if (FlxG.keys.justPressed.LEFT) dx = -step;
@@ -466,6 +721,14 @@ class MainMenuEditorState extends GoldenEditorState
   {
     inspectorDirty = false;
     inspector.clearRows();
+    inspector.addHeader('Menu style');
+    inspector.addChoice('Look', () -> ['Golden (Golden Engine menu)', 'Classic (FNF menu)'], () -> isGolden() ? 'Golden (Golden Engine menu)' : 'Classic (FNF menu)',
+      v -> edit(() -> cfg.theme = v.indexOf('Classic') == 0 ? 'classic' : 'golden'));
+    if (isGolden())
+    {
+      rebuildGoldenInspector();
+      return;
+    }
     if (selTarget != null)
     {
       var id = selTarget;
@@ -549,6 +812,108 @@ class MainMenuEditorState extends GoldenEditorState
           inspectorDirty = true;
         }}]);
     }
+  }
+
+  function rebuildGoldenInspector():Void
+  {
+    var S = golden.ui.GoldenMenuScene;
+    var id = selTarget;
+    if (id != null)
+    {
+      inspector.addHeader('Selected: ${targetLabel(id)}');
+      if (id == 'weather')
+      {
+        var w = function():Dynamic
+        {
+          if (gold().weather == null)
+          {
+            var d:Dynamic = {};
+            d.rain = 1.0;
+            d.butterflies = true;
+            gold().weather = d;
+          }
+          return gold().weather;
+        };
+        inspector.addToggle('Show weather', () -> S.el(cfg, 'weather')?.visible != false, v -> edit(() -> elRec('weather').visible = v));
+        inspector.addNumber('Rain amount', () -> gold().weather?.rain ?? 1.0, v -> edit(() -> w().rain = Math.max(0, Math.min(3, v))), 0.1, 0, 3);
+        inspector.addToggle('Butterflies', () -> gold().weather?.butterflies != false, v -> edit(() -> w().butterflies = v));
+        inspector.addButtons([{caption: 'Send back (PgDn)', fn: () -> relayer(id, -1)}, {caption: 'Bring forward (PgUp)', fn: () -> relayer(id, 1)}]);
+      }
+      else
+      {
+        inspector.addNote('Drag to move, drag the yellow corner to resize. Arrows nudge (Shift = 10), + / - resize'
+          + (isLayer(id) ? ', R / E rotate, PgUp / PgDn change the layer.' : '.'));
+        var isButton = !isLayer(id) && id != 'gear' && id != 'buttons';
+        inspector.addNumber(isButton || id == 'buttons' ? 'Move X' : 'X (centre)', () -> getPlace(id).a, v -> edit(() -> setPlace(id, v, getPlace(id).b, getPlace(id).c)), 5);
+        inspector.addNumber(isButton || id == 'buttons' ? 'Move Y' : 'Y (centre)', () -> getPlace(id).b, v -> edit(() -> setPlace(id, getPlace(id).a, v, getPlace(id).c)), 5);
+        if (!isButton && id != 'buttons')
+          inspector.addNumber('Size', () -> getPlace(id).c, v -> edit(() -> setPlace(id, getPlace(id).a, getPlace(id).b, v)), 0.05, 0.05, 10);
+        if (isLayer(id))
+        {
+          inspector.addNumber('Rotation', () -> S.el(cfg, id)?.angle ?? 0.0, v -> edit(() -> elRec(id).angle = v), 5, -360, 360);
+          inspector.addNumber('Transparency', () -> S.el(cfg, id)?.alpha ?? 1.0, v -> edit(() -> elRec(id).alpha = Math.max(0, Math.min(1, v))), 0.05, 0, 1);
+          inspector.addToggle('Visible', () -> S.el(cfg, id)?.visible != false, v -> edit(() -> elRec(id).visible = v));
+          inspector.addButtons([{caption: 'Send back (PgDn)', fn: () -> relayer(id, -1)}, {caption: 'Bring forward (PgUp)', fn: () -> relayer(id, 1)}]);
+          if (id != 'panel')
+            inspector.addButtons([{caption: 'Change picture...', fn: () -> importImage(id, k -> elRec(id).image = k), tooltip: 'Copy a PNG into the mod and use it for this element'},
+              {caption: 'Original picture', fn: () -> edit(() -> Reflect.deleteField(elRec(id), 'image'))}]);
+        }
+        if (isButton)
+        {
+          inspector.addText('Rename', () -> style(id, false)?.label ?? '', v -> edit(() -> style(id).label = v.trim()));
+          inspector.addNote('The button keeps the Golden look with the new text.');
+        }
+        inspector.addButtons([{caption: 'Reset', fn: () -> edit(() -> resetElement(id))}, {caption: 'Deselect', fn: () -> select(null)}]);
+      }
+    }
+    else
+      inspector.addNote('Click anything in the preview (or pick it in the list on the left) to select it.');
+    inspector.addHeader('Entries');
+    var list:Array<Dynamic> = cfg.items;
+    if (selItem >= 0 && selItem < list.length)
+    {
+      var it:Dynamic = list[selItem];
+      inspector.addNote('Entry: ${it.id}');
+      inspector.addToggle('Visible', () -> it.visible != false, v -> edit(() -> it.visible = v));
+      inspector.addButtons([{caption: 'Move up', fn: () -> move(-1)}, {caption: 'Move down', fn: () -> move(1)}]);
+    }
+    else
+      inspector.addNote('Pick an entry in the list to show/hide or reorder it (Credits is hidden in the Golden menu unless shown here).');
+    var cus:Array<Dynamic> = cfg.custom;
+    if (selCustom >= 0 && selCustom < cus.length)
+    {
+      var e:Dynamic = cus[selCustom];
+      inspector.addHeader('Custom entry');
+      inspector.addText('Label', () -> e.label, v -> edit(() -> e.label = v));
+      inspector.addChoice('Action', () -> ACTIONS.concat([for (s in SongRegistry.instance.listEntryIds()) 'song:$s']), () -> e.action, v -> edit(() -> e.action = v));
+      inspector.addButtons([{caption: 'Delete entry', fn: () ->
+        {
+          cus.splice(selCustom, 1);
+          selCustom = -1;
+          changed();
+          rebuildBrowser();
+          inspectorDirty = true;
+        }}]);
+    }
+    inspector.addHeader('Music', true);
+    inspector.addText('Music (music/<key>/)', () -> cfg.music ?? '', v -> edit(() -> cfg.music = v.trim()));
+  }
+
+  function resetElement(id:String):Void
+  {
+    if (isLayer(id) && gold().elements != null) Reflect.deleteField(gold().elements, id);
+    else if (id == 'gear') Reflect.deleteField(gold(), 'gear');
+    else if (id == 'buttons') Reflect.deleteField(gold(), 'buttons');
+    else if (cfg.styles != null)
+    {
+      var st:Dynamic = Reflect.field(cfg.styles, id);
+      if (st != null)
+      {
+        st.dx = 0.0;
+        st.dy = 0.0;
+      }
+    }
+    trace('[GOLDEN EDITOR] Main Menu Editor: reset $id');
   }
 
   /** Copy a PNG (and its XML when `sparrow`) into images/mainmenu/golden/ and use its key. */

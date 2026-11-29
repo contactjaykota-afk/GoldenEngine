@@ -26,7 +26,7 @@ class GoldenMenuWeather extends FlxTypedGroup<FlxSprite>
   /** Where the butterflies flutter (around the bench). */
   public var flyArea:{x:Float, y:Float, w:Float, h:Float};
 
-  public function new(flyArea:{x:Float, y:Float, w:Float, h:Float}, strength:Float = 1)
+  public function new(flyArea:{x:Float, y:Float, w:Float, h:Float}, strength:Float = 1, butterflies:Bool = true)
   {
     super();
     this.flyArea = flyArea;
@@ -58,7 +58,7 @@ class GoldenMenuWeather extends FlxTypedGroup<FlxSprite>
     sheet.copyPixels(o2, o2.rect, new openfl.geom.Point(22, 0));
     o1.dispose();
     o2.dispose();
-    for (i in 0...3)
+    for (i in 0...(butterflies ? 3 : 0))
     {
       var b = new FlxSprite();
       b.scrollFactor.set();
