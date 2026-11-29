@@ -54,6 +54,9 @@ class GoldenSettings
     return v;
   }
 
+  /** 1 once the Chart Editor theme was switched to Golden for the Codename-style redesign (one time; the user can pick another theme after). */
+  public static var chartThemeVersion:Int = 0;
+
   /** Recently played song ids, newest first (Freeplay "Recently played" sort). */
   public static var recentSongs:Array<String> = [];
 
@@ -97,6 +100,7 @@ class GoldenSettings
       if (Reflect.hasField(data, 'screenShaders')) screenShaders = Std.string(Reflect.field(data, 'screenShaders'));
       if (Reflect.hasField(data, 'graphicsPreset')) graphicsPreset = Std.string(Reflect.field(data, 'graphicsPreset'));
       if (Reflect.hasField(data, 'modSelectorKey')) modSelectorKey = Std.string(Reflect.field(data, 'modSelectorKey'));
+      if (Reflect.hasField(data, 'chartThemeVersion')) chartThemeVersion = Std.parseInt(Std.string(Reflect.field(data, 'chartThemeVersion'))) ?? 0;
     }
     catch (e:Dynamic)
     {
@@ -135,7 +139,8 @@ class GoldenSettings
         graphicsPreset: graphicsPreset,
         screenShaders: screenShaders,
         recentSongs: recentSongs,
-        ghostTapping: ghostTapping
+        ghostTapping: ghostTapping,
+        chartThemeVersion: chartThemeVersion
       }, null, '  ');
       File.saveContent(p + '.tmp', text);
       if (FileSystem.exists(p)) FileSystem.deleteFile(p);

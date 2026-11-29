@@ -43,10 +43,41 @@ class EditorUI
   public static var ROUND:Int = 0;
   public static var theme(default, null):String = 'psych';
 
+  /** Dark-control themes ('studio', 'codename'): dark fields, light text. 'psych' has white fields. */
+  public static var dark(get, never):Bool;
+
+  static function get_dark():Bool
+    return theme != 'psych';
+
+  /** Purple used by the Golden toolbars and header strips (Codename Engine-inspired look). */
+  public static inline var PURPLE_TOP:FlxColor = 0xFF6A45A6;
+  public static inline var PURPLE_BOTTOM:FlxColor = 0xFF3B2163;
+
   public static function useTheme(name:String):Void
   {
     theme = name;
-    if (name == 'studio')
+    if (name == 'codename')
+    {
+      // Golden Engine editor look (user direction 2026-11-29, after the Codename Engine chart editor): the game /
+      // artwork stays visible, panels are dark and translucent with a purple tint, purple controls, thin light
+      // borders, gold (#F5C542) only for selection and important actions.
+      BG = 0xFF14101A;
+      PANEL = 0xCC120D19;
+      PANEL2 = 0xE02E2045;
+      HEADER = 0xF03B2163;
+      ACCENT = 0xFFF5C542;
+      MUTED = 0xFFB9AFCB;
+      FIELD = 0xFF0D0912;
+      FIELD_TEXT = 0xFFF4F0FA;
+      SELECT = 0xFF5C4614;
+      BUTTON = 0xFF3A2858;
+      BUTTON_HOVER = 0xFF51387A;
+      BUTTON_ON = 0xFF6B5216;
+      BUTTON_TEXT = 0xFFF4F0FA;
+      BORDER = 0x33FFFFFF;
+      ROUND = 3;
+    }
+    else if (name == 'studio')
     {
       // FNF editor identity: black / charcoal / grey, gold for selected items and important actions
       BG = 0xFF0B0B0B;
@@ -252,12 +283,12 @@ class EButton extends FlxSpriteGroup
     }
     if (checkbox)
     {
-      bg.color = EditorUI.theme == 'studio' ? (toggled ? EditorUI.ACCENT : (hovered ? EditorUI.BUTTON_HOVER : EditorUI.BUTTON)) : (hovered ? 0xFFEFF6FF : EditorUI.FIELD);
-      label.color = EditorUI.theme == 'studio' ? 0xFF14101B : EditorUI.BUTTON_TEXT;
+      bg.color = EditorUI.dark ? (toggled ? EditorUI.ACCENT : (hovered ? EditorUI.BUTTON_HOVER : EditorUI.BUTTON)) : (hovered ? 0xFFEFF6FF : EditorUI.FIELD);
+      label.color = EditorUI.dark ? 0xFF14101B : EditorUI.BUTTON_TEXT;
       return;
     }
     bg.color = toggled ? EditorUI.BUTTON_ON : (hovered ? EditorUI.BUTTON_HOVER : EditorUI.BUTTON);
-    label.color = toggled && EditorUI.theme == 'studio' ? EditorUI.ACCENT : EditorUI.BUTTON_TEXT;
+    label.color = toggled && EditorUI.dark ? EditorUI.ACCENT : EditorUI.BUTTON_TEXT;
   }
 
   public function isHovered():Bool
@@ -668,8 +699,8 @@ class Inspector extends FlxSpriteGroup
     var w = Math.max(c.w, 120);
     if (dx + w > x + pw) dx = x + pw - w - 2;
     dropdown = new FlxSpriteGroup();
-    dropdown.add(EditorUI.rect(dx - 1, dy - 1, Std.int(w + 2), h + 2, EditorUI.theme == 'studio' ? EditorUI.ACCENT : 0xFF000000));
-    dropdown.add(EditorUI.rect(dx, dy, Std.int(w), h, EditorUI.theme == 'studio' ? 0xFF1D1727 : 0xFFF2F2F2));
+    dropdown.add(EditorUI.rect(dx - 1, dy - 1, Std.int(w + 2), h + 2, EditorUI.dark ? EditorUI.ACCENT : 0xFF000000));
+    dropdown.add(EditorUI.rect(dx, dy, Std.int(w), h, EditorUI.dark ? 0xFF1D1727 : 0xFFF2F2F2));
     dropItems = [];
     dropRect = {x: dx, y: dy, w: w, h: h};
     var cur = c.get();
@@ -678,7 +709,7 @@ class Inspector extends FlxSpriteGroup
       var v = opts[i + dropScroll];
       var iy = dy + 2 + i * ih;
       if (v == cur) dropdown.add(EditorUI.rect(dx + 2, iy, Std.int(w - 4), ih, EditorUI.SELECT));
-      var tt = EditorUI.text(dx + 8, iy + 3, w - 12, v, 12, EditorUI.theme == 'studio' || v == cur ? EditorUI.TEXT : 0xFF000000);
+      var tt = EditorUI.text(dx + 8, iy + 3, w - 12, v, 12, EditorUI.dark || v == cur ? EditorUI.TEXT : 0xFF000000);
       tt.wordWrap = false;
       dropdown.add(tt);
       dropItems.push({y: iy, v: v});

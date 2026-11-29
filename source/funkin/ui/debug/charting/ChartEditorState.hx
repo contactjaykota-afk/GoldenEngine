@@ -156,7 +156,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   /**
    * The base grid size for the chart editor.
    */
-  public static final GRID_SIZE:Int = 40;
+  public static final GRID_SIZE:Int = 48; // Golden: bigger notes and grid (upstream 40)
 
   /**
    * The width of the scroll area.
@@ -191,7 +191,16 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   /**
    * The amount of padding between the menu bar and the chart grid when fully scrolled up.
    */
-  public static final GRID_TOP_PAD:Int = NOTE_SELECT_BUTTON_HEIGHT + 4;
+  public static final GRID_TOP_PAD:Int = NOTE_SELECT_BUTTON_HEIGHT + 4 + GOLDEN_ICON_BAND;
+
+  /**
+   * Golden Engine: height of the band under the menubar that holds the character icons above their lanes
+   * (Codename-style chart editor layout). 0 would restore the upstream layout.
+   */
+  public static inline var GOLDEN_ICON_BAND:Int = 56;
+
+  /** Golden Engine: character icon scale in the icon band (upstream 0.5). */
+  static inline var GOLDEN_ICON_SCALE:Float = 0.36;
 
   /**
    * The initial vertical position of the chart grid.
@@ -2620,6 +2629,16 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     playtestAudioSettings = save.chartEditorPlaytestAudioSettings.value;
     playtestShowResults = save.chartEditorPlaytestResultsSettings.value;
     currentTheme = save.chartEditorTheme.value;
+    // Golden Engine: one-time switch to the Golden theme for the Codename-style redesign (any theme can be picked after).
+    // (version 2: version 1 could be lost when the game was closed before FNF wrote its save)
+    if (golden.GoldenSettings.chartThemeVersion < 2)
+    {
+      currentTheme = ChartEditorTheme.Golden;
+      save.chartEditorTheme.value = currentTheme;
+      save.flush();
+      golden.GoldenSettings.chartThemeVersion = 2;
+      golden.GoldenSettings.save();
+    }
     metronomeVolume = save.chartEditorMetronomeVolume.value;
     hitsoundVolumePlayer = save.chartEditorHitsoundVolumePlayer.value;
     hitsoundVolumeOpponent = save.chartEditorHitsoundVolumeOpponent.value;
@@ -4847,7 +4866,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     }
 
     // An odd way to fix this since measureTicks contains more than just the gray sidebar now.
-    var gridPlayheadScrollArea:FlxRect = FlxRect.weak(measureTicks?.x ?? -100, MENU_BAR_HEIGHT + GRID_TOP_PAD, GRID_SIZE, 597);
+    var gridPlayheadScrollArea:FlxRect = FlxRect.weak(measureTicks?.x ?? -100, MENU_BAR_HEIGHT + GRID_TOP_PAD, GRID_SIZE, 597 - GOLDEN_ICON_BAND); // Golden: icon band
 
     if (FlxG.mouse.justPressed)
     {
@@ -6047,7 +6066,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
       {
         healthIconBF.configure(_charIconData?.healthIcon);
         healthIconBF.iconOffset.set();
-        healthIconBF.size *= 0.5; // Make the icon smaller in Chart Editor.
+        healthIconBF.size *= GOLDEN_ICON_SCALE; // Make the icon smaller in Chart Editor. (Golden: fits the icon band)
         healthIconBF.flipX = !healthIconBF.flipX; // BF faces the other way.
       }
 
@@ -6062,7 +6081,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
       {
         healthIconDad.configure(_charIconData?.healthIcon);
         healthIconDad.iconOffset.set();
-        healthIconDad.size *= 0.5; // Make the icon smaller in Chart Editor.
+        healthIconDad.size *= GOLDEN_ICON_SCALE; // Make the icon smaller in Chart Editor. (Golden: fits the icon band)
       }
       if (buttonSelectOpponent != null)
       {
@@ -6073,21 +6092,20 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
       _charIconData = null;
     }
 
-    // Right align, and visibly center, the BF health icon.
+    // Golden Engine (Codename-style layout): each character icon sits centred above its lane group, in the
+    // icon band between the menubar and the lane buttons. (Upstream: beside the grid, level with the buttons.)
+    var bandCenterY:Float = MENU_BAR_HEIGHT + GOLDEN_ICON_BAND / 2 + 2;
+    var laneGroupW:Float = GRID_SIZE * 4;
     if (healthIconBF != null)
     {
-      // Base X position to the right of the grid.
-      healthIconBF.x = (gridTiledSprite == null) ? (0) : (gridTiledSprite.x + gridTiledSprite.width);
-      var yOffset = 30 - (healthIconBF.height / 2);
-      healthIconBF.y = (gridTiledSprite == null) ? (0) : (GRID_INITIAL_Y_POS - NOTE_SELECT_BUTTON_HEIGHT + 8) + yOffset;
+      healthIconBF.x = (gridTiledSprite == null) ? (0) : (GRID_X_POS + laneGroupW * 1.5 - healthIconBF.width / 2);
+      healthIconBF.y = (gridTiledSprite == null) ? (0) : bandCenterY - healthIconBF.height / 2;
     }
 
-    // Visibly center the Dad health icon.
     if (healthIconDad != null)
     {
-      healthIconDad.x = (gridTiledSprite == null) ? (0) : (measureTicks.x - healthIconDad.width);
-      var yOffset = 30 - (healthIconDad.height / 2);
-      healthIconDad.y = (gridTiledSprite == null) ? (0) : (GRID_INITIAL_Y_POS - NOTE_SELECT_BUTTON_HEIGHT + 8) + yOffset;
+      healthIconDad.x = (gridTiledSprite == null) ? (0) : (GRID_X_POS + laneGroupW * 0.5 - healthIconDad.width / 2);
+      healthIconDad.y = (gridTiledSprite == null) ? (0) : bandCenterY - healthIconDad.height / 2;
     }
   }
 
@@ -6102,10 +6120,11 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     {
       waveform.x = switch (waveform.iconId)
       {
+        // Golden: the icons moved above the lanes; waveforms stay where upstream drew them (beside the grid).
         case BF:
-          healthIconBF != null ? healthIconBF.x : 840 + FullScreenScaleMode.gameCutoutSize.x * 0.5;
+          gridTiledSprite != null ? gridTiledSprite.x + gridTiledSprite.width : 840 + FullScreenScaleMode.gameCutoutSize.x * 0.5;
         case DAD:
-          healthIconDad != null ? healthIconDad.x : 360 + FullScreenScaleMode.gameCutoutSize.x * 0.5;
+          measureTicks != null ? measureTicks.x - 75 : 360 + FullScreenScaleMode.gameCutoutSize.x * 0.5;
         default:
           0;
       }
