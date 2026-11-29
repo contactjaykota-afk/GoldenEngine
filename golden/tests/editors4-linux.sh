@@ -8,6 +8,9 @@ to_hub; check "Editors hub opens" $?
 
 # ---------------- Main Menu Editor ----------------
 open_editor "Main Menu Editor"; check "Main Menu Editor opens" $?
+# this test covers the CLASSIC menu layout's features (logo slot, tints, background image): switch the
+# editor to the classic look (the Golden look is covered by menu-editor-golden-linux.sh)
+iclick "button:Look >"; wait_for "Main Menu Editor: menu style classic" 1 5; check "editor switched to the classic menu look" $?
 sleep 1; m=$(shot 01-menu-editor); not_black "$m"; check "live menu preview renders with the real menu art (mean=$m)" $?
 iclick "field:Background tint"; combo ctrl+a; typetext "#80FFFF"; key Return; sleep 0.3
 pick "Entries (order)" "6. Credits" "Credits"; sleep 0.4

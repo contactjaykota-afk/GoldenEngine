@@ -723,7 +723,12 @@ class MainMenuEditorState extends GoldenEditorState
     inspector.clearRows();
     inspector.addHeader('Menu style');
     inspector.addChoice('Look', () -> ['Golden (Golden Engine menu)', 'Classic (FNF menu)'], () -> isGolden() ? 'Golden (Golden Engine menu)' : 'Classic (FNF menu)',
-      v -> edit(() -> cfg.theme = v.indexOf('Classic') == 0 ? 'classic' : 'golden'));
+      v -> edit(() ->
+      {
+        cfg.theme = v.indexOf('Classic') == 0 ? 'classic' : 'golden';
+        rebuildBrowser();
+        trace('[GOLDEN EDITOR] Main Menu Editor: menu style ${cfg.theme}');
+      }));
     if (isGolden())
     {
       rebuildGoldenInspector();

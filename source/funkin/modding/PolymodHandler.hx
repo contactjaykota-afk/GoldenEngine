@@ -542,6 +542,8 @@ class PolymodHandler
       fileSystem: modFileSystem,
       errorCallback: PolymodErrorHandler.onPolymodError
     });
+    // Golden Engine: the starter template is not a mod (it only becomes one when copied/renamed)
+    modMetadata = modMetadata.filter(m -> m != null && m.id.toLowerCase() != golden.modding.ModOps.TEMPLATE_DIR.toLowerCase());
     trace('Found ${modMetadata.length} mods when scanning.');
     return modMetadata;
   }

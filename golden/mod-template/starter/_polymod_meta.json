@@ -1,0 +1,11 @@
+{
+  "title": "__MODNAME__",
+  "description": "A Golden Engine mod. (Made from the starter template.)",
+  "contributors": [],
+  "api_version": "0.8.7",
+  "mod_version": "1.0.0",
+  "license": "All rights reserved",
+  "dependencies": {},
+  "optionalDependencies": {},
+  "golden_template": true
+}

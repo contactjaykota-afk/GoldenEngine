@@ -102,6 +102,9 @@ class EditorHubState extends MusicBeatState
   var pending:Null<Void->Void> = null;
   static var lastSelected:Int = 0;
 
+  /** Card to select when the hub opens next (e.g. coming back from the Chart Editor). */
+  public static var selectNext:Null<String> = null;
+
   static inline var COLS:Int = 4;
   static inline var CW:Int = 296;
   static inline var CH:Int = 104;
@@ -214,6 +217,13 @@ class EditorHubState extends MusicBeatState
     }
     cardW = colW;
     selected = Std.int(Math.min(lastSelected, list.length - 1));
+    if (selectNext != null)
+    {
+      for (i in 0...list.length)
+        if (list[i].name == selectNext) selected = i;
+      trace('[GOLDEN EDITOR] Editors hub: "${list[selected].name}" selected (coming back from it)');
+      selectNext = null;
+    }
     refreshCards();
     trace('[GOLDEN EDITOR] Editors hub opened (${list.length} editors)');
   }

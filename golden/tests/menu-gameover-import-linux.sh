@@ -9,6 +9,9 @@ convert -size 300x90 xc:none -fill '#40e080' -draw 'roundrectangle 0,0 299,89 30
 start_game; check "game boots" $?
 to_hub; check "hub" $?
 open_editor "Main Menu Editor"; check "Main Menu Editor opens" $?
+# this test covers the CLASSIC menu layout's features (logo slot, tints, background image): switch the
+# editor to the classic look (the Golden look is covered by menu-editor-golden-linux.sh)
+iclick "button:Look >"; wait_for "Main Menu Editor: menu style classic" 1 5; check "editor switched to the classic menu look" $?
 itop; iclick "button:Import background..."; dialog_path "Main menu background" "$OUT/mybg.png"
 wait_for "Main Menu Editor: imported background images/mainmenu/golden/mybg.png" 1 20; check "background imported into the mod" $?
 sleep 0.8; read x y <<<"$(where menuitem:freeplay)"; click_at "$x" "$y"; wait_for "selected freeplay" 1 5

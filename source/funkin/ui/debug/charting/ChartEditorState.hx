@@ -3791,6 +3791,15 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
     if (criticalFailure) return;
 
+    // Golden Engine: Esc leaves to the Editors hub, like the other editors. With unsaved changes FNF's
+    // leave dialog asks first. Not while a dialog is open or a text field has focus (Esc closes those).
+    if (FlxG.keys.justPressed.ESCAPE && !isHaxeUIDialogOpen && !isHaxeUIFocused)
+    {
+      trace('[GOLDEN] Chart Editor: Esc -> Editors hub' + (saveDataDirty ? ' (unsaved changes: asking first)' : ''));
+      quitChartEditor(true);
+      return;
+    }
+
     // These ones happen even if the modal dialog is open.
     handleMusicPlayback(elapsed);
     handleNoteDisplay();
@@ -6172,7 +6181,9 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     stopWelcomeMusic();
     // TODO: PR Flixel to make onComplete nullable.
     if (audioInstTrack != null) audioInstTrack.onComplete = null;
-    FlxG.switchState(() -> new MainMenuState());
+    // Golden Engine: back to the Editors hub (with the Chart Editor card selected), not the main menu
+    golden.editor.EditorHubState.selectNext = 'Chart Editor';
+    FlxG.switchState(() -> new golden.editor.EditorHubState());
 
     resetWindowTitle();
 

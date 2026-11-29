@@ -134,6 +134,129 @@ class ModOps
     #end
   }
 
+  /** A safe id for text inside a mod (lowercase, words joined by "-"): "Evil BF" -> "evil-bf". */
+  public static function textId(folder:String):String
+  {
+    var t = ~/[^a-z0-9]+/g.replace(folder.toLowerCase(), '-');
+    t = ~/^-+|-+$/g.replace(t, '');
+    return t == '' ? 'mod' : t;
+  }
+
+  /**
+   * Is this folder a copy of the starter template that was renamed/copied by hand (not through Create
+   * New Mod)? The template's manifest carries "golden_template": true; copies of older templates have no
+   * manifest but still contain the placeholders (__MODID__ / __MODCLASS__ / __MODNAME__).
+   */
+  public static function isTemplateCopy(path:String, meta:Dynamic):Bool
+  {
+    #if sys
+    if (meta != null && Reflect.field(meta, 'golden_template') == true) return true;
+    if (meta != null) return false;
+    var readme = Path.join([path, 'README.md']);
+    if (FileSystem.exists(readme) && StringTools.startsWith(File.getContent(readme), '# __MODNAME__')) return true;
+    function scan(dir:String, depth:Int):Bool
+    {
+      if (depth > 4) return false;
+      for (n in FileSystem.readDirectory(dir))
+      {
+        if (n.indexOf('__MOD') >= 0) return true;
+        var f = Path.join([dir, n]);
+        if (FileSystem.isDirectory(f) && scan(f, depth + 1)) return true;
+      }
+      return false;
+    }
+    return scan(path, 0);
+    #else
+    return false;
+    #end
+  }
+
+  /**
+   * Finish a hand-made copy of the starter template, in place, the way Create New Mod would have made it:
+   * placeholders in file names and text files get the folder's names (title = folder name, ids = a safe
+   * lowercase form, script class = CamelCase), template scripts (*.hxc.tmpl) are switched on, and the
+   * manifest is written (or completed) with this engine's API version. Only template placeholders change:
+   * a file is never overwritten (if the finished name already exists the template file is left as it is).
+   * Returns what was done (for the log and the Mod Manager).
+   */
+  public static function finishTemplateCopy(path:String, folder:String):String
+  {
+    #if sys
+    var rep:Map<String, String> = ['__MODID__' => textId(folder), '__MODCLASS__' => modClass(folder), '__MODNAME__' => folder];
+    var renamed = 0, edited = 0, skipped = 0;
+    function walk(dir:String):Void
+    {
+      for (name in FileSystem.readDirectory(dir))
+      {
+        var src = Path.join([dir, name]);
+        var outName = name;
+        for (k => v in rep)
+          outName = outName.replace(k, v);
+        if (outName.endsWith('.hxc.tmpl')) outName = outName.substr(0, outName.length - 5);
+        var dest = Path.join([dir, outName]);
+        if (FileSystem.isDirectory(src))
+        {
+          walk(src);
+          if (outName != name)
+          {
+            if (FileSystem.exists(dest)) skipped++;
+            else
+            {
+              FileSystem.rename(src, dest);
+              renamed++;
+            }
+          }
+          continue;
+        }
+        var isText = TEXT_EXT.contains(Path.extension(outName).toLowerCase());
+        var text:Null<String> = null;
+        if (isText)
+        {
+          var t = File.getContent(src);
+          var t2 = t;
+          for (k => v in rep)
+            t2 = t2.replace(k, v);
+          if (t2 != t) text = t2;
+        }
+        if (outName != name && FileSystem.exists(dest))
+        {
+          skipped++;
+          continue;
+        }
+        if (text != null)
+        {
+          File.saveContent(dest, text);
+          edited++;
+          if (outName != name) FileSystem.deleteFile(src);
+        }
+        else if (outName != name) FileSystem.rename(src, dest);
+        if (outName != name) renamed++;
+      }
+    }
+    walk(path);
+    // manifest: keep what the creator wrote; fill in what the template left as placeholders
+    var metaPath = Path.join([path, ModScanner.META_FILE]);
+    var meta:Dynamic = null;
+    if (FileSystem.exists(metaPath))
+      try
+        meta = Json.parse(File.getContent(metaPath))
+      catch (e:Dynamic) {}
+    if (meta == null) meta = makeManifest({title: folder, folder: folder, description: '', author: '', modVersion: '1.0.0'});
+    Reflect.deleteField(meta, 'golden_template');
+    var title:String = meta.title ?? '';
+    if (title == '' || title.indexOf('__MOD') >= 0) meta.title = folder;
+    meta.api_version = currentApiVersion();
+    if (meta.mod_version == null || !ModScanner.isSemver(Std.string(meta.mod_version))) meta.mod_version = '1.0.0';
+    File.saveContent(metaPath, Json.stringify(meta, null, '  '));
+    var msg = 'finished the starter template copy "$folder": manifest written (title "${meta.title}", api ${meta.api_version}), $renamed file(s) renamed, $edited file(s) filled in'
+      + (skipped > 0 ? ', $skipped left as they were (a file with the finished name already exists)' : '');
+    trace('[GOLDEN] Mods: $msg');
+    return msg;
+    #else
+    return '';
+    #end
+  }
+
   /** Copy a mod to a new folder (with " (Copy)" appended to its title). */
   public static function duplicateMod(dir:String):{error:Null<String>, newDir:Null<String>}
   {

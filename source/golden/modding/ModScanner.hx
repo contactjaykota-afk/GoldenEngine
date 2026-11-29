@@ -58,7 +58,7 @@ class ModScanner
     dirs.sort((a, b) -> Reflect.compare(a.toLowerCase(), b.toLowerCase()));
     for (dir in dirs)
     {
-      if (IGNORED_DIRS.contains(dir) || StringTools.startsWith(dir, '.')) continue;
+      if (IGNORED_DIRS.contains(dir) || dir.toLowerCase() == ModOps.TEMPLATE_DIR.toLowerCase() || StringTools.startsWith(dir, '.')) continue;
       var path = Path.join([modRoot, dir]);
       if (!FileSystem.isDirectory(path)) continue;
       result.push(inspect(dir, path, apiCheck));
@@ -86,6 +86,20 @@ class ModScanner
     };
     #if sys
     var metaPath = Path.join([path, META_FILE]);
+    // A renamed / copied starter template (not made with Create New Mod) is finished here, so it loads.
+    if (dir.toLowerCase() != ModOps.TEMPLATE_DIR.toLowerCase())
+    {
+      var pre:Dynamic = null;
+      if (FileSystem.exists(metaPath))
+        try
+          pre = Json.parse(File.getContent(metaPath))
+        catch (e:Dynamic) {}
+      if (ModOps.isTemplateCopy(path, pre))
+        try
+          info.warnings.push('Made from the starter template; finished automatically: ' + ModOps.finishTemplateCopy(path, dir))
+        catch (e:Dynamic)
+          info.errors.push('This looks like a copy of the starter template, but it could not be finished automatically: $e');
+    }
     info.hasIcon = FileSystem.exists(Path.join([path, ICON_FILE]));
     if (!FileSystem.exists(metaPath))
     {

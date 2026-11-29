@@ -64,7 +64,15 @@ file, the Mod Manager reports a conflict; the mod later in the load order wins.
 ## Starter template
 
 `mods/_ModTemplate` is the template "New mod" copies (placeholders like `__MODID__` are filled in). Edit it to
-change what new mods start with. It has no `_polymod_meta.json`, so it is never loaded as a mod.
+change what new mods start with. The folder named exactly `_ModTemplate` is never loaded as a mod.
+
+**Making a mod by hand from the template works too:** copy (or rename) `_ModTemplate` to your mod's name,
+for example `mods/Evil BF`, and start the game (or press Reload in the Mod Manager). Golden Engine finishes
+the copy the way "New mod" would: the manifest gets the folder name as its title and this engine's API
+version, the example scripts are switched on (`*.hxc.tmpl` -> `*.hxc`) and the placeholders are filled in
+(title `Evil BF`, ids `evil-bf-...`, script class `EvilBF...`). Your own files are not changed, and nothing
+is overwritten. The Mod Manager shows a note on the mod saying what was done. New mod folders are active
+by default; turn them on/off with Activate / Deactivate and press Apply & Reload.
 
 ## Vocals: one file or two
 

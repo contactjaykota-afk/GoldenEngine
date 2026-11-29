@@ -6,6 +6,9 @@ editor_setup menumouse
 start_game; check "game boots" $?
 to_hub; check "Editors hub opens" $?
 open_editor "Main Menu Editor"; check "Main Menu Editor opens" $?
+# this test covers the CLASSIC menu layout's features (logo slot, tints, background image): switch the
+# editor to the classic look (the Golden look is covered by menu-editor-golden-linux.sh)
+iclick "button:Look >"; wait_for "Main Menu Editor: menu style classic" 1 5; check "editor switched to the classic menu look" $?
 click "button:Add Entry"; wait_for "Main Menu Editor: custom entry added" 1 5; check "a custom entry is added" $?
 sleep 0.8
 read x y <<<"$(where menuitem:freeplay)"; click_at "$x" "$y"; wait_for "Main Menu Editor: selected freeplay" 1 5; check "clicking an entry in the preview selects it" $?
