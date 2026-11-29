@@ -258,11 +258,13 @@ class EditorHubState extends MusicBeatState
     refreshCards();
   }
 
+  var openReason:String = '?';
+
   function openSelected():Void
   {
     lastSelected = selected;
     UISound.play(Confirm);
-    trace('[GOLDEN EDITOR] Opening ${list[selected].name}');
+    trace('[GOLDEN EDITOR] Opening ${list[selected].name} (by $openReason)');
     // The menu music stops while editing (it starts again on the main menu).
     if (FlxG.sound.music != null && FlxG.sound.music.playing)
     {
@@ -304,7 +306,11 @@ class EditorHubState extends MusicBeatState
     if (k.RIGHT || (pad != null && pad.justPressed.DPAD_RIGHT)) move(1);
     if (k.UP || (pad != null && pad.justPressed.DPAD_UP)) move(-COLS);
     if (k.DOWN || (pad != null && pad.justPressed.DPAD_DOWN)) move(COLS);
-    if (k.ENTER || (pad != null && pad.justPressed.A)) openSelected();
+    if (k.ENTER || (pad != null && pad.justPressed.A))
+    {
+      openReason = k.ENTER ? 'Enter key' : 'gamepad A';
+      openSelected();
+    }
     else if (k.ESCAPE || k.BACKSPACE || (pad != null && pad.justPressed.B))
     {
       UISound.play(Back);
@@ -326,6 +332,7 @@ class EditorHubState extends MusicBeatState
         // Open only when the press also started on this card (no stale releases from the previous screen).
         if (FlxG.mouse.justReleased && pressedCard == i)
         {
+          openReason = 'mouse click at ${Std.int(p.x)},${Std.int(p.y)}';
           selected = i;
           openSelected();
         }
