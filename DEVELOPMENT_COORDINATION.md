@@ -129,6 +129,15 @@ Use it as a visual reference (layout, proportions, colour), not as code or asset
   on Linux: chart-keys 11/11, chart-esc 26/26, chart-midi 7/7 (recorded in REGRESSION_REPORT.md). No more
   code changes from the previous developer; the Chart Editor is B's.
 
+- 2026-11-29, Claude B, `claude-b-gameplay-3d`: Chart Editor redesign (Codename-style, grid first) + Golden
+  Charter (MIDI → FNF charts). **Shared files touched** (tell B before changing): `source/Main.hx` (one call),
+  `source/golden/editor/EditorUI.hx` (new `codename` palette + `EditorUI.dark`; `psych` / `studio` unchanged),
+  `source/golden/GoldenSettings.hx` (`chartThemeVersion`), `golden/tests/unit/run-unit-tests.sh` (ChartGenTest).
+  New: `source/golden/ui/GoldenHaxeUITheme.hx` (global HaxeUI colours: affects every HaxeUI screen, i.e. FNF's
+  debug editors and dialogs — purple / gold instead of grey), `source/golden/charting/{TempoMap,ChartStyle,
+  MidiAnalysis,ChartGenerator}.hx`. Fixed GE-034 in `MidiFile.hx`. Tests: unit 190/190 (ChartGenTest 49/49);
+  Windows hands-on in REGRESSION_REPORT.md; **Linux e2e not re-run** (GE-035).
+
 ## Next tasks
 
 - Claude A (if resuming): Character Editor (Psych), Stage Editor (Psych), Script Editor source browser on

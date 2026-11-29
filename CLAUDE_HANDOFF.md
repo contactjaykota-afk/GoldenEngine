@@ -234,8 +234,9 @@ Windows CI → user-approved release.
 
 1. `git fetch && git log -1 origin/golden-engine`; check the CI run for the latest commit.
 2. (chart-keys 11/11, chart-esc 26/26, chart-midi 7/7 already pass on 2621f53.)
-3. Finish the Chart Editor redesign (§7.1), screenshot it with a note selected, test placing a note,
-   playback, saving and loading (chart-esc covers save; add a test for the inspector), commit.
+3. Chart Editor redesign + Golden Charter (MIDI → Easy..Expert charts) are on `claude-b-gameplay-3d` (Claude B,
+   2026-11-29; see REGRESSION_REPORT.md "Chart Editor redesign + Golden Charter"). Still to do: re-run the Linux
+   chart e2e tests (GE-035), grid zoom (GE-020), apply the `codename` kit palette to the other Golden editors.
 4. Continue with the FNF identity per editor (§7.2), screenshot each.
 
 ## 14. Important implementation details and warnings

@@ -57,10 +57,23 @@ A bug is only marked fixed after its regression test has been re-run.
   instances*; instances are copies, not live links). Still missing: layer folders in the timeline and Adobe
   Animate (.fla/.xfl) import/export. FNF Animate *texture atlases* import exactly; Sparrow sheets export.
 
-### GE-020 — Chart Editor layout unchanged — low (by design for now)
-- The Chart Editor is FNF's own HaxeUI editor; Golden adds a menubar colour, an info panel, sustain keys and
-  MIDI import but did not redesign its layout. Extra characters per song and an embedded gameplay preview
-  are not in it (extra characters are in the Event System).
+### GE-020 — Chart Editor redesign done; grid zoom not implemented — low (Claude B)
+- Done (2026-11-29, Windows hands-on): Codename-style layout — purple menubar with File, Edit, Chart, View,
+  Song, Note, Audio, Test, Window, Help and Snap / Speed controls; purple band with song info, character
+  icons above their lanes and time / step / beat / measure / BPM / time signature; 48 px grid (was 40) over
+  dark purple FNF artwork; tabbed collapsible drawer (Song / Chart / Events) instead of the fixed sidebars;
+  note card only while notes are selected.
+- **Not done: vertical / grid zoom** (GRID_SIZE is still a compile-time constant; making it change at
+  runtime needs the grid, tick, playhead and hold sprites rebuilt). Scrolling (wheel, playbar, minimap) works.
+- Small: two kit labels wrap to two lines ("Scroll speed", "Sustain (ms)"); Chart / Song / Note menus are
+  270 px wide, upstream menus stay 160 px.
+- Seen once, not reproduced or explained: after toggling fullscreen (F11) and back, the selected note's card
+  showed "Up" where the note had been placed as "Down". Watch for it.
+
+### GE-035 — Linux end-to-end tests not re-run after the Chart Editor redesign — medium (process)
+- Only Windows hands-on and unit tests ran (see REGRESSION_REPORT.md). chart-keys / chart-esc use keys and
+  UI-map ids, chart-midi clicks File (32,18) and the item at (60,95) = "Import MIDI (raw notes)..." — all
+  expected to still pass, **not verified**.
 
 ### GE-014 — Event System preview has no scrolling notes — low
 - The in-editor preview shows the real stage/characters/cameras/effects and characters sing on notes,
@@ -100,6 +113,12 @@ A bug is only marked fixed after its regression test has been re-run.
   must be re-measured on a real GPU on Windows before optimizing.
 
 ## Fixed
+
+### GE-034 — MIDI import put notes at wrong (even negative) times after the first bars — high (FIXED, Claude B)
+- `MidiFile.tickToMs` multiplied ticks by microseconds-per-quarter as 32-bit Ints, which overflows after
+  ~4300 ticks (about 9 beats at 480 PPQ, ~45 beats at 96 PPQ): every later note landed at a wrong time.
+  Found by the new Golden Charter tests. Fixed by doing the maths in Float; regression test in ChartGenTest
+  (beat 200 at 120 BPM = 100 000 ms).
 
 ### GE-033 — Characters stayed hidden / visible at the wrong time after seeking — high (FIXED, Claude B)
 - A *character swap* (or any Character / Stage Object Move-Fade, or note layout change) leaves a lasting

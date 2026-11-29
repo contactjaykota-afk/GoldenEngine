@@ -80,6 +80,37 @@ device, 1920x1080 desktop, game window 1280x720. Built locally (Haxe 4.3.7, VS 2
   **Not done: a person listening for vocal / instrumental sync.**
 - Not yet tested on Windows by hand: the other editors, Chart Editor, mods screen, options, 1920x1080 window.
 
+## Windows — Chart Editor redesign + Golden Charter (Claude B, 2026-11-29)
+
+Same PC; local `lime build windows -release` (incremental ~2 min) of `claude-b-gameplay-3d` + this change.
+
+**Automated:** unit tests **190 passed, 0 failed** (MIDI 30, **ChartGenTest 49** new, highlight 21, voices 11,
+rig 67, 3D 12). ChartGenTest builds MIDI files byte by byte (verse with a repeated riff, quiet part, 2
+silent measures, 16th-note chorus with chords and long notes, triplets; a 120 → 180 BPM + 4/4 → 3/4 file) and
+learns from the 27 base-game songs (166 charts). It checks: every note is on a real onset, nothing in silence,
+no stacked notes, no jacks faster than 1/2 beat, holds end before the next note, density and 1/16 runs rise
+Easy → Expert, chords at the learned rate, call and response (opponent first, camera cues alternate),
+repeated music repeats its pattern, all 4 lanes used, deterministic seeds, tempo change, GE-034.
+Learned style (per side): notes/beat 1.19 / 1.45 / 1.71 / 1.90 and fast-gap share 0.10 / 0.17 / 0.32 / 0.46
+for Easy / Normal / Hard / Expert (Expert = FNF "nightmare").
+
+**Hands-on (real mouse / keyboard, Windows file dialogs, screenshots w42–w57):**
+- Layout at 1280x720 and 1920x1080 (F11 fullscreen): menus File, Edit, Chart, View, Song, Note, Audio,
+  Test, Window, Help; Snap / Speed in the toolbar; band with song / difficulty, icons above the lanes,
+  time / step / beat / measure / BPM / time signature; drawer tabs; note card appears on selection. No overlap
+  or clipping found except two wrapped labels (GE-020).
+- Placing a note, selecting it, note card edits (sustain +), toolbar Snap (synced with sidebar / playbar),
+  Speed slider (synced with Audio > Playback Speed), Space and playbar play / pause.
+- Golden Charter with the user's `justplay.mid` (160 BPM, 104 notes, 1 vocal track): Chart > Generate from
+  MIDI and Ctrl+Shift+M → file dialog → Generate dialog (track roles, difficulties, options, preview) →
+  Easy 60 / Normal 72 / Hard 76 / Expert 76 notes, holds, 4 camera cues, BPM 160 applied; difficulty switching
+  Normal → Hard → Expert ("expert" added to the song); Ctrl+Shift+R regenerate (seed 2: same rhythm, new
+  lanes); File > Save Chart As → `.fnfc` with easy / normal / hard / expert, holds, FocusCamera events;
+  Playtest of Expert in real gameplay: generated notes scroll, camera follows the cues.
+- **Not done:** listening (the MIDI has no audio; the playtest used Bopeebo's audio); only one real MIDI
+  available (other tempos / rhythms covered by the generated test MIDIs); grid zoom (not implemented); the
+  other 10 Golden editors with the new kit palette; Linux e2e (GE-035).
+
 ## Hands-on (screenshots of the running game, Linux)
 
 - Event System: gameplay preview (stage, three characters, strumlines, scrolling notes, splashes, health
