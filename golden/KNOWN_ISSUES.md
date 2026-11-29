@@ -5,6 +5,11 @@ A bug is only marked fixed after its regression test has been re-run.
 
 ## Open
 
+### GE-023 — Esc in the Script Editor goes to the Mods screen — low
+- The Script Editor (opened from Mods or from the Editors hub) returns to the Mods screen on Esc, unlike
+  the Golden-kit editors, which return to the main menu / have an *Editors* button. Not changed in this
+  release candidate (editor behaviour is kept as it was).
+
 ### GE-021 — Main Menu Editor preview shows the classic layout — medium
 - The game's main menu now uses the Golden look (pictures in `images/mainmenu/golden`, drawn slanted
   buttons, options gear, weather, intro). The Main Menu Editor still previews FNF's classic layout, so
@@ -32,15 +37,6 @@ A bug is only marked fixed after its regression test has been re-run.
 - Symbols exist now (part + children as a reusable group, instances kept in sync by *Apply to all
   instances*; instances are copies, not live links). Still missing: layer folders in the timeline and Adobe
   Animate (.fla/.xfl) import/export. FNF Animate *texture atlases* import exactly; Sparrow sheets export.
-
-### GE-018 — Generated note splashes not checked on screen with real input — low
-- FNF's Bot Play never shows note splashes, so automated gameplay cannot display them. Verified instead:
-  FNF loads the generated splash sheet (32 frames) and builds 2 splash animations per direction from the
-  note style. Their exact position over the receptors (offsets -25, -25) was not seen during a real hit.
-
-### GE-019 — Larger windows not checked — low
-- Editors were screenshot-checked at 1280x720 and 960x560 (no overlap, all controls reachable; text smaller
-  in small windows). Windows larger than the 1280x720 test display were not checked.
 
 ### GE-020 — Chart Editor layout unchanged — low (by design for now)
 - The Chart Editor is FNF's own HaxeUI editor; Golden adds a menubar colour, an info panel, sustain keys and
@@ -85,6 +81,28 @@ A bug is only marked fixed after its regression test has been re-run.
   must be re-measured on a real GPU on Windows before optimizing.
 
 ## Fixed
+
+### GE-024 — Editors hub opened the wrong editor / went back / ignored clicks — high (FIXED, 0.3.0-rc1)
+- After entering from the main menu with the mouse, a click or key press made while the hub's first frame
+  was still being drawn (~950 ms on software OpenGL) was merged (press and release in one frame), lost or
+  turned into an Enter on the selected card. The hub now accepts input only after it has been drawn and
+  records mouse-down events itself. Verified: Character Editor test 6/6 runs, every hub test, clicks at four
+  window sizes.
+
+### GE-025 — CI test driver pressed keys twice — medium, test-only (FIXED, 0.3.0-rc1)
+- The in-game test driver (Windows CI) dispatched key events inside a frame, so menus saw one press on two
+  frames and the Mods route opened Freeplay. Events are now delivered between frames like real input.
+  Real keyboards were never affected. Verified: Mods route 5/5 on Linux, Windows runtime test.
+
+### GE-018 — Note splashes during real hits — (VERIFIED, 0.3.0-rc1)
+- Checked with real X11 key presses (xdotool, at the notes' times): hits judged sick, splashes visible on
+  screen for all four directions at fixed spots over the receptors, inside the HUD camera; a 30 fps
+  recording shows them. See golden/tests/splash-realkeys-linux.sh.
+
+### GE-019 — Window sizes — (VERIFIED, 0.3.0-rc1)
+- 960x560, 1280x720, 1366x768 and 1920x1080: main menu, intro, Editors hub and all Golden editors render
+  (resolutions-linux.sh, 120/120). Mouse clicks on the menu buttons, the options gear and hub cards at each
+  size: resolution-clicks-linux.sh (result recorded in the 0.3.0-rc1 release notes).
 
 ### GE-013 — Entering a song after the Event System crashed — critical (FIXED, 0.2.0)
 - The editor preview used FNF's cached Stage instance and destroyed it on exit; PlayState then reused it.
