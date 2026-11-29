@@ -87,10 +87,9 @@ class AutoHit extends FlxBasic
   }
 
   /** Count note splashes that actually show on screen and describe the first few. */
-  @:privateAccess
   function watchSplashes(play:PlayState):Void
   {
-    var group = play.playerStrumline.noteSplashes;
+    var group = @:privateAccess play.playerStrumline.noteSplashes;
     if (group == null) return;
     for (i in 0...group.members.length)
     {
