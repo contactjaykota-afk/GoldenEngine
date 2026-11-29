@@ -25,12 +25,8 @@ jsonget() { python3 -c "import json,sys; d=json.load(open('$1')); print(eval('d'
 # Last logged rectangle of a UI id -> "cx cy"
 where() { clean_log | grep -F "GOLDEN UI" | grep -F " $1 @ " | tail -1 | sed -E 's/.* @ ([-0-9.]+),([-0-9.]+),([0-9.]+),([0-9.]+).*/\1 \2 \3 \4/' | awk '{printf "%d %d", $1+$3/2, $2+$4/2}'; }
 # Game coordinates (1280x720) -> window pixels (the window manager may resize the window)
-# game coordinates -> window pixels. Uses the area the game reports ("game area @ x,y,w,h", logged on resize:
-# the game can be letterboxed inside the window); falls back to uniform scaling from the top-left.
-to_win() { local W a; W=$(win); eval "$(xdotool getwindowgeometry --shell "$W")"
-  a=$(clean_log 2>/dev/null | grep -F " game area @ " | tail -1 | sed -E 's/.* @ ([-0-9.]+),([-0-9.]+),([0-9.]+),([0-9.]+).*/\1 \2 \3 \4/')
-  if [ -n "$a" ]; then python3 -c "ox,oy,gw,gh=map(float,'$a'.split()); print(int(ox+$1*gh/720), int(oy+$2*gh/720))"  # one scale (the game can be wider than 1280)
-  else python3 -c "w,h=$WIDTH,$HEIGHT; s=min(w/1280,h/720); print(int($1*s), int($2*s))"; fi; }
+to_win() { local W; W=$(win); eval "$(xdotool getwindowgeometry --shell "$W")"
+  python3 -c "w,h=$WIDTH,$HEIGHT; s=min(w/1280,h/720); print(int($1*s), int($2*s))"; }  # FNF scales uniformly, anchored top-left
 mouse_to() { local W p; W=$(win); xdotool windowactivate --sync "$W" 2>/dev/null; p=$(to_win "$1" "$2"); xdotool mousemove --window "$W" $p; sleep 0.12
   p=$(to_win $(( $1 + 1 )) $(( $2 + 1 ))); xdotool mousemove --window "$W" $p; sleep 0.15; }
 click_at() { mouse_to "$1" "$2"; xdotool mousedown 1; sleep 0.12; xdotool mouseup 1; sleep 0.5; }
