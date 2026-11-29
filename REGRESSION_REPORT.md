@@ -39,8 +39,8 @@ performance / timing runs; last results in `golden/PERFORMANCE.md`; GE-026 at 19
 After later commits:
 - **73135dd** (FNF colours, tool buttons 26 px): resolution-clicks 1280x720 **26/26** (fixed); Character /
   Event System / Stage editor screenshots checked. Other tests not re-run on this build.
-- **2621f53** (Chart Editor redesign WIP): chart-keys **11/11**; chart-esc and chart-midi were running at
-  hand-off (see `golden/tests/results/chartesc`, `chart-midi`). Chart Editor screenshot checked.
+- **2621f53** (Chart Editor redesign WIP): chart-keys **11/11**, chart-esc **26/26**, chart-midi **7/7**.
+  Chart Editor screenshot checked.
 
 ## Windows (GitHub Actions, windows-2022)
 

@@ -200,8 +200,7 @@ cd export/release/linux/bin && ./Funkin  # launch
   sizes 26/26). Totals per test are in §6.
 - After **73135dd**: resolution-clicks 1280x720 **26/26**; editors screenshot check OK. Other tests not re-run
   on 73135dd.
-- After **2621f53** (Chart Editor WIP): screenshot verified; chart-keys / chart-esc / chart-midi were started
-  at hand-off time; check `golden/tests/results/chartkeys`, `chartesc`, `chart-midi` or re-run them.
+- After **2621f53** (Chart Editor WIP): screenshot verified; chart-keys 11/11, chart-esc 26/26, chart-midi 7/7.
 - Windows: CI green (build, package check, automated runtime test, startup test) for **b24434e** and
   **d110a5e**. **No manual Windows testing has ever been done** on these builds.
 
@@ -234,7 +233,7 @@ Windows CI → user-approved release.
 ## 13. Immediate next tasks (in order)
 
 1. `git fetch && git log -1 origin/golden-engine`; check the CI run for the latest commit.
-2. Re-run `chart-keys`, `chart-esc`, `chart-midi` on the current build; fix anything the WIP broke.
+2. (chart-keys 11/11, chart-esc 26/26, chart-midi 7/7 already pass on 2621f53.)
 3. Finish the Chart Editor redesign (§7.1), screenshot it with a note selected, test placing a note,
    playback, saving and loading (chart-esc covers save; add a test for the inspector), commit.
 4. Continue with the FNF identity per editor (§7.2), screenshot each.
