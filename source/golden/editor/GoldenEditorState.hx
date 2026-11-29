@@ -148,7 +148,7 @@ class GoldenEditorState extends MusicBeatState
   public function addTool(caption:String, fn:Void->Void, ?tooltip:String, w:Int = 0):EButton
   {
     if (w == 0) w = Std.int(Math.max(52, caption.length * 8 + 12));
-    var b = new EButton(toolX, 8, w, 24, caption, fn, tooltip);
+    var b = new EButton(toolX, 7, w, 26, caption, fn, tooltip);
     toolX += w + 4;
     return ui(b);
   }
@@ -157,7 +157,7 @@ class GoldenEditorState extends MusicBeatState
   {
     if (w == 0) w = Std.int(Math.max(52, caption.length * 8 + 12));
     toolRightX -= w;
-    var b = new EButton(toolRightX, 8, w, 24, caption, fn, tooltip);
+    var b = new EButton(toolRightX, 7, w, 26, caption, fn, tooltip);
     toolRightX -= 4;
     return ui(b);
   }

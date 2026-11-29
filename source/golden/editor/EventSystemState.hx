@@ -192,7 +192,7 @@ class EventSystemState extends GoldenEditorState
     rightW = 324;
   }
 
-  /** The Event System is Golden's own editing application: dark purple/black with gold accents. */
+  /** The Event System is Golden's editing workspace: FNF black / charcoal / grey with gold accents. */
   override function editorTheme():String
     return 'studio';
 
@@ -293,13 +293,13 @@ class EventSystemState extends GoldenEditorState
 
     // ---- panels: dark cards with a little gap around the preview monitor ----
     panelBgs = [];
-    panelBgs.push(ui(EditorUI.rect(0, GoldenEditorState.TOP, leftW, 10, 0xFF100C16)));
-    panelBgs.push(ui(EditorUI.rect(FlxG.width - rightW, GoldenEditorState.TOP, rightW, 10, 0xFF100C16)));
+    panelBgs.push(ui(EditorUI.rect(0, GoldenEditorState.TOP, leftW, 10, 0xFF101010)));
+    panelBgs.push(ui(EditorUI.rect(FlxG.width - rightW, GoldenEditorState.TOP, rightW, 10, 0xFF101010)));
     // the centre around the preview monitor (the preview itself is the game cameras, drawn below the UI)
     for (i in 0...4)
-      centreRects.push(ui(EditorUI.rect(0, 0, 10, 10, 0xFF0B0910)));
+      centreRects.push(ui(EditorUI.rect(0, 0, 10, 10, 0xFF0B0B0B)));
     for (i in 0...4)
-      frameRects.push(ui(EditorUI.rect(0, 0, 10, 10, 0xFF2A2236)));
+      frameRects.push(ui(EditorUI.rect(0, 0, 10, 10, 0xFF2A2A2A)));
 
     // ---- asset browser: a vertical category rail (icon + name) next to a picture-tile browser ----
     for (i in 0...TABS.length)
@@ -309,7 +309,7 @@ class EventSystemState extends GoldenEditorState
       tabChips.set(tab, ui(chip));
     }
     tabChips.get(tab).selectedChip = true;
-    ui(EditorUI.rect(RAIL_W, GoldenEditorState.TOP, 1, FlxG.height, 0xFF231C2E));
+    ui(EditorUI.rect(RAIL_W, GoldenEditorState.TOP, 1, FlxG.height, 0xFF232323));
     var bTop = GoldenEditorState.TOP;
     browserTop = bTop;
     browser = ui(new TileBrowser(RAIL_W + 1, bTop, leftW - RAIL_W - 1, tlTop() - bTop - 4));
@@ -323,7 +323,7 @@ class EventSystemState extends GoldenEditorState
 
     // ---- transport bar under the preview ----
     transport = new FlxSpriteGroup();
-    transportBg = EditorUI.roundRect(0, 0, 10, TRANSPORT_H - 6, 10, 0xFF17121F);
+    transportBg = EditorUI.roundRect(0, 0, 10, TRANSPORT_H - 6, 10, 0xFF181818);
     transport.add(transportBg);
     ui(transport);
     tbStart = ui(new EButton(0, 0, 30, 26, '|<', () -> setPlayhead(0), 'Go to the start (Home)'));
@@ -338,9 +338,9 @@ class EventSystemState extends GoldenEditorState
     tbZoomIn = ui(new EButton(0, 0, 26, 24, '+', () -> previewZoomTo(camWorld.zoom * 1.2), 'Zoom the preview in (wheel)'));
 
     // ---- timeline: toolbar, splitter, bitmap (ruler, track headers, clips, scrollbars), playhead ----
-    tlPanel = ui(EditorUI.rect(0, 0, FlxG.width, 10, 0xFF0F0B15));
-    splitter = ui(EditorUI.rect(0, 0, FlxG.width, 4, 0xFF2A2236));
-    splitterGrip = ui(EditorUI.roundRect(0, 0, 44, 4, 2, 0xFF5A4E6E));
+    tlPanel = ui(EditorUI.rect(0, 0, FlxG.width, 10, 0xFF0F0F0F));
+    splitter = ui(EditorUI.rect(0, 0, FlxG.width, 4, 0xFF2A2A2A));
+    splitterGrip = ui(EditorUI.roundRect(0, 0, 44, 4, 2, 0xFF5A5A5A));
     var tools:Array<{c:String, f:Void->Void, t:String, g:String}> = [
       {c: 'Undo', f: undo, t: 'Undo (Ctrl+Z)', g: 'rotate'}, {c: 'Redo', f: redo, t: 'Redo (Ctrl+Y)', g: 'rotate'},
       {c: 'Split', f: splitSelection, t: 'Split the selected effect at the playhead (S)', g: 'glitch'},
@@ -2071,12 +2071,12 @@ class EventSystemState extends GoldenEditorState
     var b = tlBmp;
     var w = FlxG.width;
     var bh = b.height;
-    b.fillRect(b.rect, 0xFF0F0B15);
+    b.fillRect(b.rect, 0xFF0F0F0F);
     clipLabel = 0;
     var gr = tlShape.graphics;
     gr.clear();
     // ruler: bars (numbered) and beats
-    b.fillRect(new Rectangle(NAME_W, 0, w - NAME_W, RULER), 0xFF17121F);
+    b.fillRect(new Rectangle(NAME_W, 0, w - NAME_W, RULER), 0xFF181818);
     var bm = beatMs();
     var labels = 0;
     for (t in tlRuler)
@@ -2093,8 +2093,8 @@ class EventSystemState extends GoldenEditorState
       if (x >= NAME_W)
       {
         var bar = beat % 4 == 0;
-        b.fillRect(new Rectangle(x, bar ? 6 : 15, 1, bar ? RULER - 6 : RULER - 15), bar ? 0xFF6A5E80 : 0xFF3A3248);
-        b.fillRect(new Rectangle(x, rowsTop, 1, rowsBottom - rowsTop), bar ? 0xFF231C2E : 0xFF18131F);
+        b.fillRect(new Rectangle(x, bar ? 6 : 15, 1, bar ? RULER - 6 : RULER - 15), bar ? 0xFF6A6A6A : 0xFF383838);
+        b.fillRect(new Rectangle(x, rowsTop, 1, rowsBottom - rowsTop), bar ? 0xFF232323 : 0xFF191919);
         var barNo = Std.int(beat / 4);
         if (bar && barNo % labelEvery == 0 && labels < tlRuler.length)
         {
@@ -2122,10 +2122,10 @@ class EventSystemState extends GoldenEditorState
       // header
       var hy = Math.max(rowsTop, y), hh = Math.min(y + r.h, rowsBottom) - hy;
       if (hh <= 0) continue;
-      b.fillRect(new Rectangle(0, hy, NAME_W - 2, hh), 0xFF18131F);
+      b.fillRect(new Rectangle(0, hy, NAME_W - 2, hh), 0xFF191919);
       b.fillRect(new Rectangle(0, hy, 4, hh), 0xFF000000 | rgb(col));
       // lane background
-      b.fillRect(new Rectangle(NAME_W, hy, w - NAME_W, hh), info.locked ? 0xFF1A1317 : 0xFF141019);
+      b.fillRect(new Rectangle(NAME_W, hy, w - NAME_W, hh), info.locked ? 0xFF1B1616 : 0xFF141414);
       if (info.locked)
       {
         var sx = NAME_W - ((scrollMs / 1000 * pps) % 12);
@@ -2139,7 +2139,7 @@ class EventSystemState extends GoldenEditorState
       {
         // arrow, icon, name, lock
         // fold arrow: pointing down when open, right when folded
-        gr.beginFill(0x9D94AF, 1);
+        gr.beginFill(0xA0A0A0, 1);
         if (folded)
         {
           gr.moveTo(10, y + 3);
@@ -2159,7 +2159,7 @@ class EventSystemState extends GoldenEditorState
           var nt = tlNames[nameIdx++];
           nt.text = r.name;
           nt.size = folded ? 10 : 11;
-          nt.color = info.locked ? 0xFF9D94AF : 0xFFF4EEDD;
+          nt.color = info.locked ? 0xFFA0A0A0 : 0xFFF4EEDD;
           nt.setPosition(42, tlTop() + HEAD + y + (folded ? 0 : 3));
           nt.visible = true;
         }
@@ -2245,7 +2245,7 @@ class EventSystemState extends GoldenEditorState
             {
               var lt = tlClips[clipLabel++];
               lt.text = title;
-              lt.color = 0xFFDCD3EA;
+              lt.color = 0xFFDDDDDD;
               lt.setPosition(x0 + s + 3, tlTop() + HEAD + by + 3);
               lt.fieldWidth = 140;
               lt.wordWrap = false;
@@ -2305,24 +2305,24 @@ class EventSystemState extends GoldenEditorState
       drawGlyph(q.name, 13, q.x, q.y, 0x120E18);
     iconQueue = [];
     // header column edge + ruler corner
-    b.fillRect(new Rectangle(NAME_W - 2, 0, 2, bh), 0xFF241D30);
-    b.fillRect(new Rectangle(0, 0, NAME_W - 2, RULER), 0xFF17121F);
+    b.fillRect(new Rectangle(NAME_W - 2, 0, 2, bh), 0xFF252525);
+    b.fillRect(new Rectangle(0, 0, NAME_W - 2, RULER), 0xFF181818);
     // scrollbars: horizontal (song) and vertical (tracks)
     var sbY = bh - SCROLL_H + 2;
-    b.fillRect(new Rectangle(NAME_W, sbY, w - NAME_W - 4, SCROLL_H - 4), 0xFF17121F);
+    b.fillRect(new Rectangle(NAME_W, sbY, w - NAME_W - 4, SCROLL_H - 4), 0xFF181818);
     var visMs = (w - NAME_W) / pps * 1000;
     var total = Math.max(songLength, scrollMs + visMs);
     var tx0 = NAME_W + (scrollMs / total) * (w - NAME_W - 4);
     var tw = Math.max(24, visMs / total * (w - NAME_W - 4));
-    b.fillRect(new Rectangle(tx0, sbY, tw, SCROLL_H - 4), 0xFF4B3F5E);
+    b.fillRect(new Rectangle(tx0, sbY, tw, SCROLL_H - 4), 0xFF4A4A4A);
     hThumb = {x: tx0, w: tw};
     if (contentRowsH > tracksH())
     {
       var vh = tracksH();
       var th = Math.max(20, vh * vh / contentRowsH);
       var ty = RULER + (vScroll / (contentRowsH - vh)) * (vh - th);
-      b.fillRect(new Rectangle(w - 6, RULER, 4, vh), 0xFF17121F);
-      b.fillRect(new Rectangle(w - 6, ty, 4, th), 0xFF4B3F5E);
+      b.fillRect(new Rectangle(w - 6, RULER, 4, vh), 0xFF181818);
+      b.fillRect(new Rectangle(w - 6, ty, 4, th), 0xFF4A4A4A);
     }
     for (i in clipLabel...tlClips.length)
       tlClips[i].visible = false;
@@ -2373,7 +2373,7 @@ class EventSystemState extends GoldenEditorState
     var tlBottom = tlTop() + tlHeight;
     // splitter: drag the top edge of the timeline to resize it
     var onSplit = Math.abs(p.y - tlTop()) <= 4;
-    splitterGrip.color = onSplit || splitDrag != null ? 0xFFF5C542 : 0xFF5A4E6E;
+    splitterGrip.color = onSplit || splitDrag != null ? 0xFFF5C542 : 0xFF5A5A5A;
     if (FlxG.mouse.justPressed && onSplit)
     {
       splitDrag = {y0: p.y, h0: tlHeight};
@@ -3039,12 +3039,12 @@ class CategoryChip extends FlxSpriteGroup
     cw = w;
     ch = h;
     tip = 'Show ' + (name == 'All' ? 'everything' : name);
-    bg = EditorUI.roundRect(0, 0, w, h, 8, 0xFF1D1727);
+    bg = EditorUI.roundRect(0, 0, w, h, 8, 0xFF1E1E1E);
     add(bg);
     icon = new FlxSprite(Std.int((w - 16) / 2), 3).loadGraphic(FxIcons.glyph(glyph, 16));
     icon.color = color;
     add(icon);
-    label = EditorUI.text(0, 21, w, short, 9, 0xFFCFC6DE);
+    label = EditorUI.text(0, 21, w, short, 9, 0xFFD0D0D0);
     label.alignment = CENTER;
     add(label);
     scrollFactor.set();
@@ -3061,8 +3061,8 @@ class CategoryChip extends FlxSpriteGroup
   function refresh():Void
   {
     if (bg == null) return;
-    bg.color = selectedChip ? 0xFF4B3A12 : (hovered ? 0xFF2B2338 : 0xFF1D1727);
-    label.color = selectedChip ? 0xFFF5C542 : 0xFFCFC6DE;
+    bg.color = selectedChip ? 0xFF4B3A12 : (hovered ? 0xFF2C2C2C : 0xFF1E1E1E);
+    label.color = selectedChip ? 0xFFF5C542 : 0xFFD0D0D0;
     icon.color = selectedChip ? 0xFFF5C542 : tint;
   }
 

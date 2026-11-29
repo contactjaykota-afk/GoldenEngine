@@ -4,7 +4,7 @@ Only features that were built **and** tested are listed as done.
 
 ## Unreleased (after 0.3.0-rc1)
 
-- **Event System redesigned** as Golden's own editing application (dark purple/black, gold accents):
+- **Event System redesigned** as Golden's own editing application (FNF black / charcoal / grey, gold accents):
   preview monitor with a transport bar, icon category rail + picture-tile asset browser with search and
   drag-and-drop, context inspector (banner, timing keyframes, sliders, colour pickers, drop-downs) and a
   multitrack timeline (named, coloured tracks with icons; overlapping clips in lanes; fold / lock tracks;

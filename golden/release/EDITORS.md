@@ -107,7 +107,7 @@ Animate characters from separate body-part PNGs, without Adobe Animate.
   nextFrame, firstFrame, lastFrame, key, deleteKey, onion, layerUp, layerDown, rotLeft, rotRight, focus).
 
 ## Event System (replaces the Camera Editor)
-Golden Engine's song editing application (dark purple/black with gold accents), laid out like a video
+Golden Engine's song editing workspace (FNF black, charcoal and grey with gold accents), laid out like a video
 editor:
 
 - **Preview monitor** (centre): the song's **real gameplay**: the stage, Boyfriend, the opponent and

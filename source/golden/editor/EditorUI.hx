@@ -22,21 +22,21 @@ class EditorUI
   // - PSYCH (most editors): the Psych Engine in-game editor look — the game is the workspace, the UI is
   //   compact translucent dark boxes floating over it, light-grey buttons with black pixel text, white
   //   input fields, check boxes.
-  // - STUDIO (Event System): Golden Engine's dark purple/black editing-application look with gold accents,
+  // - STUDIO (Event System): the FNF editor identity (black / charcoal / grey, pixel type) as a full editing workspace with gold accents,
   //   rounded controls and no hard borders.
   public static inline var TEXT:FlxColor = 0xFFFFFFFF;
   public static var BG:FlxColor = 0xFF2B2B2B; // workspace behind editors without a stage
   public static var PANEL:FlxColor = 0x99000000; // box / panel background
-  public static var PANEL2:FlxColor = 0xCC4A4A4A; // tab / section header / folder row
+  public static var PANEL2:FlxColor = 0xCC333333; // tab / section header / folder row
   public static var HEADER:FlxColor = 0x99000000; // top and bottom bars
-  public static var ACCENT:FlxColor = 0xFFFFD84D; // highlights (selected item text, folder names)
+  public static var ACCENT:FlxColor = 0xFFF5C542; // Golden Engine gold: selected items, important actions
   public static var MUTED:FlxColor = 0xFFC8C8C8;
   public static var FIELD:FlxColor = 0xFFFFFFFF; // input field background
   public static var FIELD_TEXT:FlxColor = 0xFF000000;
-  public static var SELECT:FlxColor = 0xFF3A6EA5; // selected list row
+  public static var SELECT:FlxColor = 0xFF6B5216; // selected list row (dark gold)
   public static var BUTTON:FlxColor = 0xFFD6D6D6;
   public static var BUTTON_HOVER:FlxColor = 0xFFFFFFFF;
-  public static var BUTTON_ON:FlxColor = 0xFF9CCBF5; // pressed-in toggle button
+  public static var BUTTON_ON:FlxColor = 0xFFF5C542; // pressed-in toggle button (gold)
   public static var BUTTON_TEXT:FlxColor = 0xFF000000;
   public static var BORDER:FlxColor = 0xFF000000;
   /** Rounded corners for buttons (STUDIO). */
@@ -48,19 +48,20 @@ class EditorUI
     theme = name;
     if (name == 'studio')
     {
-      BG = 0xFF0B0910;
-      PANEL = 0xFF14101B;
-      PANEL2 = 0xFF201A2B;
-      HEADER = 0xFF100C16;
+      // FNF editor identity: black / charcoal / grey, gold for selected items and important actions
+      BG = 0xFF0B0B0B;
+      PANEL = 0xFF151515;
+      PANEL2 = 0xFF222222;
+      HEADER = 0xFF101010;
       ACCENT = 0xFFF5C542;
-      MUTED = 0xFF9D94AF;
-      FIELD = 0xFF0A080E;
-      FIELD_TEXT = 0xFFF4EEDD;
+      MUTED = 0xFFA0A0A0;
+      FIELD = 0xFF0A0A0A;
+      FIELD_TEXT = 0xFFF2F2F2;
       SELECT = 0xFF4B3A12;
-      BUTTON = 0xFF2A2236;
-      BUTTON_HOVER = 0xFF3B3050;
+      BUTTON = 0xFF2B2B2B;
+      BUTTON_HOVER = 0xFF3C3C3C;
       BUTTON_ON = 0xFF6B5216;
-      BUTTON_TEXT = 0xFFF4EEDD;
+      BUTTON_TEXT = 0xFFF2F2F2;
       BORDER = 0x00000000;
       ROUND = 6;
     }
@@ -68,16 +69,16 @@ class EditorUI
     {
       BG = 0xFF2B2B2B;
       PANEL = 0x99000000;
-      PANEL2 = 0xCC4A4A4A;
+      PANEL2 = 0xCC333333;
       HEADER = 0x99000000;
-      ACCENT = 0xFFFFD84D;
+      ACCENT = 0xFFF5C542;
       MUTED = 0xFFC8C8C8;
       FIELD = 0xFFFFFFFF;
       FIELD_TEXT = 0xFF000000;
-      SELECT = 0xFF3A6EA5;
+      SELECT = 0xFF6B5216;
       BUTTON = 0xFFD6D6D6;
       BUTTON_HOVER = 0xFFFFFFFF;
-      BUTTON_ON = 0xFF9CCBF5;
+      BUTTON_ON = 0xFFF5C542;
       BUTTON_TEXT = 0xFF000000;
       BORDER = 0xFF000000;
       ROUND = 0;
