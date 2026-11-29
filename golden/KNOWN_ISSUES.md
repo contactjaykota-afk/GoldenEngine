@@ -5,6 +5,26 @@ A bug is only marked fixed after its regression test has been re-run.
 
 ## Open
 
+### GE-029 — Event System preview: camera rotation turns around the window centre — low
+- The preview cameras cover the whole window (zoomed into the preview monitor), so a *Camera Rotation /
+  Tilt* effect turns the preview around the window centre instead of the monitor centre. In game it is
+  correct. Everything else (zoom, focus, shake, overlays) is framed correctly in the monitor.
+
+### GE-030 — Event System gameplay preview is a bot preview — by design
+- The autoplay bot hits every note (all *Sick*), so score, combo and health in the preview are what a
+  perfect run gives at that moment; misses are not simulated. The chart itself is never changed.
+- Hovering an effects-library tile replaces the preview that is playing (one live preview at a time).
+
+### GE-031 — Psych Engine look: kit restyle done, per-editor Psych layouts still to do — medium (planned)
+- Every Golden-kit editor now uses the Psych in-game look (translucent boxes over the game, grey buttons,
+  white fields, check boxes, drop-downs, on-screen keys). Psych's own per-editor layouts (Character
+  Editor tab box, Stage / Week / Chart editor workflows) are the next step; see EDITOR_UI_AUDIT.md.
+
+### GE-032 — Main Menu Editor test is timing-sensitive — low, test-only
+- menu-editor-golden-linux.sh failed once in a full run (a click in the element list right after
+  re-layering, during a slow frame, selected the previous row) and passed 21/21 when run again.
+
+
 ### GE-026 — 1920x1080 gameplay timing on software rendering — medium (environment)
 - On the GPU-less test machine (4 cores, Mesa llvmpipe), full-HD gameplay uses 90% of the CPU, runs at
   ~36 FPS and the song clock (audio) becomes irregular, so real key presses timed to the chart were hit
