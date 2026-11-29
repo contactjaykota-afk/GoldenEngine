@@ -717,7 +717,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   function get_isHaxeUIFocused():Bool
   {
-    return FocusManager.instance.focus != null;
+    return FocusManager.instance.focus != null || golden.input.GoldenInput.isTyping(); // Golden: its sidebar fields too
   }
 
   /**
@@ -728,7 +728,8 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   function get_isCursorOverHaxeUI():Bool
   {
-    return Screen.instance.hasSolidComponentUnderPoint(FlxG.mouse.viewX, FlxG.mouse.viewY);
+    return Screen.instance.hasSolidComponentUnderPoint(FlxG.mouse.viewX, FlxG.mouse.viewY)
+      || funkin.ui.debug.charting.handlers.GoldenChartEditorHandler.cursorOverPanels(); // Golden sidebar / inspector
   }
 
   /**
