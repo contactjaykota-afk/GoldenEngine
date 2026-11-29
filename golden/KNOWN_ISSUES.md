@@ -5,6 +5,16 @@ A bug is only marked fixed after its regression test has been re-run.
 
 ## Open
 
+### GE-021 — Main Menu Editor preview shows the classic layout — medium
+- The game's main menu now uses the Golden look (pictures in `images/mainmenu/golden`, drawn slanted
+  buttons, options gear, weather, intro). The Main Menu Editor still previews FNF's classic layout, so
+  dragging/resizing entries there does not match what the Golden menu shows. Settings that do apply to the
+  Golden menu: entry visibility/order, renamed labels, custom entries, per-entry position nudges (dx/dy).
+  `"theme": "classic"` in `data/golden/mainmenu.json` restores the classic layout the editor previews.
+
+### GE-022 — Crown from the menu mock-up not included — low (planned)
+- The crown above the logo gear in the design was not among the supplied pictures; to be added later.
+
 ### GE-010 — Camera shader/filter effects render black on software OpenGL — high (mitigated)
 - Event System colour grading (openfl ColorMatrixFilter), blur, glitch and pixelate (ShaderFilter) on a
   camera made that camera black under Mesa llvmpipe (test machines and the Windows CI runner). Not

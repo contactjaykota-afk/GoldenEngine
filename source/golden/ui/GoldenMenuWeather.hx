@@ -16,6 +16,11 @@ class GoldenMenuWeather extends FlxTypedGroup<FlxSprite>
   var leaves:Array<{s:FlxSprite, vx:Float, vy:Float, spin:Float, phase:Float}> = [];
   var flies:Array<{s:FlxSprite, cx:Float, cy:Float, rx:Float, ry:Float, t:Float, speed:Float}> = [];
   var time:Float = 0;
+  var flyMinX:Float = 99999;
+  var flyMaxX:Float = -99999;
+  var flyMinY:Float = 99999;
+  var flyMaxY:Float = -99999;
+  var boundsLogged:Bool = false;
   var wind:Float = 1;
 
   /** Where the butterflies flutter (around the bench). */
@@ -172,6 +177,15 @@ class GoldenMenuWeather extends FlxTypedGroup<FlxSprite>
       var y = f.cy + Math.sin(f.t * 1.3) * f.ry + Math.cos(f.t * 3.1) * 6;
       f.s.flipX = Math.sin(f.t) > 0; // face the way it flies
       f.s.setPosition(x, y);
+      flyMinX = Math.min(flyMinX, x);
+      flyMaxX = Math.max(flyMaxX, x + f.s.width);
+      flyMinY = Math.min(flyMinY, y);
+      flyMaxY = Math.max(flyMaxY, y + f.s.height);
+    }
+    if (!boundsLogged && time > 12)
+    {
+      boundsLogged = true;
+      trace('[GOLDEN] Main menu weather: butterflies stayed within x ${Math.round(flyMinX)}..${Math.round(flyMaxX)}, y ${Math.round(flyMinY)}..${Math.round(flyMaxY)} (12 s)');
     }
     super.update(elapsed);
   }

@@ -600,7 +600,8 @@ class MainMenuState extends MusicBeatState
     for (m in menuItems.members)
       if (m != null) golden.editor.EditorUI.mapLog('menu:${m.name}', m.x, m.y, m.width, m.height);
     trace('[GOLDEN] Golden main menu: ${buttons.length} buttons (' + [for (b in buttons) cast(b, AtlasMenuItem).name].join(', ') + ')'
-      + ', gear ${gear != null}, background ${bgKey != null ? "picture" : "drawn glow (no background.png yet)"}, bench ${benchKey != null}, logo ${logoKey != null ? "picture" : "lettering"}');
+      + ', gear ${gear != null}, background ${bgKey != null ? "picture" : "drawn glow (no background.png yet)"}, bench ${benchKey != null}, logo ${logoKey != null ? "picture" : "lettering"}'
+      + ', logo gear ${logoGear != null}, light layers ${scene.filter(sp -> sp != bg && sp != benchSprite).length}');
     resetCamStuff();
     // the intro starts on the first frame that is actually shown (after loading), so none of it is skipped
     var longIntro = golden.ui.GoldenMenuTheme.fromTitle;
