@@ -5,6 +5,12 @@ A bug is only marked fixed after its regression test has been re-run.
 
 ## Open
 
+### GE-026 — 1920x1080 gameplay timing on software rendering — medium (environment)
+- On the GPU-less test machine (4 cores, Mesa llvmpipe), full-HD gameplay uses 90% of the CPU, runs at
+  ~36 FPS and the song clock (audio) becomes irregular, so real key presses timed to the chart were hit
+  28/40 times (12 missed) vs 37-39/40 sick at 960x560-1366x768. Not seen at smaller sizes; not checked on
+  a real graphics card, where rendering does not use the CPU. splash-realkeys-linux.sh reports it.
+
 ### GE-023 — Esc in the Script Editor goes to the Mods screen — low
 - The Script Editor (opened from Mods or from the Editors hub) returns to the Mods screen on Esc, unlike
   the Golden-kit editors, which return to the main menu / have an *Editors* button. Not changed in this
@@ -101,8 +107,8 @@ A bug is only marked fixed after its regression test has been re-run.
 
 ### GE-019 — Window sizes — (VERIFIED, 0.3.0-rc1)
 - 960x560, 1280x720, 1366x768 and 1920x1080: main menu, intro, Editors hub and all Golden editors render
-  (resolutions-linux.sh, 120/120). Mouse clicks on the menu buttons, the options gear and hub cards at each
-  size: resolution-clicks-linux.sh (result recorded in the 0.3.0-rc1 release notes).
+  (resolutions-linux.sh, 120/120); menu buttons, the options gear and hub cards open exactly what was
+  clicked with the mouse at each size (resolution-clicks-linux.sh, 104/104).
 
 ### GE-013 — Entering a song after the Event System crashed — critical (FIXED, 0.2.0)
 - The editor preview used FNF's cached Stage instance and destroyed it on exit; PlayState then reused it.

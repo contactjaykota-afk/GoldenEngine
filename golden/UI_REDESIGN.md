@@ -67,9 +67,8 @@ Status words: **DONE** (implemented, built, screenshot-checked and covered by an
 
 ## Window sizes (checked)
 
-FNF scales the whole game window uniformly (keeping 16:9 content, wider windows get more room), so the
-editors keep their layout at other sizes. Checked with screenshots at 960x560 (smaller than the default
-1280x720): Stage Editor, Animation Studio, Event System, Main Menu Editor and the Mods screen show every
-panel with no overlap or cut-off controls; text gets proportionally smaller, so very small windows
-(below about 1000 px wide) are harder to read. Larger windows than the 1280x720 test display were not
-checked here (the virtual test display could not be driven reliably at 1920x1080).
+FNF scales the whole game window uniformly (keeping 16:9 content). Checked at 960x560, 1280x720, 1366x768
+and 1920x1080 (0.3.0-rc1): the main menu (Golden look), its intro, the Editors hub and every Golden editor
+render with no overlap or cut-off controls (resolutions-linux.sh, 120/120), and every main menu button,
+the options gear and Editors hub cards open exactly what is clicked with the real mouse
+(resolution-clicks-linux.sh, 104/104). Text gets proportionally smaller in small windows.

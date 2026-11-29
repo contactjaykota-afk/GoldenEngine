@@ -12,6 +12,14 @@ Last full run: 2026-11-27, Linux x64 release build (`haxelib run lime build linu
 Mesa llvmpipe software GL under Xvfb. **No Windows build has been run by the developer (see GE-004).**
 
 
+## 0.3.0-rc1 verification (final build)
+
+Linux x64, real X11 input, software OpenGL, 4 cores: **1268 checks passed, 1 failed** (5 unit-test groups,
+41 runtime test scripts). The failure: real-keyboard note timing at 1920x1080 (28/40 hit) on the GPU-less
+machine (GE-026). New this round: menu-audit (89/89), resolution-clicks at 4 sizes (104/104),
+splash-realkeys at 4 sizes (51/52), Editors hub input fix (GE-024), CI key-driver fix (GE-025).
+Windows: CI build + runtime test + release ZIP check (see the release notes / final report).
+
 ## Since 0.2.0-alpha (golden-engine branch, unreleased) — checklist (2026-11-29)
 
 Same statuses as below. VERIFIED = end-to-end Linux runtime test of the real workflow passed (real X11

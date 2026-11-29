@@ -79,7 +79,27 @@ been tested on a Windows PC with a real GPU, speakers and keyboard** (see "Known
 
 ## Testing done for this candidate
 
-Filled in from the final verification run (see the final report / `golden/DEVELOPMENT_STATUS.md`).
+Linux x64 (final build, real X11 mouse and keyboard on a virtual display, software OpenGL, 4 CPU cores):
+**1268 checks passed, 1 failed** in 5 unit-test groups and 41 runtime test scripts (every editor, gameplay, menus, Lua, MIDI,
+Animation Studio, mods). Highlights:
+
+- Main menu audit (all pictures load, intro, weather stays out of the buttons, every entry by keyboard and
+  by mouse, back to the menu 30 times, memory flat over 3 rounds, no console errors): 89/89.
+- Window sizes 960x560, 1280x720, 1366x768, 1920x1080: menu, intro, Editors hub and every Golden editor
+  render (120/120); every menu button, the options gear and Editors hub cards open exactly what was
+  clicked with the mouse (104/104).
+- Note splashes with **real keyboard input** (X11 key presses at the notes' times): at 960x560, 1280x720 and
+  1366x768 37-39 of 40 notes judged sick, splashes for all four directions at fixed spots over the
+  receptors (39/39 checks). **At 1920x1080 only 28 of 40 notes were hit** (20 sick, 6 good, 2 bad, 12
+  missed): on this GPU-less test machine full-HD software rendering uses 90% of the CPU (69% at
+  1280x720), gameplay runs at 36 FPS and the song clock becomes irregular. Needs checking on a PC with a
+  graphics card.
+- Mods route (automated keyboard): 5/5 runs open the Mods screen; Editors hub opens only the editor that
+  was clicked (Character Editor test 6/6 runs).
+
+Windows x64: built on a GitHub-hosted Windows Server 2022 runner; the packaged game is launched there and
+driven through the title screen, main menu, Mods screen, a song with Lua, and every Golden editor (Windows
+runtime test). The release ZIP is built, extracted into an empty folder and checked file by file in CI.
 
 ## Known limitations
 
@@ -97,7 +117,8 @@ Filled in from the final verification run (see the final report / `golden/DEVELO
 - **The crown** above the logo gear in the menu design is not included yet (planned for a later update).
 - Esc in the Script Editor goes to the Mods screen, also when it was opened from the Editors hub.
 - Window sizes checked: 960x560, 1280x720, 1366x768 and 1920x1080 (other sizes scale the same way but were
-  not tested).
+  not tested). On a computer without a graphics card (software rendering), 1920x1080 gameplay drops to
+  about 36 FPS and note timing suffers; not checked on real graphics hardware.
 - The SHA-256 below is the checksum of the ZIP CI built and checked for this candidate. The release
   workflow compiles the game again when it publishes, so the published ZIP's checksum can differ; it is
   shown on the release page (`.sha256` file).
