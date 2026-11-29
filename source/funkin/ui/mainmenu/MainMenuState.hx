@@ -909,9 +909,11 @@ class MainMenuState extends MusicBeatState
     {
       var item = menuItems.members[i];
       if (item == null || !item.visible || !item.available) continue;
-      // where the entry is DRAWN (FNF centres menu pictures with an offset, so the plain hit box is half
-      // an entry off to the bottom-right)
-      if (!item.getScreenBounds(null, FlxG.camera).containsXY(FlxG.mouse.screenX, FlxG.mouse.screenY)) continue;
+      // classic layout: where the entry is DRAWN (FNF centres menu pictures with an offset, so the plain hit
+      // box is half an entry off to the bottom-right). The Golden look sizes its hit boxes to its buttons.
+      var over = golden.ui.GoldenMenuTheme.enabled() ? FlxG.mouse.overlaps(item, FlxG.camera) : item.getScreenBounds(null, FlxG.camera)
+        .containsXY(FlxG.mouse.screenX, FlxG.mouse.screenY);
+      if (!over) continue;
       if (i != menuItems.selectedIndex && FlxG.mouse.justMoved)
       {
         goldenSelectSource = 'mouse hover at ${FlxG.mouse.screenX},${FlxG.mouse.screenY}';
