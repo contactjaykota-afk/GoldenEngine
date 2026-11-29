@@ -35,6 +35,7 @@ need assets/songs/bopeebo/Inst.ogg
 need assets/music/freakyMenu/freakyMenu.ogg
 need assets/music/goldenMenu/goldenMenu.ogg
 need assets/images/mainmenu/editors.png
+for f in background bench logo logo-gear texture1 texture2 texture3; do need "assets/images/mainmenu/golden/$f.png"; done
 need assets/sounds
 need assets/videos
 for w in week1 week2 week3 week4 week5 week6 week7 weekend1 tutorial; do need "assets/$w"; done
