@@ -47,7 +47,9 @@ echo "== mods and docs"
 need mods/README.txt
 need mods/_ModTemplate/README.md
 need mods/_ModTemplate/_polymod_icon.png
-[ ! -e "$BIN/mods/_ModTemplate/_polymod_meta.json" ] && echo "ok       template is not an active mod (no _polymod_meta.json)" || { echo "::error::template has _polymod_meta.json"; ERR=1; }
+# the template ships a manifest marked "golden_template": true (copies are finished automatically); the game
+# never loads the _ModTemplate folder itself
+grep -q '"golden_template": *true' "$BIN/mods/_ModTemplate/_polymod_meta.json" 2>/dev/null && echo "ok       template manifest is marked as the template" || { echo "::error::mods/_ModTemplate/_polymod_meta.json missing or not marked golden_template"; ERR=1; }
 for f in README.txt MODDING.md EDITORS.md GOLDEN-CHANGELOG.md LICENSE.md; do need "$f"; done
 for f in golden-settings.json golden-mods.json; do [ -e "$BIN/$f" ] && { echo "::error::developer file $f must not ship"; ERR=1; }; done
 [ -z "$(ls "$BIN/mods" | grep -v -e '^README.txt$' -e '^_ModTemplate$')" ] && echo "ok       no test mods in mods/" || { echo "::error::unexpected mods: $(ls "$BIN/mods")"; ERR=1; }
