@@ -197,11 +197,11 @@ class MidiFile
     for (t in tempos)
     {
       if (t.tick >= tick) break;
-      ms += (t.tick - lastTick) * uspq / ticksPerQuarter / 1000;
+      ms += uspq / 1000.0 * (t.tick - lastTick) / ticksPerQuarter; // Golden: float first; Int x Int overflowed past ~4300 ticks (GE-034)
       lastTick = t.tick;
       uspq = t.microsPerQuarter;
     }
-    ms += (tick - lastTick) * uspq / ticksPerQuarter / 1000;
+    ms += uspq / 1000.0 * (tick - lastTick) / ticksPerQuarter;
     return ms;
   }
 

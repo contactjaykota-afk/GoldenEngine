@@ -12,7 +12,7 @@ mkdir -p "$TMP/golden/editor/anim"; cp "$ROOT/source/golden/editor/anim/RigData.
 mkdir -p "$TMP/golden/three"; cp "$ROOT/source/golden/three/ObjModel.hx" "$ROOT/source/golden/three/Project3D.hx" "$TMP/golden/three/"
 rm -f "$TMP/golden/studio/"*State.hx "$TMP/golden/studio/"*Panel.hx  # engine-dependent files
 status=0
-for t in MidiTest HighlightTest VoiceTest RigTest ThreeTest; do
+for t in MidiTest ChartGenTest HighlightTest VoiceTest RigTest ThreeTest; do
   echo "== $t"
   haxe -cp "$TMP" -cp "$ROOT/golden/tests/unit" -main "$t" --interp || status=1
 done
