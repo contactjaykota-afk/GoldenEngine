@@ -142,10 +142,14 @@ sleep 2; key Down Down Return  # Editor is the 3rd button
 sleep 2; m=$(shot 08-editors); not_black "$m"; check "Editors entry opens the editors menu (mean=$m)" $?
 
 # ---- 8. Mouse navigation on a fresh main menu ---------------------------------------------------
-start_game; sleep 16; key Return
+export GOLDEN_UI_MAP=1; start_game; unset GOLDEN_UI_MAP; sleep 16; key Return
 wait_for "Idle -> EnteringMainMenu" 1 20; sleep 2.5
 W=$(win); eval "$(xdotool getwindowgeometry --shell "$W")"
-xdotool mousemove --window "$W" 640 300; sleep 0.12; xdotool click 1
+# the Golden menu logs where each button is ("menu:<name> @ x,y,w,h" in game pixels); click FREEPLAY's centre
+FP=$(clean_log | grep -F " menu:freeplay @ " | tail -1 | sed -E 's/.* @ ([0-9.]+),([0-9.]+),([0-9.]+),([0-9.]+).*/\1 \2 \3 \4/')
+read -r MX MY MW MH <<< "$FP"; echo "      FREEPLAY button at $MX,$MY size ${MW}x${MH}"
+P=$(python3 -c "s=min($WIDTH/1280,$HEIGHT/720); print(int(($MX+$MW/2)*s), int(($MY+$MH/2)*s))")
+xdotool mousemove --window "$W" $P; sleep 0.12; xdotool mousemove --window "$W" $(echo $P | awk '{print $1+1, $2+1}'); sleep 0.15; xdotool click 1
 wait_for "Idle -> EnteringFreeplay" 1 15; check "mouse: hovering + clicking FREEPLAY opens Freeplay" $?
 sleep 2; m=$(shot 09-freeplay-by-mouse); not_black "$m"; check "Freeplay renders after mouse click (mean=$m)" $?
 
