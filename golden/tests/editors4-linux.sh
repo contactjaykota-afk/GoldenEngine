@@ -13,7 +13,9 @@ open_editor "Main Menu Editor"; check "Main Menu Editor opens" $?
 iclick "button:Look >"; wait_for "Main Menu Editor: menu style classic" 1 5; check "editor switched to the classic menu look" $?
 sleep 1; m=$(shot 01-menu-editor); not_black "$m"; check "live menu preview renders with the real menu art (mean=$m)" $?
 iclick "field:Background tint"; combo ctrl+a; typetext "#80FFFF"; key Return; sleep 0.3
-pick "Entries (order)" "6. Credits" "Credits"; sleep 0.4
+# Credits is hidden by default (as in the Golden menu): select it, show it again, move it to the top
+pick "Entries (order)" "6. Credits (hidden)" "Credits"; sleep 0.4
+iclick "toggle:Visible"; sleep 0.4
 for i in 1 2 3 4 5; do iclick "button:Move up"; sleep 0.25; done
 click "button:Add Entry"; wait_for "Main Menu Editor: custom entry added" 1 5; check "a custom entry is added" $?
 iclick "field:Label"; combo ctrl+a; typetext "PLAY BOPEEBO"; key Return; sleep 0.4
@@ -21,7 +23,7 @@ sleep 0.5; shot 02-menu-editor-edited >/dev/null
 combo ctrl+s; wait_for 'Saved to mod "edit-test"' 1 10; check "menu config saved" $?
 python3 - "$MOD/data/golden/mainmenu.json" <<'PY'; check "mainmenu.json: credits first, custom entry, tint" $?
 import json,sys; d=json.load(open(sys.argv[1]))
-assert d['items'][0]['id']=='credits' and d['custom'][0]['label']=='PLAY BOPEEBO' and d['custom'][0]['action']=='song:bopeebo' and d['backgroundColor']=='#80FFFF', d
+assert d['items'][0]['id']=='credits' and d['items'][0].get('visible', True) and d['custom'][0]['label']=='PLAY BOPEEBO' and d['custom'][0]['action']=='song:bopeebo' and d['backgroundColor']=='#80FFFF', d
 PY
 click "button:Open Main Menu"; wait_for "Main menu entries: credits" 1 20; check "the real main menu uses the new order" $?
 clean_log | grep "Main menu entries:" | tail -1 | grep -q "golden-custom0"; check "the real main menu has the custom entry" $?
