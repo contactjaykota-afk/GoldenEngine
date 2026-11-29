@@ -54,7 +54,7 @@ RSS0=$(rss); echo "      memory on the menu: ${RSS0} MB"
 # ---- every entry: keyboard, then mouse; Esc back each time
 ENTRIES="storymode:StoryMenuState freeplay:FreeplayState editors:EditorHubState mods:ModManagerState options:OptionsState"
 sel=0   # remembered selection (Story Mode)
-for round in 1 2; do
+for round in 1 2 3; do
   idx=0
   for e in $ENTRIES; do
     name=${e%%:*}; state=${e#*:}
@@ -77,9 +77,12 @@ for round in 1 2; do
     idx=$((idx + 1))
   done
   [ $round = 1 ] && shot 02-after-round1 >/dev/null
+  eval "RSS_R$round=$(rss)"; echo "      memory after round $round: $(eval echo \$RSS_R$round) MB"
 done
-RSS1=$(rss); echo "      memory after 20 round trips: ${RSS1} MB (was ${RSS0} MB)"
-[ -n "$RSS1" ] && [ $((RSS1 - RSS0)) -lt 300 ]; check "no runaway memory growth after 20 round trips (+$((RSS1 - RSS0)) MB)" $?
+# Round 1 loads every screen's pictures and sounds for the first time (they stay cached), so it grows;
+# a leak shows as growth between later rounds.
+echo "      first visits of all screens (round 1, caches filling): +$((RSS_R1 - RSS0)) MB"
+[ -n "$RSS_R3" ] && [ $((RSS_R3 - RSS_R2)) -lt 60 ]; check "no memory leak: round 3 adds less than 60 MB over round 2 (+$((RSS_R3 - RSS_R2)) MB; round 2 vs 1: +$((RSS_R2 - RSS_R1)) MB)" $?
 m=$(shot 03-menu-end); not_black "$m"; check "main menu still renders at the end (mean=$m)" $?
 NM=$(count "Golden main menu:"); echo "      the Golden menu was built $NM times; intros: $(count 'Main menu intro finished')"
 # real errors only: the crash handler's start-up lines ("Enabling ... error handler", "ERROR HANDLER STATUS")
