@@ -35,7 +35,7 @@ F="$BIN/mods/studiomod/scripts/lua/hello.lua"
 (cd "$BIN" && ./Funkin > "$LOG" 2>&1 &)
 wait_for "TitleState" 1 60; check "game boots" $?
 sleep 16; key Return; wait_for "Idle -> EnteringMainMenu" 1 20
-sleep 2; key Down Down Return
+sleep 2; key Down Down Down Return  # Golden menu: Story Mode, Freeplay, Editor, Mods
 wait_for "Mod Manager opened: 1 installed" 1 20; check "Mod Manager opens with the test mod" $?
 sleep 1; key s
 wait_for 'Script editor opened for "studiomod"' 1 10; check "S opens the script editor on the selected mod" $?

@@ -596,6 +596,9 @@ class MainMenuState extends MusicBeatState
       buttons.push(m);
       row++;
     }
+    // where each entry ends up (after the intro), for automated tests that click by name
+    for (m in menuItems.members)
+      if (m != null) golden.editor.EditorUI.mapLog('menu:${m.name}', m.x, m.y, m.width, m.height);
     trace('[GOLDEN] Golden main menu: ${buttons.length} buttons (' + [for (b in buttons) cast(b, AtlasMenuItem).name].join(', ') + ')'
       + ', gear ${gear != null}, background ${bgKey != null ? "picture" : "drawn glow (no background.png yet)"}, bench ${benchKey != null}, logo ${logoKey != null ? "picture" : "lettering"}');
     resetCamStuff();

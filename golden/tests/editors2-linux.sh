@@ -23,7 +23,7 @@ PY
 click "button:Open Story Mode"; wait_for "Week Editor: opening Story Mode" 1 20; check "Open Story Mode switches to Story Mode" $?
 sleep 3; m=$(shot 02-story-mode); not_black "$m"; check "Story Mode renders (mean=$m)" $?
 key Escape; wait_for "Idle -> EnteringMainMenu\|MainMenuState" 1 20; sleep 2
-key Down Down Down Return; wait_for "Editors hub ready for input" 2 25
+menu_open editors; wait_for "Editors hub ready for input" 2 25
 
 # ---------------- Game Over Editor ----------------
 open_editor "Game Over Editor"; check "Game Over Editor opens" $?

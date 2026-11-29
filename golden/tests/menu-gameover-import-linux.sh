@@ -18,7 +18,7 @@ combo ctrl+s; wait_for 'Saved to mod "edit-test"' 1 10; check "saved" $?
 python3 -c "import json; d=json.load(open('$MOD/data/golden/mainmenu.json')); assert d['background']=='mainmenu/golden/mybg' and d['styles']['freeplay']['label']=='PLAY SONGS', d"; check "background + new name saved" $?
 click "button:Open Main Menu"; wait_for 'Menu entry freeplay renamed to "PLAY SONGS"' 1 20; check "the real main menu shows the renamed entry" $?
 sleep 2; m=$(shot 02-real-menu); not_black "$m"; check "real menu renders (mean=$m)" $?
-key Down Down Down Return; wait_for "Editors hub ready for input" 2 25; sleep 1
+menu_open editors; wait_for "Editors hub ready for input" 2 25; sleep 1
 open_editor "Game Over Editor"; check "Game Over Editor opens" $?
 itop; iclick "button:Import retry..."; dialog_path "Game Over picture" "$OUT/myretry.png"
 wait_for "Game Over Editor: imported retryImage images/gameover/custom/myretry.png" 1 20; check "own retry picture imported and used" $?

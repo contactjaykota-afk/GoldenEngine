@@ -57,7 +57,7 @@ echo '{"developerMode":true}' > "$BIN/golden-settings.json"
 (cd "$BIN" && ./Funkin > "$LOG" 2>&1 &)
 wait_for "TitleState" 1 60; check "game boots" $?
 sleep 16; key Return; wait_for "Idle -> EnteringMainMenu" 1 20
-sleep 2; key Down Down Return
+sleep 2; key Down Down Down Return  # Golden menu: Story Mode, Freeplay, Editor, Mods
 wait_for "Mod Manager opened: 2 installed" 1 20; check "Mod Manager opens with 2 mods" $?
 wait_for 'beta: DEPENDENCY: Requires mod "missing-lib"' 1 3; check "missing dependency reported for beta" $?
 wait_for 'CONFLICT: Replaces data/stages/shared-stage.json' 1 3; check "data-file conflict between alpha and beta reported" $?
@@ -111,7 +111,7 @@ wait_for "Mod selector: applying changes (reload)" 1 5; check "selector: Enter a
 wait_for "Mods enabled: cool-pack; disabled: alpha" 1 15; check "after apply, alpha is no longer loaded (beta stays out: missing dependency)" $?
 
 # --- Options: rebind Chart Editor key, then reset developer settings ----------------------------
-sleep 3; key Down Down Down Return; sleep 2   # main menu remembers "mods" (2); options is index 5
+sleep 3; key Down Return; sleep 2   # menu remembers "mods" (3); the options gear is next
 key Down Return; sleep 1                          # GOLDEN ENGINE page
 key Down Down Down Down Return; sleep 0.6; key f; sleep 0.6
 wait_for "Options: Chart Editor key -> F" 1 5; check "Chart Editor key rebound to F" $?

@@ -87,7 +87,9 @@ start_game() { pkill -9 -x Funkin 2>/dev/null; sleep 0.5
   (cd "$BIN" && ./Funkin > "$LOG" 2>&1 &); wait_for "TitleState" 1 60; }
 to_main_menu() { sleep 14; key Return; wait_for "Idle -> EnteringMainMenu" 1 25; local r=$?; sleep 2; return $r; }
 # main menu -> Editors hub (Developer Mode on). Menu: story, freeplay, mods, editors, ...
-to_hub() { to_main_menu && key Down Down Down Return && wait_for "Editors hub ready for input" 1 25; }
+# main menu -> entry by name (the Golden menu logs each button as "menu:<name>"; mouse works there)
+menu_open() { click "menu:$1" 15; }
+to_hub() { to_main_menu && menu_open editors && wait_for "Editors hub ready for input" 1 25; }
 open_editor() { click "card:$1" 15 && wait_for "$1 ready for input" 1 30 && sleep 1; }
 crash_count() { local n; n=$(clean_log | grep -v "Enabling" | grep -ciE "uncaught|null object reference|segmentation|CRITICAL ERROR|Invalid field access|Called from"); [ -n "$(xdotool search --name "Fatal|Critical Error|Uncaught" 2>/dev/null)" ] && n=$((n+1)); echo "$n"; }
 # Fail fast when the game shows a fatal error dialog

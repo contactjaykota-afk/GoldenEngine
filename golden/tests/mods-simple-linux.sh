@@ -4,7 +4,7 @@ source "$(dirname "$0")/lib-editor.sh"
 editor_setup modssimple
 start_game; check "game boots" $?
 to_main_menu; check "main menu" $?
-key Down Down Return; wait_for "Mod Manager opened" 1 20; check "Mods screen opens" $?
+menu_open mods; wait_for "Mod Manager opened" 1 20; check "Mods screen opens" $?
 sleep 1; m=$(shot 01-mods); not_black "$m"; check "renders (mean=$m)" $?
 click "gbutton:Deactivate"; wait_for 'Mod Manager: disabled "edit-test"' 1 5; check "Deactivate turns the mod off" $?
 python3 -c "import json; d=json.load(open('$BIN/golden-mods.json')); assert d['mods']['edit-test']['enabled'] is False, d"; check "...and it is saved in the mod list (golden-mods.json)" $?

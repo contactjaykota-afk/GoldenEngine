@@ -57,7 +57,7 @@ sleep 16; key Return
 wait_for "Idle -> EnteringMainMenu" 1 20; check "main menu reached" $?
 sleep 2; m=$(shot 01-main-menu); not_black "$m"; check "main menu renders with Golden entries (mean=$m)" $?
 wait_for "Menu music: goldenMenu" 1 3; check "Golden Engine menu music plays by default" $?
-key Down Down Return
+key Down Down Down Return  # Golden menu: Story Mode, Freeplay, Editor, Mods
 wait_for "Mod Manager opened: 0 installed" 1 20; check "Mods entry opens the Mod Manager (empty)" $?
 sleep 1.5; m=$(shot 02-mod-manager-empty); not_black "$m"; check "Mod Manager renders (mean=$m)" $?
 
@@ -93,7 +93,7 @@ key Escape
 wait_for "Idle -> EnteringMainMenu" 2 20; check "Esc returns to the main menu" $?
 
 # ---- 4. Options > Golden Engine -----------------------------------------------------------------
-sleep 1.5; key Down Down Down Return   # menu remembers "mods" (2); options is 3 further down (editors, merch, options)
+sleep 1.5; key Down Return   # menu remembers "mods" (3); the options gear is next
 sleep 2; key Down Return       # PREFERENCES -> GOLDEN ENGINE
 sleep 1; m=$(shot 05-golden-options); not_black "$m"; check "Golden Engine options page renders (mean=$m)" $?
 key Return; sleep 0.5          # Developer Mode ON
@@ -138,7 +138,7 @@ wait_for "ChartEditorState" 1 30; check "Chart Editor state reached" $?
 sleep 4; m=$(shot 07c-chart-editor); not_black "$m"; check "Chart Editor renders (mean=$m)" $?
 start_game; sleep 16; key Return
 wait_for "Idle -> EnteringMainMenu" 1 20
-sleep 2; key Down Down Down Return
+sleep 2; key Down Down Return  # Editor is the 3rd button
 sleep 2; m=$(shot 08-editors); not_black "$m"; check "Editors entry opens the editors menu (mean=$m)" $?
 
 # ---- 8. Mouse navigation on a fresh main menu ---------------------------------------------------

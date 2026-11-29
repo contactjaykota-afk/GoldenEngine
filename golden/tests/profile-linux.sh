@@ -17,7 +17,7 @@ pkill -9 -x Funkin 2>/dev/null; sleep 0.5
 wait_for "TitleState" 1 60; T_TITLE=$(since $t0); check "game boots" $?
 to_main_menu; check "main menu" $?
 sleep 4; P_MENU=$(perf MainMenuState)
-key Down Down Down Return; wait_for "Editors hub ready for input" 1 25; sleep 2; P_HUB=$(perf EditorHubState)
+menu_open editors; wait_for "Editors hub ready for input" 1 25; sleep 2; P_HUB=$(perf EditorHubState)
 row() { echo "| $1 | $2 |" >> "$REPORT.tmp"; }
 : > "$REPORT.tmp"
 for ed in "Stage Editor" "Animation Studio" "Event System" "Character Editor"; do

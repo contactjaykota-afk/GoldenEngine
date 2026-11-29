@@ -59,7 +59,8 @@ class AutoTest extends FlxBasic
       WaitState('MainMenuState', 30), Log('main menu reached'), Delay(7)
     ];
     if (route == 'mods') steps = steps.concat([
-      Press(Keyboard.DOWN), Delay(0.5), Press(Keyboard.DOWN), Delay(0.5), Press(Keyboard.ENTER),
+      // Golden menu order: Story Mode, Freeplay, Editor, Mods (then the options gear)
+      Press(Keyboard.DOWN), Delay(0.5), Press(Keyboard.DOWN), Delay(0.5), Press(Keyboard.DOWN), Delay(0.5), Press(Keyboard.ENTER),
       WaitState('ModManagerState', 30), Log('mod manager reached'), Delay(3),
       Press(Keyboard.ESCAPE),
       WaitState('MainMenuState', 30), Log('back at main menu'), Delay(5),
