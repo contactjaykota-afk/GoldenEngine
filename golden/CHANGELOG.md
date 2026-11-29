@@ -2,6 +2,20 @@
 
 Only features that were built **and** tested are listed as done.
 
+## Unreleased (after 0.3.0-rc1)
+
+- **Chart Editor: Esc returns to the Editors hub** (with the Chart Editor card selected) instead of the
+  main menu, also from the start-up welcome dialog. Unsaved changes: Yes = save and leave, No = leave
+  without saving (autosave backup kept), Cancel = stay. Test: chart-esc-linux.sh (26/26).
+- **Main Menu Editor edits the real Golden menu**: the editor and the game build the menu with the same
+  code and settings (background, bench, weather, panel, logo gear, logo, buttons, options gear). Click or
+  drag elements, R/E rotate, Page Up/Down change the layer, Play intro, change pictures; the classic FNF
+  layout can still be chosen ("Menu style"). Test: menu-editor-golden-linux.sh (21/21).
+- **Classic main menu**: mouse hover/click use the area where each entry is drawn (FNF's centring offset
+  moved the click area half an entry down-right).
+- **Starter mod template**: a copied/renamed `_ModTemplate` (e.g. "Evil BF") is finished automatically
+  (valid manifest named after the folder, placeholders filled). Test: mod-template-linux.sh (18/18).
+
 ## 0.3.0-rc1 (release candidate, not published)
 
 Built and tested on Linux x64 (automated runtime tests, real X11 input, software OpenGL) and on a

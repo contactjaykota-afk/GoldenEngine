@@ -322,6 +322,11 @@ Chart Editor (with Golden: purple menubar + info panel, File → Import MIDI…,
 notes' sustain by one snap step (hold to repeat), **Shift+E** = extend by a beat, **Q** = shorten (never
 below zero); one undo step each), Stage Editor (FNF) and Offset Editor are FNF's own.
 
+**Esc in the Chart Editor** goes back to the Editors hub (Chart Editor card selected), also from the
+welcome dialog. With unsaved changes it asks first: **Yes** saves (asks where if the chart was never
+saved) and then leaves, **No** leaves without saving (an autosave backup is kept), **Cancel** keeps
+editing. Esc does nothing while another dialog is open or you are typing in a text field.
+
 ## Script Editor
 Edit your mod's Lua and Haxe (HScript `.hxc`) scripts, JSON and XML inside the game; no other program is
 needed (you can still use one). File list on the left, tabs, line numbers, syntax highlighting, bracket
