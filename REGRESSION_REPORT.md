@@ -111,6 +111,27 @@ for Easy / Normal / Hard / Expert (Expert = FNF "nightmare").
   available (other tempos / rhythms covered by the generated test MIDIs); grid zoom (not implemented); the
   other 10 Golden editors with the new kit palette; Linux e2e (GE-035).
 
+
+## Windows — Chart Editor: Codename look, zoom, no playbar, Psych keys, no auto-save (Claude B, 2026-11-30)
+
+Same PC, local `lime build windows -release` of `claude-b-gameplay-3d` + this change. Screenshots w60–w88.
+
+**Hands-on (real keys / mouse, Bopeebo):**
+- 1280x720 and 1920x1080 (F11): no bottom bar, grid to the bottom edge; grey checkerboard, beat / lane lines,
+  120 px band with icons, lane labels and time / step / beat / measure / BPM / time signature; minimap on the
+  right; drawer closed by default (">" tab opens it).
+- Zoom with Z / X and Ctrl+- / Ctrl+= / Ctrl+0 (log: 100 → 125 → 150 → … → 75 → 100 %): squares, notes,
+  sustains, events, ticks and lane labels scale together; a note placed by clicking at 75 % lands in the
+  clicked cell (note card: Up, player, 600 ms) and stays there at 100 %; the song position stays after zooming
+  (fixed: the scroll ease target was not rescaled).
+- Keys: D, D, A → measure 2; Down x2 → step 16 → 18 (1/16 snap); Help > Charting Controls; Esc → playtest from
+  the strumline, not paused (fixed: the playtest opened on Esc press and the same press paused it; now on
+  release); toolbar play button plays (shows "||"), Space play / pause.
+- Bopeebo "Daddy Dearest disappears": caused by Claude B's leftover test mod `mods/seektest` (opponent fade at
+  10 s) in the local build folder — moved out; test settings (`editorTarget`) restored.
+- **Not done:** Linux e2e (GE-035; `chart-esc` needs the new Esc behaviour); auto-save removal checked in code
+  and by the absence of new backups only; the opponent-vocals report was not reproduced (no change).
+
 ## Hands-on (screenshots of the running game, Linux)
 
 - Event System: gameplay preview (stage, three characters, strumlines, scrolling notes, splashes, health

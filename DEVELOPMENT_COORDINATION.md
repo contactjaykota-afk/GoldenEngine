@@ -137,6 +137,16 @@ Use it as a visual reference (layout, proportions, colour), not as code or asset
   debug editors and dialogs — purple / gold instead of grey), `source/golden/charting/{TempoMap,ChartStyle,
   MidiAnalysis,ChartGenerator}.hx`. Fixed GE-034 in `MidiFile.hx`. Tests: unit 190/190 (ChartGenTest 49/49);
   Windows hands-on in REGRESSION_REPORT.md; **Linux e2e not re-run** (GE-035).
+- 2026-11-30 — Claude B — `claude-b-gameplay-3d` — Chart Editor: grid zoom (runtime `ChartEditorState.STEP_HEIGHT`;
+  vertical uses of `GRID_SIZE` in the state, note / hold / event sprites, measure ticks, note preview,
+  waveforms and grid bitmap now use it), closer Codename look (user screenshot: grey checkerboard, beat lines,
+  120 px band with icons + lane labels, minimap on the right, drawer closed by default), Psych-style charting
+  keys (user list; **Esc now tests the chart**, Ctrl+Q exits). Shared: `GoldenSettings.chartZoom`,
+  `GoldenHaxeUITheme` (`.goldenLaneLabel`, `.goldenControlKey`). Linux `chart-esc` must be updated (GE-035).
+- 2026-11-30 — user direction (for both developers): every editor except the Chart Editor, Song Editor, Event
+  System and 3D Studio should look like **Psych Engine's in-game editors** (Character Editor screenshot: stage
+  and character fill the screen, compact grey floating tabbed panels, key list on screen, offsets top-left).
+  The Codename look is for the Chart Editor only. The 3D Studio should be Blender / Godot-like with a Script tab.
 
 ## Next tasks
 

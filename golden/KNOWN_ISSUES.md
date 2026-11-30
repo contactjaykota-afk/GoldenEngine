@@ -57,14 +57,32 @@ A bug is only marked fixed after its regression test has been re-run.
   instances*; instances are copies, not live links). Still missing: layer folders in the timeline and Adobe
   Animate (.fla/.xfl) import/export. FNF Animate *texture atlases* import exactly; Sparrow sheets export.
 
-### GE-020 — Chart Editor redesign done; grid zoom not implemented — low (Claude B)
-- Done (2026-11-29, Windows hands-on): Codename-style layout — purple menubar with File, Edit, Chart, View,
-  Song, Note, Audio, Test, Window, Help and Snap / Speed controls; purple band with song info, character
-  icons above their lanes and time / step / beat / measure / BPM / time signature; 48 px grid (was 40) over
-  dark purple FNF artwork; tabbed collapsible drawer (Song / Chart / Events) instead of the fixed sidebars;
-  note card only while notes are selected.
-- **Not done: vertical / grid zoom** (GRID_SIZE is still a compile-time constant; making it change at
-  runtime needs the grid, tick, playhead and hold sprites rebuilt). Scrolling (wheel, playbar, minimap) works.
+### GE-020 — Chart Editor redesign: Codename look, zoom, no playbar, Psych keys done; strumline not mid-screen — low (Claude B)
+- Done (2026-11-29/30, Windows hands-on): Codename-style layout — purple menubar with File, Edit, Chart, View,
+  Song, Note, Audio, Test, Window, Help and Snap / Zoom / Speed controls; 120 px purple band (see-through)
+  with song info, big character icons above their lanes, lane name labels under them (click = select that
+  side's notes), and time / Step / Beat / Measure / BPM / Time Signature right-aligned; grey checkerboard
+  without cell borders, light beat lines, light lane-group lines, dimmer event column, darker area above the
+  playhead, white playhead, grey fade left of the grid, dark grey FNF artwork; note minimap on the right edge;
+  tabbed drawer (Song / Chart / Events) closed by default; note card only while notes are selected.
+- **Grid zoom** (whole workspace: squares, beat / measure lines, notes, sustains, events, selection, playhead,
+  ticks, lane labels, waveforms scale together; menus / band / panels do not): 100 % = 40 px squares (Codename
+  scale; was 48 px), 50 %–200 %; Z / X, Ctrl+wheel, Ctrl+= / Ctrl+- / Ctrl+0, toolbar - / +, View > Zoom in /
+  out / reset; saved in golden-settings.json as `chartGridZoom` (the older time-only `chartZoom` is ignored).
+- **Bottom playbar removed** (user request): the grid reaches the bottom of the window. Play / pause = toolbar
+  button + Space; start / end / sections / difficulty = Chart menu + Home / End / A / D; time, step, beat,
+  measure, BPM, time signature = band; snap = toolbar; seeking = minimap, playhead handle, wheel, keys.
+- **No chart auto-save** (user request): no timer backups, none before playtests or on exit; the chart stays
+  "unsaved" until File > Save, so the leave dialog still asks. (Upstream wrote backup .fnfc files to `backups/`
+  and marked the chart saved.) Existing backups are left alone; the "backup available" prompt can still show
+  once for a backup made by an older build.
+- **Psych-style charting keys** (Help > Charting Controls): W/S / wheel scroll, A/D previous / next section,
+  Left/Right snap, Up/Down move by one snap, Shift 4x, Ctrl+click select, Z/X zoom, **Esc tests the chart from
+  the strumline** (was: leave to the Editors hub — now File > Exit / Ctrl+Q; Esc still leaves from the welcome
+  dialog), Enter plays from the start, Q/E sustain, Space play / pause.
+  **The Linux `chart-esc` e2e test expects the old Esc behaviour and needs updating (GE-035).**
+- Not like Codename yet: the strumline sits at the top of the grid area, not in the middle of the screen, so the
+  darker "already played" area only shows when the playhead is dragged down.
 - Small: two kit labels wrap to two lines ("Scroll speed", "Sustain (ms)"); Chart / Song / Note menus are
   270 px wide, upstream menus stay 160 px.
 - Seen once, not reproduced or explained: after toggling fullscreen (F11) and back, the selected note's card
