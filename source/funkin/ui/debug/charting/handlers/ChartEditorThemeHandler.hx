@@ -22,32 +22,36 @@ class ChartEditorThemeHandler
   // ================================
   static final BACKGROUND_COLOR_LIGHT:FlxColor = 0xFF673AB7;
   static final BACKGROUND_COLOR_DARK:FlxColor = 0xFF361E60;
-  static final BACKGROUND_COLOR_GOLDEN:FlxColor = 0xFF4A3A66; // Golden Engine theme
+  static final BACKGROUND_COLOR_GOLDEN:FlxColor = 0xFF2A2A2A; // Golden Engine theme: dark grey artwork (Codename look)
   // Color 1 of the grid pattern. Alternates with Color 2.
   public static final GRID_COLOR_1_LIGHT:FlxColor = 0xFFE7E6E6;
   public static final GRID_COLOR_1_DARK:FlxColor = 0xFF181919;
-  public static final GRID_COLOR_1_GOLDEN:FlxColor = 0xFF2C2836; // Golden Engine theme
+  public static final GRID_COLOR_1_GOLDEN:FlxColor = 0xFF282828; // Golden Engine theme (grey checkerboard)
   // Color 2 of the grid pattern. Alternates with Color 1.
   public static final GRID_COLOR_2_LIGHT:FlxColor = 0xFFF8F8F8;
   public static final GRID_COLOR_2_DARK:FlxColor = 0xFF202020;
-  public static final GRID_COLOR_2_GOLDEN:FlxColor = 0xFF3B3647; // Golden Engine theme
+  public static final GRID_COLOR_2_GOLDEN:FlxColor = 0xFF474747; // Golden Engine theme (grey checkerboard)
   // Color 3 of the grid pattern. Borders the other colors.
   public static final GRID_COLOR_3_LIGHT:FlxColor = 0xFFD9D5D5;
   public static final GRID_COLOR_3_DARK:FlxColor = 0xFF262A2A;
   public static final GRID_COLOR_3_GOLDEN:FlxColor = 0xFF1A1622; // Golden Engine theme
+  // Golden Engine theme (Codename look): beat lines and the dimmer event column.
+  public static final GOLDEN_BEAT_LINE_COLOR:FlxColor = 0xFF9A9A9A;
+  public static final GOLDEN_EVENT_COLOR_1:FlxColor = 0xFF202020;
+  public static final GOLDEN_EVENT_COLOR_2:FlxColor = 0xFF303030;
   // Vertical divider between characters.
   public static final GRID_STRUMLINE_DIVIDER_COLOR_LIGHT:FlxColor = 0xFF111111;
   public static final GRID_STRUMLINE_DIVIDER_COLOR_DARK:FlxColor = 0xFFC4C4C4;
-  public static final GRID_STRUMLINE_DIVIDER_COLOR_GOLDEN:FlxColor = 0xFFF5C542; // Golden Engine theme
+  public static final GRID_STRUMLINE_DIVIDER_COLOR_GOLDEN:FlxColor = 0xFFC8C8C8; // Golden Engine theme (light grey lane-group lines)
   static final GRID_STRUMLINE_DIVIDER_WIDTH:Float = ChartEditorState.GRID_SELECTION_BORDER_WIDTH;
   // Horizontal divider between measures.
   public static final GRID_MEASURE_DIVIDER_COLOR_LIGHT:FlxColor = 0xFF111111;
   public static final GRID_MEASURE_DIVIDER_COLOR_DARK:FlxColor = 0xFFC4C4C4;
-  public static final GRID_MEASURE_DIVIDER_COLOR_GOLDEN:FlxColor = 0xFFD9D0EA; // Golden Engine theme
+  public static final GRID_MEASURE_DIVIDER_COLOR_GOLDEN:FlxColor = 0xFFE8E8E8; // Golden Engine theme
   static final GRID_MEASURE_DIVIDER_WIDTH:Float = ChartEditorState.GRID_SELECTION_BORDER_WIDTH;
   public static final MEASTURE_TICKS_BACKING_COLOR_LIGHT:FlxColor = 0xFFC1C1C1;
   public static final MEASTURE_TICKS_BACKING_COLOR_DARK:FlxColor = 0xFF484848;
-  public static final MEASTURE_TICKS_BACKING_COLOR_GOLDEN:FlxColor = 0xFF1E1729; // Golden Engine theme
+  public static final MEASTURE_TICKS_BACKING_COLOR_GOLDEN:FlxColor = 0x40000000; // Golden Engine theme
   // Border on the square highlighting selected notes.
   static final SELECTION_SQUARE_BORDER_COLOR_LIGHT:FlxColor = 0xFF339933;
   static final SELECTION_SQUARE_BORDER_COLOR_DARK:FlxColor = 0xFF339933;
@@ -161,8 +165,31 @@ class ChartEditorThemeHandler
     // 2 * (Strumline Size) + 1 grid squares wide, by (4 * quarter notes per measure) grid squares tall.
     // This gets reused to fill the screen.
     var gridWidth:Int = Std.int(ChartEditorState.GRID_SIZE * TOTAL_COLUMN_COUNT);
-    var gridHeight:Int = Std.int(ChartEditorState.GRID_SIZE * Conductor.instance.stepsPerMeasure);
-    state.gridBitmap = FlxGridOverlay.createGrid(ChartEditorState.GRID_SIZE, ChartEditorState.GRID_SIZE, gridWidth, gridHeight, true, gridColor1, gridColor2);
+    var gridHeight:Int = Std.int(ChartEditorState.STEP_HEIGHT * Conductor.instance.stepsPerMeasure);
+    state.gridBitmap = FlxGridOverlay.createGrid(ChartEditorState.GRID_SIZE, ChartEditorState.STEP_HEIGHT, gridWidth, gridHeight, true, gridColor1, gridColor2);
+
+    if (state.currentTheme == Golden)
+    {
+      // Golden Engine (Codename-style): a plain grey checkerboard without cell borders, a thin light line on every
+      // beat, light lines between the lane groups and a dimmer event column. The area above the playhead is
+      // darkened at runtime (GoldenChartEditorHandler), the measure lines come from the measure ticks.
+      var g = ChartEditorState.GRID_SIZE, h = ChartEditorState.STEP_HEIGHT;
+      var rows = Conductor.instance.stepsPerMeasure;
+      var ev = TOTAL_COLUMN_COUNT - 1;
+      for (r in 0...rows)
+        state.gridBitmap.fillRect(new Rectangle(ev * g, r * h, g, h), ((r + ev) % 2 == 0) ? GOLDEN_EVENT_COLOR_1 : GOLDEN_EVENT_COLOR_2);
+      var beat = Constants.STEPS_PER_BEAT;
+      var r = beat;
+      while (r < rows)
+      {
+        state.gridBitmap.fillRect(new Rectangle(0, r * h - 1, gridWidth, 2), GOLDEN_BEAT_LINE_COLOR);
+        r += beat;
+      }
+      for (c in [0, ChartEditorState.STRUMLINE_SIZE, ChartEditorState.STRUMLINE_SIZE * 2, TOTAL_COLUMN_COUNT])
+        state.gridBitmap.fillRect(new Rectangle(Math.max(0, Math.min(gridWidth - 2, c * g - 1)), 0, 2, gridHeight), dividerColor);
+      if (state.gridTiledSprite != null) state.gridTiledSprite.loadGraphic(state.gridBitmap);
+      return;
+    }
 
     // Selection borders
     var selectionBorderColor:FlxColor = switch (state.currentTheme)
@@ -185,7 +212,7 @@ class ChartEditorThemeHandler
     // Selection borders horizontally along the middle.
     for (i in 1...(Conductor.instance.stepsPerMeasure))
     {
-      state.gridBitmap.fillRect(new Rectangle(0, (ChartEditorState.GRID_SIZE * i) - (ChartEditorState.GRID_SELECTION_BORDER_WIDTH / 2),
+      state.gridBitmap.fillRect(new Rectangle(0, (ChartEditorState.STEP_HEIGHT * i) - (ChartEditorState.GRID_SELECTION_BORDER_WIDTH / 2),
         state.gridBitmap.width, ChartEditorState.GRID_SELECTION_BORDER_WIDTH),
         selectionBorderColor);
     }
@@ -372,18 +399,18 @@ class ChartEditorThemeHandler
     state.measureTicks?.updateTheme();
   }
 
-  public static function buildPlayheadBlock():FlxSprite
+  public static function buildPlayheadBlock(golden:Bool = false):FlxSprite
   {
     var playheadBlock:FlxSprite = new FlxSprite();
 
     var playheadBlockBitmap:BitmapData = new BitmapData(ChartEditorState.PLAYHEAD_SCROLL_AREA_WIDTH, ChartEditorState.PLAYHEAD_HEIGHT * 2, true);
 
     playheadBlockBitmap.fillRect(new Rectangle(0, 0, ChartEditorState.PLAYHEAD_SCROLL_AREA_WIDTH, ChartEditorState.PLAYHEAD_HEIGHT * 2),
-      PLAYHEAD_BLOCK_BORDER_COLOR);
+      golden ? 0xFF9A9A9A : PLAYHEAD_BLOCK_BORDER_COLOR);
     playheadBlockBitmap.fillRect(new Rectangle(PLAYHEAD_BLOCK_BORDER_WIDTH, PLAYHEAD_BLOCK_BORDER_WIDTH,
       ChartEditorState.PLAYHEAD_SCROLL_AREA_WIDTH - (2 * PLAYHEAD_BLOCK_BORDER_WIDTH),
       ChartEditorState.PLAYHEAD_HEIGHT * 2 - (2 * PLAYHEAD_BLOCK_BORDER_WIDTH)),
-      PLAYHEAD_BLOCK_FILL_COLOR);
+      golden ? 0xFFF0F0F0 : PLAYHEAD_BLOCK_FILL_COLOR); // Golden: white handle (Codename look)
 
     return playheadBlock.loadGraphic(playheadBlockBitmap);
   }

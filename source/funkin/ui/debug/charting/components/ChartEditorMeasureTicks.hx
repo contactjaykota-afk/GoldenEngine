@@ -24,7 +24,7 @@ class ChartEditorMeasureTicks extends FlxTypedSpriteGroup<FlxSprite>
   /**
    * The measure ticks underneath the numbers.
    */
-  var measureTicksSprite:FlxTiledSprite = new FlxTiledSprite(ChartEditorState.GRID_SIZE, ChartEditorState.GRID_SIZE * 16);
+  var measureTicksSprite:FlxTiledSprite = new FlxTiledSprite(ChartEditorState.GRID_SIZE, ChartEditorState.STEP_HEIGHT * 16);
 
   /**
    * The numbers that display the current measure number.
@@ -114,7 +114,7 @@ class ChartEditorMeasureTicks extends FlxTypedSpriteGroup<FlxSprite>
     var stepsPerMeasure:Int = Constants.STEPS_PER_BEAT * 4;
 
     // Start the bitmap with the basic gray color.
-    var measureTickBitmap = new BitmapData(ChartEditorState.GRID_SIZE, ChartEditorState.GRID_SIZE * 16, true, backingColor);
+    var measureTickBitmap = new BitmapData(ChartEditorState.GRID_SIZE, ChartEditorState.STEP_HEIGHT * 16, true, backingColor);
 
     // Draw the measure ticks at the top and bottom.
     measureTickBitmap.fillRect(new Rectangle(0, 0, ChartEditorState.GRID_SIZE, ChartEditorThemeHandler.MEASURE_TICKS_MEASURE_WIDTH / 2), dividerColor);
@@ -127,14 +127,14 @@ class ChartEditorMeasureTicks extends FlxTypedSpriteGroup<FlxSprite>
     {
       if ((i % Constants.STEPS_PER_BEAT) == 0) // If we're on a beat, draw a beat tick and divider.
       {
-        var beatTickY:Float = ChartEditorState.GRID_SIZE * i - (ChartEditorThemeHandler.MEASURE_TICKS_BEAT_WIDTH / 2);
+        var beatTickY:Float = ChartEditorState.STEP_HEIGHT * i - (ChartEditorThemeHandler.MEASURE_TICKS_BEAT_WIDTH / 2);
         var beatTickLength:Float = ChartEditorState.GRID_SIZE * 2 / 3;
         measureTickBitmap.fillRect(new Rectangle(0, beatTickY, beatTickLength, ChartEditorThemeHandler.MEASURE_TICKS_BEAT_WIDTH), dividerColor);
       }
       else
       {
         // Draw a step tick.
-        var stepTickY:Float = ChartEditorState.GRID_SIZE * i - (ChartEditorThemeHandler.MEASURE_TICKS_STEP_WIDTH / 2);
+        var stepTickY:Float = ChartEditorState.STEP_HEIGHT * i - (ChartEditorThemeHandler.MEASURE_TICKS_STEP_WIDTH / 2);
         var stepTickLength:Float = ChartEditorState.GRID_SIZE * 1 / 3;
         measureTickBitmap.fillRect(new Rectangle(0, stepTickY, stepTickLength, ChartEditorThemeHandler.MEASURE_TICKS_STEP_WIDTH), dividerColor);
       }
@@ -193,7 +193,7 @@ class ChartEditorMeasureTicks extends FlxTypedSpriteGroup<FlxSprite>
       var measureTimeInMs:Float = Conductor.instance.getMeasureTimeInMs(targetMeasure);
 
       var measureTimeInSteps:Float = Conductor.instance.getTimeInSteps(measureTimeInMs);
-      var measureTimeInPixels:Float = measureTimeInSteps * ChartEditorState.GRID_SIZE;
+      var measureTimeInPixels:Float = measureTimeInSteps * ChartEditorState.STEP_HEIGHT;
 
       // If we've gone past the end of the song, we're done.
       if (measureTimeInPixels > chartEditorState.songLengthInPixels) break;

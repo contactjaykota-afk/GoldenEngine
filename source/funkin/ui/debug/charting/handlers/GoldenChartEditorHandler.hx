@@ -44,7 +44,7 @@ class GoldenChartEditorHandler
   static var tabButtons:Array<EButton> = [];
   static var collapseButton:Null<EButton> = null;
   static var expandButton:Null<EButton> = null;
-  static var drawerOpen:Bool = true;
+  static var drawerOpen:Bool = false; // Codename look: the grid gets the room; the menus and the ">" tab open the panel
   static var currentTab:String = 'Song';
 
   static var posText:Null<flixel.text.FlxText> = null;
@@ -54,9 +54,15 @@ class GoldenChartEditorHandler
   static var songTitleText:Null<flixel.text.FlxText> = null;
   static var songSubText:Null<flixel.text.FlxText> = null;
   static var snapLabelUI:Null<haxe.ui.components.Label> = null;
+  static var playButtonUI:Null<haxe.ui.components.Button> = null;
   static var speedSlider:Null<haxe.ui.components.HorizontalSlider> = null;
   static var speedLabelUI:Null<haxe.ui.components.Label> = null;
 
+  /** Esc pressed in the editor (not in a dialog / text field): the chart test starts when it is released. */
+  public static var escArmed:Bool = false;
+
+  static var pastShade:Null<FlxSprite> = null;
+  static var sideFade:Null<FlxSprite> = null;
   static var lastSelKey:String = '-';
   static var refreshClock:Float = 0;
   static var chartState:Null<ChartEditorState> = null;
@@ -80,7 +86,7 @@ class GoldenChartEditorHandler
     if (my < PANEL_TOP || my >= PANEL_TOP + panelHeight()) return false;
     if (drawerOpen && drawer != null && drawer.exists && mx < DRAWER_W + 4) return true;
     if (!drawerOpen && mx < 26 && my < PANEL_TOP + 90) return true;
-    if (noteCard != null && noteCard.exists && mx >= FlxG.width - CARD_W - 4 && my < PANEL_TOP + noteCard.ph + 4) return true;
+    if (noteCard != null && noteCard.exists && mx >= noteCard.x - 4 && mx < noteCard.x + CARD_W && my < PANEL_TOP + noteCard.ph + 4) return true;
     return false;
   }
 
@@ -109,11 +115,12 @@ class GoldenChartEditorHandler
     addUI(state, expandButton);
     drawer = new Inspector(4, PANEL_TOP + TAB_H + 2, DRAWER_W - 4, panelHeight() - TAB_H - 2);
     addUI(state, drawer);
-    noteCard = new Inspector(FlxG.width - CARD_W, PANEL_TOP, CARD_W - 4, 230);
+    noteCard = new Inspector(FlxG.width - CARD_W - 62, PANEL_TOP, CARD_W - 4, 230);
     addUI(state, noteCard);
     EditorUI.useTheme('psych');
+    var startOpen = drawerOpen; // showTab opens the drawer; keep it closed by default (Codename look)
     showTab(state, currentTab);
-    setDrawer(state, drawerOpen);
+    setDrawer(state, startOpen);
     buildNoteCard(state);
     trace('[GOLDEN] Chart Editor: Golden layout (purple toolbar + icon band, grid ${ChartEditorState.GRID_SIZE} px, tabbed drawer, note card)');
   }
@@ -162,18 +169,38 @@ class GoldenChartEditorHandler
     var top = ChartEditorState.MENU_BAR_HEIGHT;
     var h = ChartEditorState.GOLDEN_ICON_BAND;
     var band = new FlxSprite(0, top);
-    band.pixels = flixel.util.FlxGradient.createGradientBitmapData(FlxG.width, h, [0xFF3B2163, 0xFF1E1430], 1, 90);
+    // Codename look: purple at the top fading to a dark purple, slightly see-through so the grid shows under it.
+    band.pixels = flixel.util.FlxGradient.createGradientBitmapData(FlxG.width, h, [0xF0412A62, 0xF0261A38, 0xF01A1226], 1, 90);
     band.scrollFactor.set();
     band.zIndex = 28; // over the grid / notes scrolling up, under the icons (30) and the playhead
     state.add(band);
-    var edge = new FlxSprite(0, top + h - 1).makeGraphic(FlxG.width, 1, 0x80F5C542);
+    var edge = new FlxSprite(0, top + h - 1).makeGraphic(FlxG.width, 1, 0x70FFFFFF);
     edge.scrollFactor.set();
     edge.zIndex = 28;
     state.add(edge);
 
+    // Codename look: a soft grey fade into the grid from the left (behind the measure numbers).
+    sideFade = new FlxSprite();
+    sideFade.pixels = flixel.util.FlxGradient.createGradientBitmapData(96, 8, [0x00303030, 0xC0353535], 1, 0);
+    sideFade.origin.set(0, 0);
+    sideFade.zIndex = 9; // under the grid (10)
+    state.add(sideFade);
+
+    // Lane labels (the upstream "select all notes on this side" buttons) sit under the icons, like Codename's.
+    for (b in [state.buttonSelectOpponent, state.buttonSelectPlayer, state.buttonSelectEvent])
+      if (b != null) b.styleNames = 'goldenLaneLabel';
+    if (state.buttonSelectDummy != null) state.buttonSelectDummy.hidden = true; // empty filler beside the lanes
+
+    // Codename look: the part of the grid above the playhead (already played) is darker.
+    pastShade = new FlxSprite().makeGraphic(1, 1, 0xFF000000);
+    pastShade.origin.set(0, 0);
+    pastShade.alpha = 0.45;
+    pastShade.zIndex = 11; // over the grid (10), under measure ticks (20) and notes (24+)
+    state.add(pastShade);
+
     songTitleText = EditorUI.text(12, top + 6, 400, '', 20, 0xFFFFFFFF);
     songSubText = EditorUI.text(12, top + 31, 400, '', 14, 0xFFF5C542);
-    posText = EditorUI.text(FlxG.width - 432, top + 8, 420, '', 14, 0xFFF4F0FA);
+    posText = EditorUI.text(FlxG.width - 432, top + 6, 420, '', 14, 0xFFF4F0FA);
     posText.alignment = RIGHT;
     for (t in [songTitleText, songSubText, posText])
     {
@@ -189,6 +216,149 @@ class GoldenChartEditorHandler
     var n = ChartEditorState.SNAP_QUANTS.length;
     state.noteSnapQuantIndex = (state.noteSnapQuantIndex + d + n) % n;
     trace('[GOLDEN] Chart Editor: snap -> 1/${state.noteSnapQuant}');
+  }
+
+  // ---------------------------------------------------------------- grid zoom
+
+  /** Zoom levels (step height = GRID_SIZE * level). Notes and lane widths keep their size; time is stretched. */
+  public static final ZOOM_LEVELS:Array<Float> = [0.5, 0.625, 0.75, 0.875, 1.0, 1.25, 1.5, 1.75, 2.0];
+
+  static var zoomLabelUI:Null<haxe.ui.components.Label> = null;
+
+  /** Grid square size (px) for a zoom level; 100 % = ChartEditorState.BASE_GRID_SIZE (40 px, the Codename scale). */
+  public static function zoomStepHeight(level:Float):Int
+  {
+    var lo = ZOOM_LEVELS[0], hi = ZOOM_LEVELS[ZOOM_LEVELS.length - 1];
+    return Std.int(Math.round(ChartEditorState.BASE_GRID_SIZE * Math.max(lo, Math.min(hi, level))));
+  }
+
+  static function zoomIndex():Int
+  {
+    var best = 0;
+    for (i in 0...ZOOM_LEVELS.length)
+      if (Math.abs(ZOOM_LEVELS[i] - golden.GoldenSettings.chartZoom) < Math.abs(ZOOM_LEVELS[best] - golden.GoldenSettings.chartZoom)) best = i;
+    return best;
+  }
+
+  static function zoomText():String
+    return '${Math.round(ChartEditorState.GRID_SIZE / ChartEditorState.BASE_GRID_SIZE * 100)}%';
+
+  /** Z / X, Ctrl+wheel, Ctrl+= / Ctrl+-, View > Zoom, toolbar - / +. */
+  public static function zoomBy(state:ChartEditorState, dir:Int):Void
+  {
+    var i = Std.int(Math.max(0, Math.min(ZOOM_LEVELS.length - 1, zoomIndex() + dir)));
+    setZoom(state, ZOOM_LEVELS[i]);
+  }
+
+  /**
+   * Zoom the chart workspace: the grid squares, beat / measure lines, notes, sustains, events, selection,
+   * playhead, measure ticks, lane labels and waveforms all scale together (GRID_SIZE = STEP_HEIGHT = 40 px
+   * x level). The menubar, band, panels and text keep their size. The song position at the top of the grid
+   * and at the playhead stays the same.
+   */
+  @:access(funkin.ui.debug.charting.components.ChartEditorMeasureTicks)
+  @:access(funkin.ui.debug.charting.components.ChartEditorEventSprite)
+  public static function setZoom(state:ChartEditorState, level:Float):Void
+  {
+    var size = zoomStepHeight(level);
+    golden.GoldenSettings.chartZoom = size / ChartEditorState.BASE_GRID_SIZE;
+    if (size == ChartEditorState.GRID_SIZE && size == ChartEditorState.STEP_HEIGHT) return;
+    var oldSize = ChartEditorState.STEP_HEIGHT;
+    var scrollSteps = state.scrollPositionInSteps;
+    var playheadSteps = state.playheadPositionInSteps;
+    // The scroll ease target is in pixels too: rescale it, or the view eases back to the old pixel position.
+    var easeSteps:Null<Float> = state.currentScrollEase == null ? null : state.currentScrollEase / oldSize;
+
+    ChartEditorState.GRID_SIZE = size;
+    ChartEditorState.STEP_HEIGHT = size;
+    ChartEditorThemeHandler.updateTheme(state); // grid bitmap, measure ticks + dividers, selection square bitmaps
+
+    var gx = ChartEditorState.GRID_X_POS;
+    var grid = state.gridTiledSprite;
+    if (grid != null)
+    {
+      grid.width = state.gridBitmap?.width ?? size * ChartEditorThemeHandler.TOTAL_COLUMN_COUNT;
+      grid.x = gx;
+      grid.height = state.songLengthInPixels;
+    }
+    var ticks = state.measureTicks;
+    if (ticks != null)
+    {
+      ticks.measureTicksSprite.width = size;
+      ticks.x = gx - size;
+      ticks.setHeight(state.songLengthInPixels);
+    }
+
+    // Playhead: the line spans the ticks column + all lanes; the handle sits on the ticks column.
+    var ph = state.gridPlayhead;
+    if (ph != null)
+    {
+      ph.x = gx;
+      var members = ph.members;
+      if (members.length > 0 && members[0] != null)
+      {
+        members[0].setGraphicSize(size * ChartEditorThemeHandler.TOTAL_COLUMN_COUNT + size, ChartEditorState.PLAYHEAD_HEIGHT);
+        members[0].updateHitbox();
+        members[0].x = gx - size;
+      }
+      if (members.length > 1 && members[1] != null)
+      {
+        members[1].setGraphicSize(size, members[1].frameHeight);
+        members[1].updateHitbox();
+        members[1].x = gx - size;
+      }
+    }
+
+    // Lane labels (select buttons) follow the lanes.
+    var s4 = size * ChartEditorState.STRUMLINE_SIZE;
+    if (state.buttonSelectOpponent != null)
+    {
+      state.buttonSelectOpponent.x = gx;
+      state.buttonSelectOpponent.width = s4;
+    }
+    if (state.buttonSelectPlayer != null)
+    {
+      state.buttonSelectPlayer.x = gx + s4;
+      state.buttonSelectPlayer.width = s4;
+    }
+    if (state.buttonSelectEvent != null)
+    {
+      state.buttonSelectEvent.x = gx + s4 * 2;
+      state.buttonSelectEvent.width = size;
+    }
+
+    // Notes, sustains and events resize from GRID_SIZE; positions follow on the next display pass.
+    for (n in state.renderedNotes.members)
+      if (n != null && n.exists && n.noteData != null) n.playNoteAnimation();
+    for (h in state.renderedHoldNotes.members)
+      if (h != null && h.exists && h.noteData != null) h.updateHoldNoteGraphic();
+    for (e in state.renderedEvents.members)
+      if (e != null && e.exists && e.eventData != null) e.refresh();
+    if (state.gridGhostNote != null && state.gridGhostNote.noteData != null) state.gridGhostNote.playNoteAnimation();
+    if (state.gridGhostHoldNote != null) state.gridGhostHoldNote.updateHoldNoteGraphic();
+    if (state.gridGhostEvent != null) state.gridGhostEvent.refresh();
+
+    for (w in state.audioWaveforms.members)
+      if (w != null)
+      {
+        w.height = size * 16;
+        w.width = size * 2;
+      }
+    state.waveformsDirty = true;
+
+    // Same steps, new pixels. Reset the playhead first so the scroll setter does not clamp it with stale values.
+    @:bypassAccessor state.playheadPositionInPixels = 0;
+    @:bypassAccessor state.scrollPositionInPixels = -1;
+    state.scrollPositionInPixels = scrollSteps * size;
+    state.playheadPositionInPixels = playheadSteps * size;
+    if (easeSteps != null) state.currentScrollEase = easeSteps * size;
+
+    state.noteDisplayDirty = true;
+    state.notePreviewDirty = true;
+    state.notePreviewViewportBoundsDirty = true;
+    if (zoomLabelUI != null) zoomLabelUI.text = zoomText();
+    golden.GoldenSettings.save();
+    trace('[GOLDEN] Chart Editor: zoom ${zoomText()} (grid $size px)');
   }
 
   static function toolbarLabel(text:String):haxe.ui.components.Label
@@ -211,6 +381,30 @@ class GoldenChartEditorHandler
     return b;
   }
 
+  /**
+   * The user wants a full-window grid: upstream's bottom strip (play / seek buttons, time, beat, step,
+   * difficulty, BPM, snap, remaining time) and the timeline slider above it leave the layout. Their jobs moved:
+   * play / pause = toolbar button + Space; start / end / sections / difficulty = Chart menu + Home / End / A / D;
+   * time / step / beat / measure / BPM / time signature = band; snap = toolbar; seeking = minimap (right edge),
+   * playhead handle, wheel, keys. ChartEditorState.PLAYBAR_HEIGHT is 0, so the grid area reaches the bottom.
+   */
+  static function removeBottomBar(state:ChartEditorState):Void
+  {
+    var bar = state.root?.findComponent('playbar', haxe.ui.core.Component);
+    if (bar != null)
+    {
+      bar.hidden = true; // `hidden` takes it out of the layout (the spacer above now fills the window)
+      bar.includeInLayout = false;
+    }
+    else
+      trace('[GOLDEN] Chart Editor: playbar not found (bottom bar not removed)');
+    if (state.playbarHeadLayout != null)
+    {
+      state.playbarHeadLayout.hidden = true;
+      state.playbarHeadLayout.visible = false;
+    }
+  }
+
   /** Snap and Playback controls on the right of the menubar (in place of upstream's "PROTOTYPE" note). */
   static function buildToolbarControls(state:ChartEditorState):Void
   {
@@ -225,6 +419,11 @@ class GoldenChartEditorHandler
     box.verticalAlign = 'center';
     box.paddingLeft = 16;
 
+    playButtonUI = toolbarButton('>', 'Play / pause (Space)', () -> state.toggleAudioPlayback());
+    box.addComponent(playButtonUI);
+    var gapPlay = toolbarLabel('');
+    gapPlay.width = 10;
+    box.addComponent(gapPlay);
     box.addComponent(toolbarLabel('Snap'));
     box.addComponent(toolbarButton('<', 'Coarser snap', () -> quantStep(state, -1)));
     snapLabelUI = toolbarLabel('1/16');
@@ -234,6 +433,18 @@ class GoldenChartEditorHandler
     box.addComponent(snapLabelUI);
     box.addComponent(toolbarButton('>', 'Finer snap', () -> quantStep(state, 1)));
 
+    var gap0 = toolbarLabel('');
+    gap0.width = 12;
+    box.addComponent(gap0);
+    box.addComponent(toolbarLabel('Zoom'));
+    box.addComponent(toolbarButton('-', 'Zoom out (Z, Ctrl+wheel down, Ctrl+-)', () -> zoomBy(state, -1)));
+    zoomLabelUI = toolbarLabel(zoomText());
+    zoomLabelUI.styleNames = 'goldenSnapCurrent';
+    zoomLabelUI.width = 44;
+    zoomLabelUI.textAlign = 'center';
+    box.addComponent(zoomLabelUI);
+    box.addComponent(toolbarButton('+', 'Zoom in (X, Ctrl+wheel up, Ctrl+=)', () -> zoomBy(state, 1)));
+
     var gap = toolbarLabel('');
     gap.width = 12;
     box.addComponent(gap);
@@ -242,7 +453,7 @@ class GoldenChartEditorHandler
     slider.id = 'goldenPlaybackSpeed';
     slider.min = 0;
     slider.max = 100;
-    slider.width = 96;
+    slider.width = 80;
     slider.verticalAlign = 'center';
     slider.allowFocus = false;
     slider.tooltip = 'Playback speed (same as Audio > Playback Speed)';
@@ -307,8 +518,13 @@ class GoldenChartEditorHandler
       item(m, 'Finer snap', null, () -> quantStep(state, 1));
       item(m, 'Coarser snap', null, () -> quantStep(state, -1));
       item(m, 'Select all notes', 'Ctrl+A', () -> state.performCommand(new funkin.ui.debug.charting.commands.SelectAllItemsCommand(true, false)));
-      item(m, 'Previous section', null, () -> state.playbarButtonPressed = 'playbarBack');
-      item(m, 'Next section', null, () -> state.playbarButtonPressed = 'playbarForward');
+      item(m, 'Play / pause', 'Space', () -> state.toggleAudioPlayback(), 'menubarItemGoldenPlay');
+      item(m, 'Go to start', 'Home', () -> state.playbarButtonPressed = 'playbarStart');
+      item(m, 'Go to end', 'End', () -> state.playbarButtonPressed = 'playbarEnd');
+      item(m, 'Previous section', 'A', () -> state.playbarButtonPressed = 'playbarBack');
+      item(m, 'Next section', 'D', () -> state.playbarButtonPressed = 'playbarForward');
+      item(m, 'Next difficulty', null, () -> state.incrementDifficulty(1));
+      item(m, 'Previous difficulty', null, () -> state.incrementDifficulty(-1));
       m.addComponent(new MenuSeparator());
       item(m, 'Chart panel', null, () -> showTab(state, 'Chart'));
       item(m, 'Events panel', null, () -> showTab(state, 'Events'));
@@ -337,6 +553,82 @@ class GoldenChartEditorHandler
       item(m, 'Note type to place...', null, () -> showTab(state, 'Chart'));
       item(m, 'Note data window...', null, () -> state.setToolboxState(ChartEditorState.CHART_EDITOR_TOOLBOX_NOTE_DATA_LAYOUT, true));
     });
+    // View > Zoom in / out / reset (grid zoom).
+    // (the menu item's direct parent is a container inside the Menu, so walk up; else find the "View" menu by text)
+    var viewMenu:Null<haxe.ui.core.Component> = state.menubarItemViewWaveforms?.parentComponent;
+    while (viewMenu != null && !Std.isOfType(viewMenu, Menu))
+      viewMenu = viewMenu.parentComponent;
+    if (viewMenu == null)
+      for (c in state.menubar.findComponents(null, Menu))
+        if (c.text == 'View') viewMenu = c;
+    if (viewMenu != null)
+    {
+      var m:Menu = cast viewMenu;
+      m.addComponent(new MenuSeparator());
+      item(m, 'Zoom in', 'X', () -> zoomBy(state, 1), 'menubarItemGoldenZoomIn');
+      item(m, 'Zoom out', 'Z', () -> zoomBy(state, -1), 'menubarItemGoldenZoomOut');
+      item(m, 'Reset zoom (100%)', 'Ctrl+0', () -> setZoom(state, 1.0), 'menubarItemGoldenZoomReset');
+      if ((m.width ?? 0) < 260) m.width = 260;
+    }
+    else
+      trace('[GOLDEN] Chart Editor: View menu not found; zoom only via toolbar / Ctrl+wheel.');
+
+    // Help > Charting Controls (the Psych-style key list).
+    for (c in state.menubar.findComponents(null, Menu))
+      if (c.text == 'Help')
+      {
+        var help:Menu = cast c;
+        help.addComponentAt(new MenuSeparator(), 0);
+        var it = new MenuItem();
+        it.id = 'menubarItemGoldenControls';
+        it.text = 'Charting Controls';
+        it.onClick = _ -> showControls(state);
+        help.addComponentAt(it, 0);
+        break;
+      }
+  }
+
+  public static final CONTROLS:Array<Array<String>> = [
+    ['W/S or Mouse Wheel', 'Scroll through the song with the conductor strumline'],
+    ['A/D', 'Previous / next section'],
+    ['Left/Right', 'Change beat snap'],
+    ['Up/Down', 'Move the strumline by one snap'],
+    ['Shift', 'Scroll 4x faster'],
+    ['Ctrl + Left click', 'Select a note'],
+    ['Z/X', 'Zoom out / in (also Ctrl+wheel)'],
+    ['Escape', 'Test your chart (from the strumline)'],
+    ['Enter', 'Play your chart (from the start)'],
+    ['Q/E', 'Shorter / longer sustain'],
+    ['Space', 'Stop or resume the song'],
+    ['Ctrl+Q', 'Exit the Chart Editor']
+  ];
+
+  static function showControls(state:ChartEditorState):Void
+  {
+    var d = new haxe.ui.containers.dialogs.Dialog();
+    d.title = 'Charting Controls';
+    d.width = 520;
+    d.destroyOnClose = true;
+    d.closable = true;
+    var box = new haxe.ui.containers.VBox();
+    box.percentWidth = 100;
+    for (row in CONTROLS)
+    {
+      var h = new haxe.ui.containers.HBox();
+      var k = new haxe.ui.components.Label();
+      k.text = row[0];
+      k.width = 170;
+      k.styleNames = 'goldenControlKey';
+      var v = new haxe.ui.components.Label();
+      v.text = row[1];
+      h.addComponent(k);
+      h.addComponent(v);
+      box.addComponent(h);
+    }
+    d.addComponent(box);
+    state.isHaxeUIDialogOpen = true;
+    d.onDialogClosed = _ -> state.isHaxeUIDialogOpen = false;
+    d.showDialog(true);
   }
 
   static function sustainBy(state:ChartEditorState, dir:Int):Void
@@ -524,6 +816,25 @@ class GoldenChartEditorHandler
     return '${Std.int(s / 60)}:${StringTools.lpad(Std.string(s % 60), '0', 2)}.${StringTools.lpad(Std.string(Std.int(ms % 1000)), '0', 3)}';
   }
 
+  static function updatePastShade(state:ChartEditorState):Void
+  {
+    var s = pastShade, grid = state.gridTiledSprite;
+    if (s == null || grid == null) return;
+    if (sideFade != null)
+    {
+      var left = (state.measureTicks?.x ?? grid.x) - sideFade.frameWidth;
+      sideFade.visible = state.currentTheme == Golden;
+      sideFade.setPosition(left, ChartEditorState.GRID_INITIAL_Y_POS);
+      sideFade.scale.set(1, (FlxG.height - ChartEditorState.GRID_INITIAL_Y_POS) / sideFade.frameHeight);
+    }
+    var top = Math.max(grid.y, 0);
+    var bottom = Math.min(state.gridPlayhead.y, grid.y + grid.height);
+    s.visible = state.currentTheme == Golden && bottom > top;
+    if (!s.visible) return;
+    s.setPosition(grid.x, top);
+    s.scale.set(ChartEditorState.GRID_SIZE * ChartEditorThemeHandler.TOTAL_COLUMN_COUNT, bottom - top);
+  }
+
   /** Called every frame from handleKeybinds. */
   static function updateInfo(state:ChartEditorState):Void
   {
@@ -543,12 +854,14 @@ class GoldenChartEditorHandler
     var measure = Math.floor(beats / c.timeSignatureNumerator) + 1;
     var total = Math.max(1, Math.ceil(state.songLengthInMs / c.measureLengthMs));
     if (posText != null) posText.text = '${fmtMs(ms)} / ${fmtMs(state.songLengthInMs)}\n'
-      + 'Step ${Math.floor(steps)}  Beat ${Math.floor(beats) % c.timeSignatureNumerator + 1}  Measure $measure/$total  ${Math.round(c.bpm * 100) / 100} BPM  ${c.timeSignatureNumerator}/${c.timeSignatureDenominator}';
+      + 'Step: ${Math.floor(steps)}\nBeat: ${Math.floor(beats) % c.timeSignatureNumerator + 1}\nMeasure: $measure / $total\n'
+      + 'BPM: ${Math.round(c.bpm * 100) / 100}\nTime Signature: ${c.timeSignatureNumerator}/${c.timeSignatureDenominator}';
     if (songTitleText != null) songTitleText.text = state.currentSongName;
     if (songSubText != null) songSubText.text = state.selectedDifficulty.toUpperCase()
       + (state.selectedVariation == Constants.DEFAULT_VARIATION ? '' : '  (${state.selectedVariation})')
       + ((state.currentSongArtist ?? '') != '' ? '  -  ${state.currentSongArtist}' : '');
     if (snapLabelUI != null) snapLabelUI.text = '1/${state.noteSnapQuant}';
+    if (playButtonUI != null) playButtonUI.text = (state.audioInstTrack?.isPlaying ?? false) ? '||' : '>';
     var spd = state.menubarItemPlaybackSpeed;
     if (speedSlider != null && spd != null)
     {
@@ -556,6 +869,7 @@ class GoldenChartEditorHandler
       var pitch = Math.max(0.05, Math.min(2.0, Math.round(spd.pos * 2.0 / 100 / 0.05) * 0.05));
       if (speedLabelUI != null) speedLabelUI.text = '${Math.round(pitch * 100) / 100}x';
     }
+    updatePastShade(state);
     if (sectionText != null) sectionText.text = 'Section (measure) $measure of $total';
     if (eventsText != null) eventsText.text = eventsLabel(state);
     if (bpmText != null) bpmText.text = bpmLabel();
@@ -595,6 +909,7 @@ class GoldenChartEditorHandler
     }
     setupMenus(state);
     buildToolbarControls(state);
+    removeBottomBar(state);
     setupThemeMenu(state);
   }
 
@@ -657,6 +972,19 @@ class GoldenChartEditorHandler
   {
     updateInfo(state);
     handleSustainKeys(state);
+    // Psych-style charting controls: Z / X zoom out / in (plain keys; Ctrl+Z / Ctrl+X stay undo / cut).
+    if (!FlxG.keys.pressed.CONTROL && !FlxG.keys.pressed.SHIFT && !FlxG.keys.pressed.ALT && !state.isHaxeUIDialogOpen
+      && !state.isHaxeUIFocused && !golden.input.GoldenInput.isTyping() && state.currentLiveInputStyle == None)
+    {
+      if (FlxG.keys.justPressed.Z) zoomBy(state, -1);
+      else if (FlxG.keys.justPressed.X) zoomBy(state, 1);
+    }
+    if (FlxG.keys.pressed.CONTROL && !FlxG.keys.pressed.SHIFT && !state.isHaxeUIDialogOpen && !golden.input.GoldenInput.isTyping())
+    {
+      if (FlxG.keys.justPressed.PLUS || FlxG.keys.justPressed.NUMPADPLUS) zoomBy(state, 1);
+      else if (FlxG.keys.justPressed.MINUS || FlxG.keys.justPressed.NUMPADMINUS) zoomBy(state, -1);
+      else if (FlxG.keys.justPressed.ZERO || FlxG.keys.justPressed.NUMPADZERO) setZoom(state, 1.0);
+    }
     if (!(FlxG.keys.pressed.CONTROL && FlxG.keys.pressed.SHIFT)) return;
     var gen = FlxG.keys.justPressed.M, regen = FlxG.keys.justPressed.R;
     if (!gen && !regen) return;

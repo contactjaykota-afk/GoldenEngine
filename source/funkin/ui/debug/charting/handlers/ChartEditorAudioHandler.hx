@@ -248,7 +248,7 @@ class ChartEditorAudioHandler
   {
     var waveformSprite:WaveformSprite = new WaveformSprite(waveformData, VERTICAL, FlxColor.WHITE);
     waveformSprite.y = Math.max(state.gridTiledSprite?.y ?? 0.0, ChartEditorState.GRID_INITIAL_Y_POS - ChartEditorState.GRID_TOP_PAD);
-    waveformSprite.height = (ChartEditorState.GRID_SIZE) * 16;
+    waveformSprite.height = (ChartEditorState.STEP_HEIGHT) * 16;
     waveformSprite.width = (ChartEditorState.GRID_SIZE) * 2;
     waveformSprite.time = 0;
     waveformSprite.duration = Conductor.instance.getStepTimeInMs(16) * 0.001;

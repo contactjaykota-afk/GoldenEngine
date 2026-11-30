@@ -83,6 +83,14 @@ class GoldenHaxeUITheme
     .link { color: #c9a9ff; }
     .link:hover { color: #f5c542; }
     .link:down { color: #e0b830; }
+    .goldenLaneLabel, .goldenLaneLabel:hover, .goldenLaneLabel:down {
+      background-color: none;
+      background-opacity: 0;
+      border: none;
+      color: #ffffff;
+      filter: none;
+    }
+    .goldenLaneLabel:hover { color: #f5c542; }
     .goldenSnapCurrent {
       background-color: #f5c542;
       color: #1a1024;

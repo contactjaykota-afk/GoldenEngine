@@ -156,7 +156,16 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   /**
    * The base grid size for the chart editor.
    */
-  public static final GRID_SIZE:Int = 48; // Golden: bigger notes and grid (upstream 40)
+  public static var GRID_SIZE:Int = 40; // Golden: changes with the grid zoom (GoldenChartEditorHandler.setZoom)
+
+  /** Golden: grid square size at 100 % zoom: 40 px like the Codename reference (upstream GRID_SIZE 40; Golden used 48 for a while). */
+  public static final BASE_GRID_SIZE:Int = 40;
+
+  /**
+   * Golden: grid zoom. The height of one step in pixels (time runs downwards). `GRID_SIZE` at 100%;
+   * Equal to `GRID_SIZE` (the zoom scales both); kept separate for the vertical (time) uses.
+   */
+  public static var STEP_HEIGHT:Int = GRID_SIZE;
 
   /**
    * The width of the scroll area.
@@ -181,7 +190,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   /**
    * The height of the playbar in the layout.
    */
-  public static final PLAYBAR_HEIGHT:Int = 48;
+  public static final PLAYBAR_HEIGHT:Int = 0; // Golden: the bottom playbar was removed (full-window grid); upstream 48
 
   /**
    * The height of the note selection buttons above the grid.
@@ -191,16 +200,16 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   /**
    * The amount of padding between the menu bar and the chart grid when fully scrolled up.
    */
-  public static final GRID_TOP_PAD:Int = NOTE_SELECT_BUTTON_HEIGHT + 4 + GOLDEN_ICON_BAND;
+  public static final GRID_TOP_PAD:Int = GOLDEN_ICON_BAND; // Golden: the lane buttons sit inside the icon band (upstream NOTE_SELECT_BUTTON_HEIGHT + 4)
 
   /**
    * Golden Engine: height of the band under the menubar that holds the character icons above their lanes
    * (Codename-style chart editor layout). 0 would restore the upstream layout.
    */
-  public static inline var GOLDEN_ICON_BAND:Int = 56;
+  public static inline var GOLDEN_ICON_BAND:Int = 120; // Codename-style band: icons + lane labels
 
   /** Golden Engine: character icon scale in the icon band (upstream 0.5). */
-  static inline var GOLDEN_ICON_SCALE:Float = 0.36;
+  static inline var GOLDEN_ICON_SCALE:Float = 0.46;
 
   /**
    * The initial vertical position of the chart grid.
@@ -215,7 +224,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   /**
    * The Y position of the note preview area.
    */
-  public static final NOTE_PREVIEW_Y_POS:Int = GRID_INITIAL_Y_POS - NOTE_SELECT_BUTTON_HEIGHT + 4;
+  public static final NOTE_PREVIEW_Y_POS:Int = GRID_INITIAL_Y_POS + 4; // Golden: under the band (upstream - NOTE_SELECT_BUTTON_HEIGHT)
 
   /**
    * The X position of the note grid.
@@ -349,12 +358,12 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   function get_songLengthInPixels():Int
   {
-    return Std.int(songLengthInSteps * GRID_SIZE);
+    return Std.int(songLengthInSteps * STEP_HEIGHT);
   }
 
   function set_songLengthInPixels(value:Int):Int
   {
-    songLengthInSteps = value / GRID_SIZE;
+    songLengthInSteps = value / STEP_HEIGHT;
     return value;
   }
 
@@ -440,12 +449,12 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   function get_scrollPositionInSteps():Float
   {
-    return scrollPositionInPixels / GRID_SIZE;
+    return scrollPositionInPixels / STEP_HEIGHT;
   }
 
   function set_scrollPositionInSteps(value:Float):Float
   {
-    scrollPositionInPixels = value * GRID_SIZE;
+    scrollPositionInPixels = value * STEP_HEIGHT;
     return value;
   }
 
@@ -501,12 +510,12 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   function get_playheadPositionInSteps():Float
   {
-    return playheadPositionInPixels / GRID_SIZE;
+    return playheadPositionInPixels / STEP_HEIGHT;
   }
 
   function set_playheadPositionInSteps(value:Float):Float
   {
-    playheadPositionInPixels = value * GRID_SIZE;
+    playheadPositionInPixels = value * STEP_HEIGHT;
     return value;
   }
 
@@ -1050,8 +1059,8 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
     if (value)
     {
-      // Start the auto-save timer.
-      autoSaveTimer = new FlxTimer().start(Constants.AUTOSAVE_TIMER_DELAY_SEC, (_) -> autoSave());
+      // Golden Engine: no auto-save timer (the user does not want charts auto-saved). Upstream:
+      // autoSaveTimer = new FlxTimer().start(Constants.AUTOSAVE_TIMER_DELAY_SEC, (_) -> autoSave());
     }
     else
     {
@@ -2510,6 +2519,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
     buildBackground();
 
+    STEP_HEIGHT = GRID_SIZE = funkin.ui.debug.charting.handlers.GoldenChartEditorHandler.zoomStepHeight(golden.GoldenSettings.chartZoom); // Golden: saved grid zoom
     this.updateTheme();
 
     buildGrid();
@@ -2846,12 +2856,12 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     var playheadWidth:Int = GRID_SIZE * (STRUMLINE_SIZE * 2 + 1) + PLAYHEAD_SCROLL_AREA_WIDTH;
     var playheadBaseYPos:Float = GRID_INITIAL_Y_POS;
     gridPlayhead.setPosition(GRID_X_POS, playheadBaseYPos);
-    var playheadSprite:FunkinSprite = new FunkinSprite().makeSolidColor(playheadWidth, PLAYHEAD_HEIGHT, PLAYHEAD_COLOR);
+    var playheadSprite:FunkinSprite = new FunkinSprite().makeSolidColor(playheadWidth, PLAYHEAD_HEIGHT, currentTheme == Golden ? 0xF0F0F0F0 : PLAYHEAD_COLOR); // Golden: white playhead line
     playheadSprite.x = -PLAYHEAD_SCROLL_AREA_WIDTH;
     playheadSprite.y = 0;
     gridPlayhead.add(playheadSprite);
 
-    var playheadBlock:FlxSprite = ChartEditorThemeHandler.buildPlayheadBlock();
+    var playheadBlock:FlxSprite = ChartEditorThemeHandler.buildPlayheadBlock(currentTheme == Golden); // Golden: white handle
     playheadBlock.x = -PLAYHEAD_SCROLL_AREA_WIDTH;
     playheadBlock.y = -PLAYHEAD_HEIGHT / 2;
     gridPlayhead.add(playheadBlock);
@@ -2897,7 +2907,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     var playbarHeightWithPad = PLAYBAR_HEIGHT + 10;
     var notePreviewHeight:Int = FlxG.height - NOTE_PREVIEW_Y_POS - playbarHeightWithPad;
     notePreview = new ChartEditorNotePreview(notePreviewHeight);
-    notePreview.x = NOTE_PREVIEW_X_POS;
+    notePreview.x = FlxG.width - 58; // Golden: on the right edge like a scrollbar (upstream NOTE_PREVIEW_X_POS, left of the grid)
     notePreview.y = NOTE_PREVIEW_Y_POS;
     add(notePreview);
 
@@ -3696,6 +3706,12 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    */
   function autoSave(?beforePlaytest:Bool = false):Void
   {
+    // Golden Engine: charts are never auto-saved (user request). Only the editor preferences (recent files,
+    // snap, theme...) are written; the chart stays "unsaved" until File > Save, so the leave dialog still asks.
+    // Upstream wrote a backup .fnfc (timer, before playtests, on exit) and cleared saveDataDirty.
+    writePreferences(false);
+    return;
+
     var needsAutoSave:Bool = saveDataDirty;
 
     saveDataDirty = false;
@@ -3813,7 +3829,24 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
     // Golden Engine: Esc leaves to the Editors hub, like the other editors. With unsaved changes FNF's
     // leave dialog asks first. Not while a dialog is open or a text field has focus (Esc closes those).
-    if (FlxG.keys.justPressed.ESCAPE && !isHaxeUIFocused && (!isHaxeUIDialogOpen || onlyWelcomeDialogOpen()))
+    // Golden (Psych-style charting controls): with a chart open, Esc tests the chart from the strumline
+    // (Enter plays it from the start); File > Exit leaves. On the welcome dialog Esc still leaves.
+    // Armed on press, run on release: the playtest opens in the same frame, and a held Esc would pause it at once.
+    if (FlxG.keys.justPressed.ESCAPE)
+      funkin.ui.debug.charting.handlers.GoldenChartEditorHandler.escArmed = !isHaxeUIFocused && !isHaxeUIDialogOpen;
+    if (FlxG.keys.justReleased.ESCAPE && funkin.ui.debug.charting.handlers.GoldenChartEditorHandler.escArmed
+      && !isHaxeUIFocused && !isHaxeUIDialogOpen)
+    {
+      funkin.ui.debug.charting.handlers.GoldenChartEditorHandler.escArmed = false;
+      trace('[GOLDEN] Chart Editor: Esc -> test chart from ${Math.round(scrollPositionInMs + playheadPositionInMs)} ms');
+      var oldStart = playtestStartTime;
+      playtestStartTime = true;
+      this.hideAllToolboxes();
+      testSongInPlayState(false);
+      playtestStartTime = oldStart;
+      return;
+    }
+    if (FlxG.keys.justPressed.ESCAPE && !isHaxeUIFocused && isHaxeUIDialogOpen && onlyWelcomeDialogOpen())
     {
       if (isHaxeUIDialogOpen) trace('[GOLDEN] Chart Editor: Esc on the welcome dialog');
       trace('[GOLDEN] Chart Editor: Esc -> Editors hub' + (saveDataDirty ? ' (unsaved changes: asking first)' : ''));
@@ -3985,7 +4018,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
         var diffStepTime:Float = Conductor.instance.currentStepTime - oldStepTime;
 
         // Move the playhead.
-        playheadPositionInPixels += diffStepTime * GRID_SIZE;
+        playheadPositionInPixels += diffStepTime * STEP_HEIGHT;
 
         // We don't move the song to scroll position, or update the note sprites.
       }
@@ -4003,7 +4036,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
         // We need time in fractional steps here to allow the song to actually play.
         // Also account for a potentially offset playhead.
-        scrollPositionInPixels = (Conductor.instance.currentStepTime + Conductor.instance.instrumentalOffsetSteps) * GRID_SIZE - playheadPositionInPixels;
+        scrollPositionInPixels = (Conductor.instance.currentStepTime + Conductor.instance.instrumentalOffsetSteps) * STEP_HEIGHT - playheadPositionInPixels;
 
         // DO NOT move song to scroll position here specifically.
 
@@ -4090,7 +4123,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
         {
           displayedHoldNoteData.push(holdNoteSprite.noteData);
           // Update the hold note sprite's height and position.
-          var holdNoteHeight = holdNoteSprite.noteData.getStepLength() * GRID_SIZE;
+          var holdNoteHeight = holdNoteSprite.noteData.getStepLength() * STEP_HEIGHT;
           holdNoteSprite.setHeightDirectly(holdNoteHeight);
           holdNoteSprite.updateHoldNotePosition(renderedHoldNotes);
         }
@@ -4179,7 +4212,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
           var holdNoteSprite:ChartEditorHoldNoteSprite = renderedHoldNotes.recycle(() -> new ChartEditorHoldNoteSprite(this));
           // trace('Creating new HoldNote... (${renderedHoldNotes.members.length})');
 
-          var noteLengthPixels:Float = noteSprite.noteData.getStepLength() * GRID_SIZE;
+          var noteLengthPixels:Float = noteSprite.noteData.getStepLength() * STEP_HEIGHT;
 
           holdNoteSprite.noteData = noteSprite.noteData;
           holdNoteSprite.overrideStepTime = null;
@@ -4249,7 +4282,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
         }
         var holdNoteSprite:ChartEditorHoldNoteSprite = renderedHoldNotes.recycle(holdNoteFactory);
 
-        var noteLengthPixels:Float = noteData.getStepLength() * GRID_SIZE;
+        var noteLengthPixels:Float = noteData.getStepLength() * STEP_HEIGHT;
 
         holdNoteSprite.noteData = noteData;
         holdNoteSprite.overrideStepTime = null;
@@ -4376,7 +4409,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
           selectionSquare.color = FlxColor.WHITE;
 
           var stepLength = noteSprite.noteData.getStepLength();
-          selectionSquare.height = (stepLength <= 0) ? GRID_SIZE : ((stepLength + 1) * GRID_SIZE);
+          selectionSquare.height = (stepLength <= 0) ? GRID_SIZE : (stepLength * STEP_HEIGHT + GRID_SIZE); // Golden: vertical zoom
         }
         else if (doesNoteStack(noteSprite.noteData, currentOverlappingNotes))
         {
@@ -4492,59 +4525,68 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     // Mouse Wheel = Scroll
     if (FlxG.mouse.deltaWheel.y != 0)
     {
-      scrollAmount = -50 * FlxG.mouse.deltaWheel.y;
-      shouldPause = true;
+      if (pressingControl())
+      {
+        // Golden: Ctrl+wheel zooms the grid (step height) instead of scrolling.
+        funkin.ui.debug.charting.handlers.GoldenChartEditorHandler.zoomBy(this, FlxG.mouse.deltaWheel.y > 0 ? 1 : -1);
+      }
+      else
+      {
+        scrollAmount = -50 * FlxG.mouse.deltaWheel.y;
+        shouldPause = true;
+      }
     }
 
-    // Up Arrow = Scroll Up
-    if (upKeyHandler.activated && currentLiveInputStyle == None)
+    // Golden (Psych-style charting controls): Up / Down move the strumline to the previous / next snap line
+    // (Shift: 4 snaps). Upstream: 4 grid squares without snapping.
+    if ((upKeyHandler.activated || downKeyHandler.activated) && currentLiveInputStyle == None && !pressingControl())
     {
-      scrollAmount = -GRID_SIZE * 4;
-      shouldPause = true;
-    }
-    // Down Arrow = Scroll Down
-    if (downKeyHandler.activated && currentLiveInputStyle == None)
-    {
-      scrollAmount = GRID_SIZE * 4;
+      var dir:Int = upKeyHandler.activated ? -1 : 1;
+      var snaps:Int = FlxG.keys.pressed.SHIFT ? 4 : 1;
+      var posSteps:Float = (scrollPositionInPixels + playheadPositionInPixels) / STEP_HEIGHT;
+      var snapIndex:Float = posSteps / noteSnapRatio;
+      var targetIndex:Float = dir > 0 ? Math.floor(snapIndex + 0.001) + snaps : Math.ceil(snapIndex - 0.001) - snaps;
+      scrollAmount = (targetIndex * noteSnapRatio - posSteps) * STEP_HEIGHT;
+      if (FlxG.keys.pressed.SHIFT) scrollAmount /= 4; // the generic Shift speed-up below multiplies by 4 again
       shouldPause = true;
     }
 
     // W = Scroll Up (doesn't work with Ctrl+Scroll)
     if (wKeyHandler.activated && currentLiveInputStyle == None && !pressingControl())
     {
-      scrollAmount = -GRID_SIZE * 4;
+      scrollAmount = -STEP_HEIGHT * 4;
       shouldPause = true;
     }
     // S = Scroll Down (doesn't work with Ctrl+Scroll)
     if (sKeyHandler.activated && currentLiveInputStyle == None && !pressingControl())
     {
-      scrollAmount = GRID_SIZE * 4;
+      scrollAmount = STEP_HEIGHT * 4;
       shouldPause = true;
     }
 
     // GAMEPAD LEFT STICK UP = Scroll Up by 1 note snap
     if (leftStickUpGamepadHandler.activated)
     {
-      scrollAmount = -GRID_SIZE * noteSnapRatio;
+      scrollAmount = -STEP_HEIGHT * noteSnapRatio;
       shouldPause = true;
     }
     // GAMEPAD LEFT STICK DOWN = Scroll Down by 1 note snap
     if (leftStickDownGamepadHandler.activated)
     {
-      scrollAmount = GRID_SIZE * noteSnapRatio;
+      scrollAmount = STEP_HEIGHT * noteSnapRatio;
       shouldPause = true;
     }
 
     // GAMEPAD RIGHT STICK UP = Scroll Up by 1 note snap (playhead only)
     if (rightStickUpGamepadHandler.activated)
     {
-      playheadAmount = -GRID_SIZE * noteSnapRatio;
+      playheadAmount = -STEP_HEIGHT * noteSnapRatio;
       shouldPause = true;
     }
     // GAMEPAD RIGHT STICK DOWN = Scroll Down by 1 note snap (playhead only)
     if (rightStickDownGamepadHandler.activated)
     {
-      playheadAmount = GRID_SIZE * noteSnapRatio;
+      playheadAmount = STEP_HEIGHT * noteSnapRatio;
       shouldPause = true;
     }
 
@@ -4564,8 +4606,8 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
         targetScrollPosition = currentPositionMeasureFlooredInMs;
       }
 
-      targetScrollPosition = Conductor.instance.getTimeInSteps(targetScrollPosition) * GRID_SIZE;
-      playheadPosition = Conductor.instance.getTimeInSteps(playheadPosition) * GRID_SIZE;
+      targetScrollPosition = Conductor.instance.getTimeInSteps(targetScrollPosition) * STEP_HEIGHT;
+      playheadPosition = Conductor.instance.getTimeInSteps(playheadPosition) * STEP_HEIGHT;
 
       if (playheadOnly)
       {
@@ -4605,8 +4647,8 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
       // the SAME MEASURE NUMBER that you can see in the Flixel F2 debugger.
       // tldr: we wouldn't actually jump to the next measure.
 
-      targetScrollPosition = Conductor.instance.getTimeInSteps(targetScrollPosition) * GRID_SIZE;
-      playheadPosition = Conductor.instance.getTimeInSteps(playheadPosition) * GRID_SIZE;
+      targetScrollPosition = Conductor.instance.getTimeInSteps(targetScrollPosition) * STEP_HEIGHT;
+      playheadPosition = Conductor.instance.getTimeInSteps(playheadPosition) * STEP_HEIGHT;
 
       if (playheadOnly)
       {
@@ -4637,11 +4679,27 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
       shouldPause = true;
     }
 
+    // Golden (Psych-style charting controls): A / D = previous / next section (measure).
+    // Not with Ctrl (Ctrl+A / Ctrl+D select), Shift (Shift+D mutes the opponent's vocals) or WASD live input.
+    if (currentLiveInputStyle == None && !pressingControl() && !FlxG.keys.pressed.SHIFT)
+    {
+      if (FlxG.keys.justPressed.A)
+      {
+        funcJumpUp(false);
+        shouldPause = true;
+      }
+      else if (FlxG.keys.justPressed.D)
+      {
+        funcJumpDown(false);
+        shouldPause = true;
+      }
+    }
+
     // SHIFT + Scroll = Scroll Fast
     // GAMEPAD LEFT STICK CLICK + Scroll = Scroll Fast
     if (FlxG.keys.pressed.SHIFT || (FlxG.gamepads.firstActive?.pressed?.LEFT_STICK_CLICK ?? false))
     {
-      scrollAmount *= 2;
+      scrollAmount *= 4; // Golden: 4x (Psych controls; upstream 2x)
     }
     // CONTROL + Scroll = Scroll Precise
     if (pressingControl())
@@ -4866,7 +4924,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     }
 
     // An odd way to fix this since measureTicks contains more than just the gray sidebar now.
-    var gridPlayheadScrollArea:FlxRect = FlxRect.weak(measureTicks?.x ?? -100, MENU_BAR_HEIGHT + GRID_TOP_PAD, GRID_SIZE, 597 - GOLDEN_ICON_BAND); // Golden: icon band
+    var gridPlayheadScrollArea:FlxRect = FlxRect.weak(measureTicks?.x ?? -100, MENU_BAR_HEIGHT + GRID_TOP_PAD, GRID_SIZE, FlxG.height - (MENU_BAR_HEIGHT + GRID_TOP_PAD) - PLAYBAR_HEIGHT); // Golden: icon band
 
     if (FlxG.mouse.justPressed)
     {
@@ -4936,7 +4994,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     }
 
     // The song position of the cursor, in steps.
-    var cursorFractionalStep:Float = cursorY / GRID_SIZE;
+    var cursorFractionalStep:Float = cursorY / STEP_HEIGHT;
     var cursorMs:Float = Conductor.instance.getStepTimeInMs(cursorFractionalStep);
     // Round the cursor step to the nearest snap quant.
     var cursorSnappedStep:Float = Math.floor(cursorFractionalStep / noteSnapRatio) * noteSnapRatio;
@@ -4960,7 +5018,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
         if (FlxG.mouse.justReleased)
         {
           // We released the mouse. Select the notes in the box.
-          var cursorFractionalStepStart:Float = cursorYStart / GRID_SIZE;
+          var cursorFractionalStepStart:Float = cursorYStart / STEP_HEIGHT;
           var cursorStepStart:Int = Math.floor(cursorFractionalStepStart);
           var cursorMsStart:Float = Conductor.instance.getStepTimeInMs(cursorStepStart);
           var cursorColumnBase:Int = Math.floor(cursorX / GRID_SIZE);
@@ -5062,10 +5120,10 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
             var diff:Float = MENU_BAR_HEIGHT - FlxG.mouse.viewY;
             currentScrollEase -= diff * 0.5; // Too fast!
           }
-          else if (FlxG.mouse.viewY > (playbarHeadLayout?.y ?? 0.0))
+          else if (FlxG.mouse.viewY > (FlxG.height - 24.0) /* Golden: no playbar; scroll when dragging near the bottom edge */)
           {
             // Scroll down.
-            var diff:Float = FlxG.mouse.viewY - (playbarHeadLayout?.y ?? 0.0);
+            var diff:Float = FlxG.mouse.viewY - (FlxG.height - 24.0) /* Golden: no playbar; scroll when dragging near the bottom edge */;
             currentScrollEase += (diff * 0.5); // Too fast!
           }
 
@@ -5266,10 +5324,10 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
           var diff:Float = MENU_BAR_HEIGHT - FlxG.mouse.viewY;
           currentScrollEase -= (diff * 0.5);
         }
-        else if (FlxG.mouse.viewY > (playbarHeadLayout?.y ?? 0.0))
+        else if (FlxG.mouse.viewY > (FlxG.height - 24.0) /* Golden: no playbar; scroll when dragging near the bottom edge */)
         {
           // Scroll down.
-          var diff:Float = FlxG.mouse.viewY - (playbarHeadLayout?.y ?? 0.0);
+          var diff:Float = FlxG.mouse.viewY - (FlxG.height - 24.0) /* Golden: no playbar; scroll when dragging near the bottom edge */;
           currentScrollEase += (diff * 0.5);
         }
 
@@ -5316,7 +5374,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
       var stepTime:Float = inline currentPlaceNoteData.getStepTime();
       var dragLengthSteps:Float = Conductor.instance.getTimeInSteps(cursorSnappedMs) - stepTime;
       var dragLengthMs:Float = dragLengthSteps * Conductor.instance.stepLengthMs;
-      var dragLengthPixels:Float = dragLengthSteps * GRID_SIZE;
+      var dragLengthPixels:Float = dragLengthSteps * STEP_HEIGHT;
 
       if (gridGhostHoldNote != null)
       {
@@ -5877,7 +5935,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     // SHIFT + press or LEFT_SHOULDER + press to remove notes instead of placing them.
     var removeNoteInstead:Bool = FlxG.keys.pressed.SHIFT || (FlxG.gamepads.firstActive?.pressed?.LEFT_SHOULDER ?? false);
 
-    var playheadFractionalStep:Float = (scrollPositionInPixels + playheadPositionInPixels) / GRID_SIZE;
+    var playheadFractionalStep:Float = (scrollPositionInPixels + playheadPositionInPixels) / STEP_HEIGHT;
     var playheadSnappedStep:Float = Math.floor(playheadFractionalStep / noteSnapRatio) * noteSnapRatio;
     var playheadSnappedMs:Float = Conductor.instance.getStepTimeInMs(playheadSnappedStep);
 
@@ -5909,7 +5967,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     // SHIFT + press or LEFT_SHOULDER + press to remove events instead of placing them.
     var removeEventInstead:Bool = FlxG.keys.pressed.SHIFT || (FlxG.gamepads.firstActive?.pressed?.LEFT_SHOULDER ?? false);
 
-    var playheadFractionalStep:Float = (scrollPositionInPixels + playheadPositionInPixels) / GRID_SIZE;
+    var playheadFractionalStep:Float = (scrollPositionInPixels + playheadPositionInPixels) / STEP_HEIGHT;
     var playheadSnappedStep:Float = Math.floor(playheadFractionalStep / noteSnapRatio) * noteSnapRatio;
     var playheadSnappedMs:Float = Conductor.instance.getStepTimeInMs(playheadSnappedStep);
 
@@ -5985,7 +6043,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
         continue;
       }
 
-      var playheadFractionalStep:Float = (scrollPositionInPixels + playheadPositionInPixels) / GRID_SIZE;
+      var playheadFractionalStep:Float = (scrollPositionInPixels + playheadPositionInPixels) / STEP_HEIGHT;
       var playheadSnappedStep:Float = Math.floor(playheadFractionalStep / noteSnapRatio) * noteSnapRatio;
       var playheadSnappedMs:Float = Conductor.instance.getStepTimeInMs(playheadSnappedStep);
 
@@ -5997,7 +6055,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
         ghostHold.noteData.length = newNoteLength;
         var targetNoteLengthSteps:Float = ghostHold.noteData.getStepLength(true);
         var targetNoteLengthStepsInt:Int = Std.int(Math.floor(targetNoteLengthSteps));
-        var targetNoteLengthPixels:Float = targetNoteLengthSteps * GRID_SIZE;
+        var targetNoteLengthPixels:Float = targetNoteLengthSteps * STEP_HEIGHT;
 
         if (playheadDragLengthCurrent[column] != targetNoteLengthStepsInt)
         {
@@ -6025,7 +6083,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   {
     if (currentLiveInputPlaceNoteData[column] == null) return;
 
-    var playheadFractionalStep:Float = (scrollPositionInPixels + playheadPositionInPixels) / GRID_SIZE;
+    var playheadFractionalStep:Float = (scrollPositionInPixels + playheadPositionInPixels) / STEP_HEIGHT;
     var playheadSnappedStep:Float = Math.floor(playheadFractionalStep / noteSnapRatio) * noteSnapRatio;
     var playheadSnappedMs:Float = Conductor.instance.getStepTimeInMs(playheadSnappedStep);
 
@@ -6094,7 +6152,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
     // Golden Engine (Codename-style layout): each character icon sits centred above its lane group, in the
     // icon band between the menubar and the lane buttons. (Upstream: beside the grid, level with the buttons.)
-    var bandCenterY:Float = MENU_BAR_HEIGHT + GOLDEN_ICON_BAND / 2 + 2;
+    var bandCenterY:Float = MENU_BAR_HEIGHT + (GOLDEN_ICON_BAND - NOTE_SELECT_BUTTON_HEIGHT) / 2 + 2; // above the lane labels
     var laneGroupW:Float = GRID_SIZE * 4;
     if (healthIconBF != null)
     {
@@ -6455,7 +6513,11 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     {
       var minimal = FlxG.keys.pressed.SHIFT;
       this.hideAllToolboxes();
+      // Golden (Psych-style charting controls): Enter plays the chart from the start (Esc tests from the strumline).
+      var oldStart = playtestStartTime;
+      playtestStartTime = false;
       testSongInPlayState(minimal);
+      playtestStartTime = oldStart;
     }
   }
 

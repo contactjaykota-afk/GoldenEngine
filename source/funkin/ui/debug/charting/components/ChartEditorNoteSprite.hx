@@ -202,7 +202,7 @@ class ChartEditorNoteSprite extends FlxSprite
     var stepTime:Float = (overrideStepTime != null) ? overrideStepTime : noteData.getStepTime();
     if (stepTime >= 0)
     {
-      this.y = stepTime * ChartEditorState.GRID_SIZE;
+      this.y = stepTime * ChartEditorState.STEP_HEIGHT;
     }
 
     if (origin != null)
@@ -330,7 +330,7 @@ class ChartEditorNoteSprite extends FlxSprite
   {
     var noteHeight:Float = ChartEditorState.GRID_SIZE;
     var stepTime:Float = inline noteData.getStepTime();
-    var notePosY:Float = stepTime * ChartEditorState.GRID_SIZE;
+    var notePosY:Float = stepTime * ChartEditorState.STEP_HEIGHT;
     if (origin != null) notePosY += origin.y;
 
     // True if the note is above the view area.
