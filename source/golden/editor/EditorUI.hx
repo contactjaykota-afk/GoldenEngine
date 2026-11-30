@@ -247,6 +247,15 @@ class EButton extends FlxSpriteGroup
     label.text = c;
   }
 
+  /** Caption colour (e.g. white text on a red Psych "Load Template" button). Kept across hover. */
+  var textColor:Null<FlxColor> = null;
+
+  public function setTextColor(c:FlxColor):Void
+  {
+    textColor = c;
+    label.color = c;
+  }
+
   /** Log the current position again (after the button was moved). */
   public function relog():Void
     EditorUI.mapLog('button:$caption', x, y, bw, bh);
@@ -279,6 +288,7 @@ class EButton extends FlxSpriteGroup
     {
       bg.color = fixedColor;
       bg.alpha = hovered ? 0.8 : 1;
+      if (textColor != null) label.color = textColor;
       return;
     }
     if (checkbox)
@@ -1238,6 +1248,9 @@ class Toasts extends FlxSpriteGroup
 {
   var list:Array<{t:FlxText, bg:FlxSprite, life:Float}> = [];
 
+  /** Bottom-centre instead of bottom-right (editors with a key list in the bottom-right corner). */
+  public var centered:Bool = false;
+
   public function new()
   {
     super();
@@ -1274,8 +1287,9 @@ class Toasts extends FlxSpriteGroup
       else
       {
         yy -= e.bg.height + 4;
-        e.bg.setPosition(FlxG.width - 440, yy);
-        e.t.setPosition(FlxG.width - 434, yy + 5);
+        var bx = centered ? (FlxG.width - 432) / 2 : FlxG.width - 440;
+        e.bg.setPosition(bx, yy);
+        e.t.setPosition(bx + 6, yy + 5);
         var a = Math.min(1, e.life / 0.4);
         e.t.alpha = e.bg.alpha = a;
       }

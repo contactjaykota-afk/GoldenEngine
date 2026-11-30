@@ -61,6 +61,17 @@ class GoldenEditorState extends MusicBeatState
     editorTitle = title;
   }
 
+  /**
+   * Psych Engine layout (user direction 2026-11-30): no top toolbar or bottom status bar, the workspace fills
+   * the window and the editor puts its controls in floating `PsychBox`es. The bars are still built (hidden)
+   * so the shared code keeps working; the editor offers Save / mod / exit in its own boxes.
+   */
+  function floatingUI():Bool
+    return false;
+
+  /** Toolbar and status bar parts (hidden in the floating layout). */
+  var chrome:Array<flixel.FlxBasic> = [];
+
   /** The Event System uses Golden's studio look; the other editors the Psych in-game editor look. */
   function editorTheme():String
     return 'psych';
@@ -78,15 +89,15 @@ class GoldenEditorState extends MusicBeatState
     FlxG.mouse.visible = true;
 
     // Psych-style bars: translucent black strips over the workspace (no studio header)
-    ui(EditorUI.rect(0, 0, FlxG.width, TOP, EditorUI.HEADER));
+    chrome.push(ui(EditorUI.rect(0, 0, FlxG.width, TOP, EditorUI.HEADER)));
     var t = EditorUI.text(8, 12, 260, editorTitle, 14, EditorUI.theme == 'studio' ? EditorUI.ACCENT : EditorUI.TEXT);
     if (EditorUI.theme != 'studio') t.setBorderStyle(OUTLINE, FlxColor.BLACK, 1);
-    ui(t);
+    chrome.push(ui(t));
     toolX = Math.max(150, t.textField.textWidth + 22);
     toolRightX = FlxG.width - 6;
-    ui(EditorUI.rect(0, FlxG.height - BOTTOM, FlxG.width, BOTTOM, EditorUI.HEADER));
+    chrome.push(ui(EditorUI.rect(0, FlxG.height - BOTTOM, FlxG.width, BOTTOM, EditorUI.HEADER)));
     statusText = EditorUI.text(8, FlxG.height - BOTTOM + 4, FlxG.width - 16, '', 12, EditorUI.MUTED);
-    ui(statusText);
+    chrome.push(ui(statusText));
 
     addToolRight('Main Menu (Esc)', leave, 'Back to the main menu (Esc)');
     addToolRight('Editors', () ->
@@ -99,7 +110,14 @@ class GoldenEditorState extends MusicBeatState
 
     buildEditor();
     buildShortcutHelp();
+    if (floatingUI())
+      for (c in chrome)
+      {
+        c.visible = false;
+        c.active = false;
+      }
     toasts = new Toasts();
+    toasts.centered = floatingUI();
     ui(toasts);
     committed = serialize();
     refreshPreview();
@@ -150,6 +168,7 @@ class GoldenEditorState extends MusicBeatState
     if (w == 0) w = Std.int(Math.max(52, caption.length * 8 + 12));
     var b = new EButton(toolX, 7, w, 26, caption, fn, tooltip);
     toolX += w + 4;
+    chrome.push(b);
     return ui(b);
   }
 
@@ -159,6 +178,7 @@ class GoldenEditorState extends MusicBeatState
     toolRightX -= w;
     var b = new EButton(toolRightX, 7, w, 26, caption, fn, tooltip);
     toolRightX -= 4;
+    chrome.push(b);
     return ui(b);
   }
 

@@ -7,7 +7,29 @@ FNF look, check results with screenshots and tests after each batch.
 Status words: **DONE** (implemented, built, screenshot-checked and covered by an automated test),
 **PARTIAL** (some of the plan done), **TODO**, **NOT PLANNED** (with the reason).
 
-## Design standard — CURRENT (user, 2026-11-29, supersedes the Psych debug-window look below)
+## Design standard — CURRENT (user, 2026-11-30, "Phase 2 corrected visual direction")
+
+**Every 2D editor except the Chart Editor, Song Editor and Event System looks like Psych Engine's in-game
+editors** (primary reference: Psych's Character Editor screenshot; user: "exactly like this ... the grey
+boxes on the sides"). The Chart Editor keeps the Codename look below; the 3D Studio becomes Blender /
+Godot-like (add any 3D object, a scripts tab) — later.
+
+- The game is the workspace: real FNF stage / art fills the window; **no top toolbar, no status bar, no
+  permanent sidebars**, no dashboards, cards or purple bars.
+- Controls live in **compact grey floating boxes** (`golden.editor.PsychBox`): small tabs on the box's top
+  edge, labels above white text fields, numeric steppers (+ / -), check boxes, grey buttons, drop-down
+  lists. A box is dragged by its tabs and folded with `_` (collapsible / movable). Boxes never cover the
+  character / stage centre.
+- On-screen text Psych-style (white pixel font, black outline): data overlays top-left (e.g. the animation
+  offset list), the current item large top-centre, the key list bottom-right.
+- Every control is real (no placeholders); Save / mod / exit move into the boxes (Ctrl+S, Esc still work).
+- `GoldenEditorState.floatingUI()` turns the layout on for an editor (toolbar / status bar hidden, toasts
+  bottom-centre).
+- Order: Character Editor (batch 1, DONE 2026-11-30) → Stage Editor → Animation Studio → Note Skin → Main
+  Menu → Game Over → Week → Mod Asset Manager → Script Editor (dark code workspace, floating file box).
+  Each batch: build, open and use the editor, screenshots at 1280x720 and 1920x1080, docs, commit.
+
+## Design standard — 2026-11-29 (now only for the Chart Editor; superseded above for the other editors)
 
 **2D editors follow the Codename Engine chart editor** (reference screenshot described in
 `DEVELOPMENT_COORDINATION.md`, Claude B takeover notes). Someone opening any Golden 2D editor should
