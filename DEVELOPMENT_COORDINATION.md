@@ -147,6 +147,13 @@ Use it as a visual reference (layout, proportions, colour), not as code or asset
   System and 3D Studio should look like **Psych Engine's in-game editors** (Character Editor screenshot: stage
   and character fill the screen, compact grey floating tabbed panels, key list on screen, offsets top-left).
   The Codename look is for the Chart Editor only. The 3D Studio should be Blender / Godot-like with a Script tab.
+- 2026-11-30 — Claude B, `claude-b-gameplay-3d`, batch 2: shared floating kit (`PsychBox`, `FloatFrame`,
+  `GoldenEditorState.floatingUI()`), Stage Editor and Week Editor rebuilt as the user's Psych screenshots,
+  Animation Studio floating Tools / Timeline, generic floating boxes for Note Skin / Main Menu / Game Over /
+  Asset Manager. Tests: type-check, Windows hands-on Stage + Week 13/13; Linux e2e scripts need new ids (GE-036).
+  User (2026-11-30): **do not launch the game on the user's PC for tests**; use GitHub Actions instead.
+  Next: Main Menu Editor (Iris Legacy style: BG / Flash image, BG Move / Item Move, overlays / images /
+  sprites), new Dialogue Editor (Psych DialogueEditorState style).
 
 ## Next tasks
 

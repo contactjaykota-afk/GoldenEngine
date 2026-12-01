@@ -15,10 +15,18 @@ A bug is only marked fixed after its regression test has been re-run.
   perfect run gives at that moment; misses are not simulated. The chart itself is never changed.
 - Hovering an effects-library tile replaces the preview that is playing (one live preview at a time).
 
-### GE-031 — Psych Engine look: kit restyle done, per-editor Psych layouts still to do — medium (planned)
-- Every Golden-kit editor now uses the Psych in-game look (translucent boxes over the game, grey buttons,
-  white fields, check boxes, drop-downs, on-screen keys). Psych's own per-editor layouts (Character
-  Editor tab box, Stage / Week / Chart editor workflows) are the next step; see EDITOR_UI_AUDIT.md.
+### GE-031 — Psych Engine look: per-editor layouts in progress — medium (in progress)
+- Done (Psych floating grey boxes, `golden.editor.PsychBox`): Character Editor (batch 1), Stage Editor
+  (Sprite List / Stage / Meta|Data|Object, Camera Target, F1 help, grid checks) and Week Editor (story-menu
+  preview + Lock|Week box + Load Week / Story Mode / Save Week) — Windows hands-on 13/13 (batch 2).
+- Floating boxes only (generic layout, not yet a Psych-specific layout): Animation Studio, Note Skin, Main
+  Menu, Game Over, Mod Asset Manager. Next: Main Menu Editor (Iris-style), new Dialogue Editor, Script Editor.
+
+### GE-036 — Linux e2e editor scripts use the old editor UI ids — medium (test-only)
+- The Character / Stage / Week editor Psych layouts replaced the toolbar, Browser and Inspector ids the Linux
+  scripts click (char-editor-linux.sh, stage / week editor scripts, editors3-linux.sh). They need new ids
+  (`item:sprites/...`, `button:spritebuttons/Buttons/...`, `tab:stagetabs/...`, `dropdown:week/...`).
+  **Not updated, not run.**
 
 ### GE-032 — Main Menu Editor test is timing-sensitive — low, test-only
 - menu-editor-golden-linux.sh failed once in a full run (a click in the element list right after

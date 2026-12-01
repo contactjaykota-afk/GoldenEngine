@@ -29,6 +29,16 @@ Godot-like (add any 3D object, a scripts tab) — later.
   Menu → Game Over → Week → Mod Asset Manager → Script Editor (dark code workspace, floating file box).
   Each batch: build, open and use the editor, screenshots at 1280x720 and 1920x1080, docs, commit.
 
+Status (2026-11-30, batch 2):
+
+| Editor | Layout |
+|---|---|
+| Character Editor | Psych layout (batch 1) |
+| Stage Editor | Psych Stage Editor: Sprite List (radio rows) top-left; Move Up / Move Down / New (green) / Duplicate (blue) / Delete (red); "Stage" box (Stage, Reload, Load Template red); Meta / Data / Object tab box (Object = object properties); Camera Target bottom-left (click cycles), "Press F1 for Help", Show Grid? / Snap to Grid? bottom-right |
+| Week Editor | Psych Week Editor: full-size story-menu preview (title top-right, TRACKS, week graphic), Load Week / Story Mode / Save Week bottom-centre, Lock / Week box bottom-right (Songs + sorted Add song list, 3 characters, Background, Display Name, Title Graphic, Week File, Hide Week) |
+| Animation Studio | floating Tools / Timeline / Properties boxes |
+| Note Skin, Main Menu, Game Over, Mod Asset Manager | generic floating boxes (tools, Library, Properties) |
+
 ## Design standard — 2026-11-29 (now only for the Chart Editor; superseded above for the other editors)
 
 **2D editors follow the Codename Engine chart editor** (reference screenshot described in

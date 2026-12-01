@@ -132,6 +132,22 @@ Same PC, local `lime build windows -release` of `claude-b-gameplay-3d` + this ch
 - **Not done:** Linux e2e (GE-035; `chart-esc` needs the new Esc behaviour); auto-save removal checked in code
   and by the absence of new backups only; the opponent-vocals report was not reproduced (no change).
 
+## Windows — Psych-style Stage / Week editors, floating kit (Claude B, 2026-11-30, batch 2)
+
+Same PC, local `lime build windows -release`. Screenshots r01–r09, q10–q12 (golden/tests/results/windows, not
+in git).
+
+- Stage Editor 1280x720 and 1920x1080: opens; Sprite List selects stageFront → Object tab with its
+  properties; Move Up, Duplicate, Delete, New > Colour box, Data tab camera-offset stepper, Camera Target
+  click (camera view on bf), Show Grid check, F1 help — all PASS. Fixed: Object-tab rows drew below and
+  under the tab box (group `visible` setter re-showed hidden rows; draw order).
+- Week Editor: opens (new week), Add song (blammed), Load Week week2 (preview SPOOKY MONTH / WEEK 2 /
+  tracks), Lock tab — PASS; 1920x1080 screenshot checked.
+- Animation Studio, Note Skin, Main Menu: open in the floating layout (q10–q12). Game Over and Mod Asset
+  Manager were not re-opened after the last layout change (the user stopped local runs on their PC); the
+  GitHub Windows runtime test opens the Game Over and Week editors.
+- Linux e2e: see GE-036 (Linux editor scripts need the new ids).
+
 ## Hands-on (screenshots of the running game, Linux)
 
 - Event System: gameplay preview (stage, three characters, strumlines, scrolling notes, splashes, health
