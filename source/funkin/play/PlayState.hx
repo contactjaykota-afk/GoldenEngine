@@ -946,7 +946,16 @@ class PlayState extends MusicBeatSubState
     // Call a script event to start the countdown.
     // Songs with cutscenes should call event.cancel().
     // As long as they call `PlayState.instance.startCountdown()` later, the countdown will start.
-    startCountdown();
+    // Golden Engine: dialogue linked to this song in the Dialogue Editor plays first (countdown after it).
+    golden.GoldenDialogue.clearCache();
+    var goldenDialogue = golden.GoldenDialogue.forSong(currentSong?.id, currentVariation, PlayStatePlaylist.isStoryMode);
+    if (goldenDialogue != null)
+    {
+      trace('[GOLDEN] Song dialogue "$goldenDialogue" before the countdown');
+      startConversation(goldenDialogue);
+    }
+    else
+      startCountdown();
 
     // Create the pause button.
     #if mobile
