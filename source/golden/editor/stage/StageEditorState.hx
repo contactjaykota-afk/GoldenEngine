@@ -13,6 +13,7 @@ import funkin.play.character.BaseCharacter;
 import funkin.play.stage.Stage;
 import funkin.util.FileUtil;
 import golden.editor.EditorUI;
+import golden.editor.PsychBox;
 import haxe.io.Path;
 
 using StringTools;
@@ -106,6 +107,14 @@ class StageEditorState extends GoldenEditorState
     addTool('Redo', redo, 'Redo (Ctrl+Y)');
 
     overlay = new FlxSpriteGroup();
+    if (floatingUI())
+    {
+      // Psych layout: the object properties live in the "Object" tab of the right box
+      inspector = ui(new Inspector(FlxG.width - TAB_BOX_W - 10, 0, TAB_BOX_W, TAB_BOX_H));
+      noAutoFrame.push(inspector);
+    }
+    else
+    {
     browser = ui(new Browser(0, GoldenEditorState.TOP, leftW, FlxG.height - GoldenEditorState.TOP - GoldenEditorState.BOTTOM - BAR_H));
     browser.onSelect = it ->
     {
@@ -113,8 +122,12 @@ class StageEditorState extends GoldenEditorState
       if (d.kind == 'obj') selectOnly(d.key);
     };
     inspector = ui(new Inspector(FlxG.width - rightW, GoldenEditorState.TOP, rightW, FlxG.height - GoldenEditorState.TOP - GoldenEditorState.BOTTOM - BAR_H));
+    }
 
-    // bottom bar: characters + camera
+    // bottom bar: characters + camera (Psych layout: a floating box bottom-left, info text top-centre)
+    if (floatingUI()) buildPsychStage();
+    else
+    {
     var by = FlxG.height - GoldenEditorState.BOTTOM - BAR_H;
     ui(EditorUI.rect(0, by, FlxG.width, BAR_H, EditorUI.PANEL));
     ui(EditorUI.rect(0, by, FlxG.width, 1, EditorUI.ACCENT));
@@ -140,11 +153,272 @@ class StageEditorState extends GoldenEditorState
     ui(new EButton(bx + 30, by + 24, 26, 22, '+', () -> zoomView(1.2), 'Zoom in (wheel)'));
     ui(new EButton(bx + 60, by + 24, 110, 22, 'Reset view', resetView, 'Fit the whole stage (Home)'));
     barText = ui(EditorUI.text(bx + 180, by + 8, FlxG.width - bx - 190, '', 12, EditorUI.TEXT));
+    }
 
     var id = keepId ?? 'mainStage';
     keepId = null;
     if (!loadStage(id)) newStage('golden-stage');
     resetHistory();
+  }
+
+  override function floatingUI():Bool
+    return true;
+
+  // ---- Psych Engine layout (user direction 2026-11-30: "exactly like" Psych's Stage Editor) ----------
+
+  static inline var TAB_BOX_W:Int = 330;
+  static inline var TAB_BOX_H:Int = 400;
+
+  var spriteBox:Null<PsychBox> = null;
+  var stageBox:PsychBox;
+  var tabBox:PsychBox;
+  var camText:FlxText;
+  var camHit:PsychBox;
+  var lastSel:String = '';
+
+  // Psych's editor has no toolbar / side panels / key list: everything is placed by hand
+  override function floatTools():Bool
+    return false;
+
+  override function showShortcutHelp():Bool
+    return false;
+
+  static final DIRECTORIES:Array<String> = ['shared', 'week1', 'week2', 'week3', 'week4', 'week5', 'week6', 'week7', 'weekend1'];
+
+  function buildPsychStage():Void
+  {
+    // Sprite List (top-left) + the button column next to it
+    spriteBox = box(new PsychBox('sprites', 60, 40, 240, 8 + 8 * 24 + 18, ['Sprite List']));
+    spriteBox.radioList('Sprite List', 10, 6, 222, 8, () ->
+    {
+      if (order == null) return [];
+      var rev = order.copy();
+      rev.reverse(); // front first
+      return [
+        for (k in rev)
+          {key: k, label: (k.startsWith('c:') ? '- ${labelOf(k)} -' : labelOf(k)) + (isHidden(k) ? ' (hidden)' : '') + (isLocked(k) ? ' (locked)' : '')}
+      ];
+    }, k -> selected.contains(k), (k, shift) ->
+    {
+      if (shift)
+      {
+        if (selected.contains(k)) selected.remove(k) else selected.push(k);
+        inspectorDirty = true;
+      }
+      else
+        selectOnly(k);
+      tabBox.selectTab('Object');
+    });
+    var btns = box(new PsychBox('spritebuttons', 312, 60, 82, 150, ['Buttons'], true));
+    btns.button('Buttons', 0, 0, 82, 'Move Up', () -> moveSelected(1), 'Bring the selected object forward (Page Up)');
+    btns.button('Buttons', 0, 30, 82, 'Move Down', () -> moveSelected(-1), 'Send the selected object back (Page Down)');
+    btns.dropButton('Buttons', 0, 60, 82, 'New', () -> ['Import image...', 'Existing image...', 'Colour box', 'New folder...'], v -> newObject(v), 0xFF1E8C1E,
+      'Add an object to the stage');
+    btns.button('Buttons', 0, 90, 82, 'Duplicate', duplicateSelected, 'Duplicate the selection (Ctrl+D)', 0xFF2442D6);
+    btns.button('Buttons', 0, 120, 82, 'Delete', deleteSelected, 'Delete the selection (Delete)', 0xFFD62424);
+
+    // Stage box (top-right)
+    stageBox = box(new PsychBox('stage', FlxG.width - TAB_BOX_W - 10, 40, TAB_BOX_W, 64, ['Stage']));
+    stageBox.label('Stage', 10, 6, 'Stage:');
+    stageBox.dropdown('Stage', 10, 22, 160, () -> StageRegistry.instance.listEntryIds(), () -> stageId, v -> confirmDiscard(() ->
+    {
+      loadStage(v);
+      resetHistory();
+    }), 'Stage');
+    stageBox.button('Stage', 190, 8, 128, 'Reload', () -> confirmDiscard(() ->
+    {
+      if (loadStage(stageId)) resetHistory();
+    }), 'Load the stage file again (drops unsaved edits)');
+    stageBox.button('Stage', 190, 36, 128, 'Load Template', () -> confirmDiscard(() ->
+    {
+      newStage('golden-stage');
+      resetHistory();
+    }), 'Start from the empty FNF stage template (Boyfriend, Opponent, Girlfriend)', 0xFFE02020);
+
+    // Meta | Data | Object
+    tabBox = box(new PsychBox('stagetabs', FlxG.width - TAB_BOX_W - 10, 40 + PsychBox.TAB_H + 64 + 12, TAB_BOX_W, TAB_BOX_H, ['Meta', 'Data', 'Object']));
+    // the Object tab shows the inspector on top of this box: draw it after the box
+    if (inspector != null)
+    {
+      remove(inspector, true);
+      add(inspector);
+    }
+    var t = tabBox;
+    t.onTab = v -> trace('[GOLDEN EDITOR] Stage Editor: tab "$v"');
+    // Meta
+    t.label('Meta', 10, 6, 'Display Name:');
+    t.field('Meta', 10, 22, 300, () -> raw?.name ?? '', v -> edit(() -> raw.name = v), 'Display name');
+    t.label('Meta', 10, 48, 'Save As (stage id):');
+    t.field('Meta', 10, 64, 180, () -> saveAsId, v -> saveAsId = EditorFiles.safeId(v), 'Save as id');
+    t.button('Meta', 200, 62, 110, 'Save As', () ->
+    {
+      if (saveAsId == '')
+      {
+        notify('Type an id for the copy first.', 0xFFFFB347);
+        return;
+      }
+      stageId = saveAsId;
+      saveAsId = '';
+      doSave();
+      t.refresh();
+    }, 'Save a copy under a new id (data/stages/<id>.json)');
+    t.liveLabel('Meta', 10, 96, 300, () -> 'Saving into: ' + (EditorFiles.target() ?? '(no mod)'));
+    t.button('Meta', 10, 114, 140, 'Change Mod', cycleTarget, 'Mod the editor saves into (click to cycle)');
+    t.button('Meta', 160, 114, 150, 'Test Stage', testStage, 'Save, then play a song on this stage (F9 returns here)');
+    t.button('Meta', 10, 146, 140, 'Undo', undo, 'Undo (Ctrl+Z)');
+    t.button('Meta', 160, 146, 150, 'Redo', redo, 'Redo (Ctrl+Y)');
+    t.button('Meta', 10, 178, 140, 'Editors', () ->
+    {
+      exitTarget = 'hub';
+      leave();
+    }, 'Back to the Editors list');
+    t.button('Meta', 160, 178, 150, 'Main Menu', () ->
+    {
+      exitTarget = 'menu';
+      leave();
+    }, 'Back to the main menu (Esc)');
+    t.label('Meta', 10, 214, 'Folders: pick one for the selection in Object.\nNew > New folder... makes one.', 0xFFCFCFCF);
+    // Data
+    t.label('Data', 10, 6, 'Compiled Assets:');
+    t.dropdown('Data', 10, 22, 160, () ->
+    {
+      var d = DIRECTORIES.copy();
+      var cur:String = raw?.directory ?? 'shared';
+      if (!d.contains(cur)) d.push(cur);
+      return d;
+    }, () -> raw?.directory ?? 'shared', v -> edit(() -> raw.directory = v), 'Compiled Assets');
+    t.label('Data', 10, 52, 'Camera Offsets:');
+    var ys = [86, 126, 166];
+    for (i in 0...3)
+    {
+      var c = ['dad', 'gf', 'bf'][i];
+      t.label('Data', 10, ys[i] - 16, ['Opponent:', 'Girlfriend:', 'Boyfriend:'][i]);
+      t.stepper('Data', 10, ys[i], 50, () -> camOff(c, 0), v -> edit(() -> setCamOff(c, 0, v)), 10, null, null, '$c camera X');
+      t.stepper('Data', 110, ys[i], 50, () -> camOff(c, 1), v -> edit(() -> setCamOff(c, 1, v)), 10, null, null, '$c camera Y');
+    }
+    t.label('Data', 10, 196, 'Camera Data:');
+    t.label('Data', 10, 214, 'Zoom:');
+    t.stepper('Data', 10, 230, 50, () -> num(raw, 'cameraZoom', 1.0), v -> edit(() -> raw.cameraZoom = Math.max(0.05, v)), 0.05, 0.05, 5, 'Zoom');
+    t.label('Data', 10, 260, 'Songs and events move the camera; the stage\nsets the zoom and these offsets.', 0xFFCFCFCF);
+    t.button('Data', 200, 300, 110, 'Save', doSave, 'Save into the target mod (Ctrl+S)');
+    t.selectTab('Data');
+
+    // bottom: camera target (click to change), F1 help, grid check boxes
+    camText = ui(new FlxText(40, FlxG.height - 44, 420, '', 24));
+    camText.setFormat(Paths.font('vcr.ttf'), 24, FlxColor.WHITE, LEFT, OUTLINE, 0xFF000000);
+    camText.borderSize = 2;
+    camHit = box(new PsychBox('camtarget', 40, FlxG.height - 44, 420, 30, ['Camera'], true));
+    var help = ui(new FlxText(0, FlxG.height - 44, FlxG.width, 'Press F1 for Help', 24));
+    help.setFormat(Paths.font('vcr.ttf'), 24, FlxColor.WHITE, CENTER, OUTLINE, 0xFF000000);
+    help.borderSize = 2;
+    var checks = box(new PsychBox('grid', FlxG.width - 340, FlxG.height - 34, 290, 24, ['Grid'], true));
+    checks.check('Grid', 0, 4, 'Show Grid?', () -> showGrid, v ->
+    {
+      showGrid = v;
+      trace('[GOLDEN EDITOR] Stage Editor: grid ${showGrid ? "on" : "off"}');
+    });
+    checks.check('Grid', 140, 4, 'Snap to Grid?', () -> snapGrid, v ->
+    {
+      snapGrid = v;
+      trace('[GOLDEN EDITOR] Stage Editor: snap ${snapGrid ? "on" : "off"}');
+    });
+    barText = ui(new FlxText(400, 10, FlxG.width - 400 - TAB_BOX_W - 30, '', 14));
+    barText.setFormat(Paths.font('vcr.ttf'), 14, FlxColor.WHITE, CENTER, OUTLINE, 0xFF000000);
+    barText.borderSize = 2;
+  }
+
+  function camOff(c:String, i:Int):Float
+  {
+    var d:Dynamic = raw == null ? null : Reflect.field(raw.characters, c);
+    if (d == null || d.cameraOffsets == null) return 0;
+    return d.cameraOffsets[i];
+  }
+
+  function setCamOff(c:String, i:Int, v:Float):Void
+  {
+    var d:Dynamic = Reflect.field(raw.characters, c);
+    if (d.cameraOffsets == null) d.cameraOffsets = [0.0, 0.0];
+    d.cameraOffsets[i] = v;
+  }
+
+  function moveSelected(d:Int):Void
+  {
+    if (selected.length != 1) return;
+    var k = selected[0];
+    edit(() -> moveOrder(k, d));
+  }
+
+  function newObject(kind:String):Void
+  {
+    switch (kind)
+    {
+      case 'Import image...':
+        importImage();
+      case 'Colour box':
+        addColorBox();
+      case 'Existing image...':
+        openSubState(new golden.ui.GoldenDialogs.GoldenPromptSubState('Image key already in the game or a mod (e.g. stageback):', existingKey, v ->
+        {
+          existingKey = v.trim();
+          if (existingKey != '') addImageFromKey(existingKey);
+        }));
+      case 'New folder...':
+        openSubState(new golden.ui.GoldenDialogs.GoldenPromptSubState('New folder name:', '', v ->
+        {
+          var nf = v.trim();
+          if (nf == '' || (meta.folderList : Array<String>).contains(nf)) return;
+          edit(() -> (meta.folderList : Array<String>).push(nf));
+          trace('[GOLDEN EDITOR] Stage Editor: folder "$nf" created');
+        }));
+      default:
+    }
+    tabBox.selectTab('Object');
+  }
+
+  static final CAM_CYCLE:Array<String> = ['', 'bf', 'dad', 'gf'];
+
+  /** Per-frame upkeep of the Psych layout: the Object tab shows the inspector, camera text, list selection. */
+  function updatePsychStage():Void
+  {
+    var showInsp = tabBox.selected == 'Object' && !tabBox.folded;
+    if (inspector.visible != showInsp)
+    {
+      inspector.visible = showInsp;
+      inspector.active = showInsp;
+      // the group setter shows every row: re-run the layout so rows outside the panel hide again
+      if (showInsp) inspector.setHeight(inspector.ph);
+    }
+    if (inspector.x != tabBox.x || inspector.y != tabBox.y + PsychBox.TAB_H)
+    {
+      inspector.x = tabBox.x;
+      inspector.y = tabBox.y + PsychBox.TAB_H;
+    }
+    camText.text = 'Camera Target: ' + (cameraView ? CHAR_LABEL.get(cameraTarget) : 'Free');
+    if (FlxG.mouse.justReleased && subState == null && EditorUI.mouseOver(camUI, camText.x, camText.y, camText.textField.textWidth + 8, 30))
+    {
+      var i = CAM_CYCLE.indexOf(cameraView ? cameraTarget : '');
+      var n = CAM_CYCLE[(i + 1) % CAM_CYCLE.length];
+      if (n == '') setCameraView(false);
+      else
+      {
+        cameraTarget = n;
+        setCameraView(true);
+      }
+    }
+    var sel = selected.join(',');
+    if (sel != lastSel)
+    {
+      lastSel = sel;
+      spriteBox.refresh();
+    }
+    if (FlxG.keys.justPressed.F1 && subState == null) openSubState(new golden.ui.GoldenDialogs.GoldenMessageSubState('Stage Editor - Help', [
+      'Click an object (or pick it in the Sprite List) to select it; Shift+click adds more.',
+      'Drag to move. Arrows nudge (Shift x10). Page Up / Down: layer. Delete: remove.',
+      'Ctrl+C / Ctrl+V copy / paste   Ctrl+D duplicate   H hide   L lock',
+      'G grid   N snap   C camera view   Home reset view',
+      'Mouse wheel zoom   Right-drag / Space+drag pan',
+      'Ctrl+S save   Ctrl+Z / Ctrl+Y undo / redo   Esc back'
+    ].join('\n')));
   }
 
   // ---- document ----------------------------------------------------------------------------------
@@ -498,10 +772,11 @@ class StageEditorState extends GoldenEditorState
   }
 
   override public function workspaceCenter():{x:Float, y:Float}
-    return {x: (leftW + (FlxG.width - rightW)) / 2, y: (GoldenEditorState.TOP + (FlxG.height - GoldenEditorState.BOTTOM - BAR_H)) / 2};
+    return floatingUI() ? {x: FlxG.width / 2, y: FlxG.height / 2} : {x: (leftW + (FlxG.width - rightW)) / 2, y: (GoldenEditorState.TOP + (FlxG.height - GoldenEditorState.BOTTOM - BAR_H)) / 2};
 
   override public function mouseInWorkspace():Bool
   {
+    if (floatingUI()) return super.mouseInWorkspace();
     var p = FlxG.mouse.getViewPosition(camUI);
     var r = p.x > leftW && p.x < FlxG.width - rightW && p.y > GoldenEditorState.TOP && p.y < FlxG.height - GoldenEditorState.BOTTOM - BAR_H;
     p.put();
@@ -530,6 +805,11 @@ class StageEditorState extends GoldenEditorState
   function rebuildBrowser():Void
   {
     if (raw == null) return;
+    if (browser == null)
+    {
+      spriteBox?.refresh();
+      return;
+    }
     var items:Array<BrowserItem> = [];
     var rev = order.copy();
     rev.reverse(); // front first, like a layer list
@@ -795,6 +1075,12 @@ class StageEditorState extends GoldenEditorState
   function rebuildInspector():Void
   {
     inspectorDirty = false;
+    if (stageBox != null)
+    {
+      stageBox.refresh();
+      tabBox.refresh();
+      spriteBox.refresh();
+    }
     inspector.clearRows();
     if (selected.length == 1)
     {
@@ -813,7 +1099,12 @@ class StageEditorState extends GoldenEditorState
           if (v == '(none)') Reflect.deleteField(meta.folders, s) else Reflect.setField(meta.folders, s, v);
       }));
     }
-    inspectStage();
+    if (floatingUI())
+    {
+      if (selected.length == 0) inspector.addNote('Pick an object in the Sprite List (or click it in the stage) to edit it here.');
+    }
+    else
+      inspectStage();
   }
 
   function inspectProp(k:String):Void
@@ -1357,6 +1648,7 @@ class StageEditorState extends GoldenEditorState
     drawOverlay();
     updateBar();
     if (inspectorDirty) rebuildInspector();
+    if (spriteBox != null) updatePsychStage();
   }
 
   override function create():Void
