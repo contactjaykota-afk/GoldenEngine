@@ -13,6 +13,7 @@ import openfl.geom.Rectangle;
 import funkin.util.FileUtil;
 import golden.audio.UISound;
 import golden.editor.EditorUI;
+import golden.editor.PsychBox;
 import golden.editor.GoldenEditorState;
 import golden.editor.anim.RigData;
 
@@ -198,6 +199,27 @@ class AnimationStudioState extends GoldenEditorState
     ];
     // Tools panel (like Animate's): key + name, so beginners see what each tool is
     var names = ['move' => 'Select', 'rotate' => 'Rotate', 'scale' => 'Scale', 'pivot' => 'Pivot', 'pan' => 'Hand', 'zoom' => 'Zoom', 'paint' => 'Brush', 'erase' => 'Eraser'];
+    if (floatingUI())
+    {
+      // Psych layout: the drawing tools in a small grey box (2 columns), left of the properties
+      var g = new flixel.group.FlxSpriteGroup();
+      g.scrollFactor.set();
+      var gh = 8 + Std.int((tools.length + 1) / 2) * 28 + 4;
+      g.add(EditorUI.rect(0, 0, 176, gh, PsychBox.BODY));
+      for (i in 0...tools.length)
+      {
+        var t = tools[i];
+        var b = new EButton(8 + (i % 2) * 82, 8 + Std.int(i / 2) * 28, 78, 24, t[1] + ' ' + names.get(t[0]), () -> setTool(t[0]), t[2]);
+        toolButtons.set(t[0], b);
+        g.add(b);
+      }
+      ui(g);
+      g.x = FlxG.width - rightW - 10 - 176 - 10;
+      g.y = 10 + PsychBox.TAB_H;
+      frames.push(ui(new FloatFrame(g, 'Tools', () -> {w: 176, h: gh})));
+    }
+    else
+    {
     ui(EditorUI.rect(leftW, GoldenEditorState.TOP, 86, 22 + tools.length * 30, 0xCC15121C));
     ui(EditorUI.text(leftW + 8, GoldenEditorState.TOP + 4, 80, 'TOOLS', 11, EditorUI.ACCENT));
     for (i in 0...tools.length)
@@ -205,6 +227,7 @@ class AnimationStudioState extends GoldenEditorState
       var t = tools[i];
       var b = new EButton(leftW + 4, GoldenEditorState.TOP + 20 + i * 30, 78, 26, t[1] + ' ' + names.get(t[0]), () -> setTool(t[0]), t[2]);
       toolButtons.set(t[0], ui(b));
+    }
     }
     setTool('move');
 
@@ -214,7 +237,15 @@ class AnimationStudioState extends GoldenEditorState
     browser.collapse('Import');
     browser.collapse('Projects');
     inspector = ui(new Inspector(FlxG.width - rightW, GoldenEditorState.TOP, rightW, FlxG.height - GoldenEditorState.TOP - GoldenEditorState.BOTTOM));
-    timeline = ui(new Timeline(this, leftW, FlxG.height - GoldenEditorState.BOTTOM - TL_H, FlxG.width - leftW - rightW, TL_H));
+    var tlW = FlxG.width - leftW - rightW;
+    timeline = ui(new Timeline(this, leftW, FlxG.height - GoldenEditorState.BOTTOM - TL_H, tlW, TL_H));
+    if (floatingUI())
+    {
+      // Psych layout: the timeline is a floating box at the bottom-left
+      timeline.x = 10;
+      timeline.y = FlxG.height - TL_H - 10;
+      frames.push(ui(new FloatFrame(timeline, 'Timeline', () -> {w: tlW, h: TL_H})));
+    }
     resetHistory();
   }
 
@@ -1612,14 +1643,21 @@ class AnimationStudioState extends GoldenEditorState
 
   // ---- workspace interaction ---------------------------------------------------------------------
 
+  override function floatingUI():Bool
+    return true;
+
+  override function floatReserveBottomLeft():Float
+    return TL_H + PsychBox.TAB_H + 22;
+
   override public function workspaceCenter():{x:Float, y:Float}
-    return {x: (leftW + 44 + (FlxG.width - rightW)) / 2, y: (GoldenEditorState.TOP + (FlxG.height - GoldenEditorState.BOTTOM - TL_H)) / 2};
+    return floatingUI() ? {x: FlxG.width / 2 - 40, y: (FlxG.height - TL_H) / 2} : {x: (leftW + 44 + (FlxG.width - rightW)) / 2, y: (GoldenEditorState.TOP + (FlxG.height - GoldenEditorState.BOTTOM - TL_H)) / 2};
 
   override function leftDragPans():Bool
     return tool == 'pan';
 
   override public function mouseInWorkspace():Bool
   {
+    if (floatingUI()) return super.mouseInWorkspace();
     var p = FlxG.mouse.getViewPosition(camUI);
     var r = p.x > leftW + 44 && p.x < FlxG.width - rightW && p.y > GoldenEditorState.TOP && p.y < FlxG.height - GoldenEditorState.BOTTOM - TL_H;
     p.put();

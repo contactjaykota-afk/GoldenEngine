@@ -45,6 +45,10 @@ class MainMenuEditorState extends GoldenEditorState
       'R / E rotate (Shift 15 deg)   Page Up / Down layer'
     ];
 
+  // Psych Engine layout: floating grey boxes over a full-window preview (user direction 2026-11-30)
+  override function floatingUI():Bool
+    return true;
+
   override function buildEditor():Void
   {
     scene = new flixel.group.FlxGroup();
@@ -99,7 +103,7 @@ class MainMenuEditorState extends GoldenEditorState
       leaving = true;
       FlxG.switchState(() -> new funkin.ui.mainmenu.MainMenuState());
     }, 'Save and open the real main menu');
-    camWorld.zoom = (FlxG.width - leftW - rightW) / FlxG.width;
+    camWorld.zoom = floatingUI() ? 0.5 : (FlxG.width - leftW - rightW) / FlxG.width;
     centerWorkspaceOn(FlxG.width / 2, FlxG.height / 2);
     rebuildBrowser();
     resetHistory();

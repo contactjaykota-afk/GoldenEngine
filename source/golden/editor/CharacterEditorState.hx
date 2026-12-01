@@ -115,6 +115,10 @@ class CharacterEditorState extends GoldenEditorState
   override function floatingUI():Bool
     return true;
 
+  // (Save, mod and exits are in the Settings box's File tab)
+  override function floatTools():Bool
+    return false;
+
   override function buildEditor():Void
   {
     leftW = 0;
@@ -282,7 +286,7 @@ class CharacterEditorState extends GoldenEditorState
       trace('[GOLDEN EDITOR] Character Editor: health colour from icon $col');
     }, 'Use the main colour of the health icon');
     c.button('Character', 143, 220, 92, 'FNF Colour', () -> edit(() -> healthCol = ''), 'Use FNF\'s default health bar colour');
-    c.liveLabel('Character', 242, 223, 120, () -> 'Type: ${data?.renderType ?? "?"}', 0xFFD0D0D0);
+    c.liveLabel('Character', 242, 223, 120, () -> '${data?.renderType ?? "?"}', 0xFFD0D0D0);
   }
 
   function characterIds():Array<String>

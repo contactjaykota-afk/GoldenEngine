@@ -34,6 +34,10 @@ class AssetManagerState extends GoldenEditorState
   public function new()
     super('Mod Asset Manager');
 
+  // Psych Engine layout: floating grey boxes over a full-window preview (user direction 2026-11-30)
+  override function floatingUI():Bool
+    return true;
+
   override function buildEditor():Void
   {
     browser = ui(new Browser(0, GoldenEditorState.TOP, leftW + 60, FlxG.height - GoldenEditorState.TOP - GoldenEditorState.BOTTOM));

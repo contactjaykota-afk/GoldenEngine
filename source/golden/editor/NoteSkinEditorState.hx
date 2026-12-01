@@ -76,6 +76,10 @@ class NoteSkinEditorState extends GoldenEditorState
   public function new()
     super('Note Skin Editor');
 
+  // Psych Engine layout: floating grey boxes over a full-window preview (user direction 2026-11-30)
+  override function floatingUI():Bool
+    return true;
+
   override function buildEditor():Void
   {
     preview = new FlxSpriteGroup();

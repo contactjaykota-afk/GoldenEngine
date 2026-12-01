@@ -75,6 +75,10 @@ class GameOverEditorState extends GoldenEditorState
   public function new()
     super('Game Over Editor');
 
+  // Psych Engine layout: floating grey boxes over a full-window preview (user direction 2026-11-30)
+  override function floatingUI():Bool
+    return true;
+
   override function buildEditor():Void
   {
     preview = new FlxSpriteGroup();
@@ -101,7 +105,7 @@ class GameOverEditorState extends GoldenEditorState
     addTool('New Setup', newSetup, 'Add another Game Over setup');
     addTool('Play Death', () -> playPreview(false), 'Preview the death animation and music');
     addTool('Retry', () -> playPreview(true), 'Preview the retry (confirm) animation and end music');
-    camWorld.zoom = 0.6;
+    camWorld.zoom = floatingUI() ? 0.5 : 0.6;
     centerWorkspaceOn(FlxG.width / 2, FlxG.height / 2);
     rebuildBrowser();
     resetHistory();
@@ -221,7 +225,7 @@ class GameOverEditorState extends GoldenEditorState
       preview.add(t);
     }
     var z:Float = s.cameraZoom ?? 1.0;
-    camWorld.zoom = 0.6 * (z > 0 ? z : 1);
+    camWorld.zoom = (floatingUI() ? 0.5 : 0.6) * (z > 0 ? z : 1);
   }
 
   function playPreview(retry:Bool):Void

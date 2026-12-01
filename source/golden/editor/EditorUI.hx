@@ -456,6 +456,11 @@ class Inspector extends FlxSpriteGroup
     scrollFactor.set();
   }
 
+  /** Floating layout: grow / shrink with the content up to this height (0 = fixed height). */
+  public var fitMax:Int = 0;
+
+  var fitting:Bool = false;
+
   /** Change the panel height (editors with a resizable layout). */
   public function setHeight(h:Int):Void
   {
@@ -977,6 +982,17 @@ class Inspector extends FlxSpriteGroup
       total += r.h;
     }
     contentH = total;
+    // floating Psych box: the panel is only as tall as its rows (up to fitMax), no empty grey space
+    if (fitMax > 0)
+    {
+      var want = Std.int(Math.max(60, Math.min(fitMax, total + 10)));
+      if (want != ph && !fitting)
+      {
+        fitting = true;
+        setHeight(want);
+        fitting = false;
+      }
+    }
   }
 
   /** Fold / unfold a section by its header title. */
@@ -1106,6 +1122,20 @@ class Browser extends FlxSpriteGroup
     scrollFactor.set();
   }
 
+  /** Floating layout: grow / shrink with the content up to this height (0 = fixed height). */
+  public var fitMax:Int = 0;
+
+  /** Change the panel height (floating Psych boxes are shorter than the old full-height sidebar). */
+  public function setHeight(h:Int):Void
+  {
+    ph = h;
+    var bg = members[0];
+    bg.setGraphicSize(pw, h);
+    bg.updateHitbox();
+    bg.y = y;
+    needsRebuild = true;
+  }
+
   /** Start a folder collapsed (until the user opens it). */
   public function collapse(folder:String):Void
     if (!collapsed.exists(folder)) collapsed.set(folder, true);
@@ -1156,6 +1186,11 @@ class Browser extends FlxSpriteGroup
       }
     }
     contentH = yy - top;
+    if (fitMax > 0)
+    {
+      var want = Std.int(Math.max(80, Math.min(fitMax, contentH + top + 8)));
+      if (want != ph) setHeight(want); // rows are laid out again next frame with the new height
+    }
   }
 
   function addRowSprite(yy:Float, h:Int, item:Null<BrowserItem>, folder:String, label:String, depth:Int, isFolder:Bool):Void

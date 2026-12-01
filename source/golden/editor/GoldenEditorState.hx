@@ -9,6 +9,7 @@ import flixel.util.FlxColor;
 import funkin.ui.MusicBeatState;
 import golden.audio.UISound;
 import golden.editor.EditorUI;
+import golden.editor.PsychBox;
 import golden.input.GoldenInput;
 
 /**
@@ -72,6 +73,123 @@ class GoldenEditorState extends MusicBeatState
   /** Toolbar and status bar parts (hidden in the floating layout). */
   var chrome:Array<flixel.FlxBasic> = [];
 
+  /** Floating layout: the toolbar buttons go into a grey box (editors with their own boxes turn it off). */
+  function floatTools():Bool
+    return true;
+
+  /** Height kept free at the bottom-left for an editor's own box (the browser stops above it). */
+  function floatReserveBottomLeft():Float
+    return 0;
+
+  /** Title on a panel's floating box. */
+  function floatTitle(panel:flixel.group.FlxSpriteGroup):String
+    return Std.isOfType(panel, Inspector) ? 'Properties' : (Std.isOfType(panel, Browser) ? 'Library' : editorTitle);
+
+  /** Floating boxes made from the old side panels and toolbar (see `makeFloating`). */
+  public var frames:Array<FloatFrame> = [];
+
+  /**
+   * Floating layout: turn the fixed side panels into Psych boxes. The toolbar buttons are gathered into a
+   * box at the top-left (titled with the editor's name), the browser goes under it and the inspector to the
+   * top-right; all are shorter than the window, can be dragged by their tab and folded with `_`. The
+   * workspace then fills the window (leftW / rightW = 0).
+   */
+  function makeFloating():Void
+  {
+    var top = 10.0 + PsychBox.TAB_H;
+    if (floatTools())
+    {
+      var btns:Array<EButton> = [];
+      for (c in chrome)
+        if (Std.isOfType(c, EButton)) btns.push(cast c);
+      // the editor's own tools first, then Save / Mod / Editors / Main Menu
+      var right = btns.slice(0, 4);
+      right.reverse();
+      right.unshift(right.splice(2, 1)[0]); // Save, Mod, Editors, Main Menu
+      var ordered = btns.slice(4).concat([right[0], right[1], right[2], right[3]]);
+      var bw = 262;
+      var g = new flixel.group.FlxSpriteGroup();
+      g.scrollFactor.set();
+      var bg = EditorUI.rect(0, 0, bw, 10, PsychBox.BODY);
+      g.add(bg);
+      var bx = 8.0, by = 8.0;
+      for (b in ordered)
+      {
+        remove(b, true);
+        if (bx + b.bw > bw - 8 && bx > 8)
+        {
+          bx = 8;
+          by += 30;
+        }
+        b.setPosition(bx, by);
+        g.add(b);
+        bx += b.bw + 4;
+      }
+      var gh = Std.int(by + 26 + 8);
+      bg.setGraphicSize(bw, gh);
+      bg.updateHitbox();
+      ui(g);
+      g.x = 10;
+      g.y = top;
+      for (b in ordered)
+        b.relog();
+      frames.push(ui(new FloatFrame(g, editorTitle, () -> {w: bw, h: gh})));
+      top += gh + 12 + PsychBox.TAB_H;
+    }
+    var panels:Array<flixel.group.FlxSpriteGroup> = [];
+    for (m in members)
+      if ((Std.isOfType(m, Inspector) || Std.isOfType(m, Browser)) && !noAutoFrame.contains(m)) panels.push(cast m);
+    for (p in panels)
+    {
+      if (Std.isOfType(p, Browser))
+      {
+        var b:Browser = cast p;
+        b.fitMax = Std.int(Math.min(b.ph, Math.min(380, FlxG.height - top - 12 - floatReserveBottomLeft())));
+        b.setHeight(b.fitMax);
+        b.x = 10;
+        b.y = top;
+        frames.push(ui(new FloatFrame(b, floatTitle(b), () -> {w: b.pw, h: b.ph})));
+      }
+      else
+      {
+        var i:Inspector = cast p;
+        var iy = 10.0 + PsychBox.TAB_H;
+        i.fitMax = Std.int(Math.min(i.ph, Math.min(470, FlxG.height - iy - 150)));
+        i.setHeight(i.fitMax);
+        i.x = FlxG.width - i.pw - 10;
+        i.y = iy;
+        i.refresh();
+        frames.push(ui(new FloatFrame(i, floatTitle(i), () -> {w: i.pw, h: i.ph})));
+      }
+    }
+    leftW = 0;
+    rightW = 0;
+    trace('[GOLDEN EDITOR] $editorTitle: floating Psych boxes (${frames.length})');
+  }
+
+  /** Psych boxes an editor builds itself (the mouse over them is not in the workspace). */
+  public var boxes:Array<PsychBox> = [];
+
+  /** Panels the editor places itself (not wrapped by `makeFloating`). */
+  var noAutoFrame:Array<flixel.FlxBasic> = [];
+
+  /** Add a Psych box to the UI and to the boxes the workspace checks. */
+  public function box(b:PsychBox):PsychBox
+  {
+    boxes.push(b);
+    return ui(b);
+  }
+
+  /** Is the mouse over one of the floating boxes? */
+  public function overFloating():Bool
+  {
+    for (f in frames)
+      if (f.containsMouse()) return true;
+    for (b in boxes)
+      if (b.containsMouse()) return true;
+    return false;
+  }
+
   /** The Event System uses Golden's studio look; the other editors the Psych in-game editor look. */
   function editorTheme():String
     return 'psych';
@@ -108,14 +226,24 @@ class GoldenEditorState extends MusicBeatState
     addToolRight('Save (Ctrl+S)', doSave, 'Save into the target mod');
     targetButton = addToolRight('Mod: ' + (EditorFiles.target() ?? '(none)'), cycleTarget, 'Mod the editor saves into (click to change)', 150);
 
-    buildEditor();
-    buildShortcutHelp();
     if (floatingUI())
+    {
+      // Psych grey boxes instead of translucent black panels
+      EditorUI.PANEL = PsychBox.BODY;
+      EditorUI.PANEL2 = 0xEE474747;
+    }
+    buildEditor();
+    if (floatingUI())
+    {
+      makeFloating();
       for (c in chrome)
-      {
-        c.visible = false;
-        c.active = false;
-      }
+        if (!(floatTools() && Std.isOfType(c, EButton)))
+        {
+          c.visible = false;
+          c.active = false;
+        }
+    }
+    buildShortcutHelp();
     toasts = new Toasts();
     toasts.centered = floatingUI();
     ui(toasts);
@@ -148,8 +276,15 @@ class GoldenEditorState extends MusicBeatState
     if (!showShortcutHelp()) return;
     var lines = shortcutHelp().concat(['Ctrl+S save   Ctrl+Z / Ctrl+Y undo / redo', 'Mouse wheel zoom   Right-drag pan   Esc back']);
     var t = EditorUI.text(leftW + 8, 0, FlxG.width - leftW - rightW - 16, lines.join('\n'), 12, EditorUI.TEXT);
+    if (floatingUI())
+    {
+      // Psych: the key list sits in the bottom-right corner
+      t.setFormat(Paths.font('vcr.ttf'), 14, EditorUI.TEXT, RIGHT);
+      t.fieldWidth = 600;
+      t.x = FlxG.width - 610;
+    }
     t.setBorderStyle(OUTLINE, FlxColor.BLACK, 1.5);
-    t.y = shortcutBottom() - t.height;
+    t.y = (floatingUI() ? FlxG.height - 8 : shortcutBottom()) - t.height;
     t.alpha = 0.9;
     shortcutText = ui(t);
     EditorUI.mapLog('shortcuts', t.x, t.y, t.width, t.height);
@@ -360,8 +495,9 @@ class GoldenEditorState extends MusicBeatState
   /** Is the mouse over the workspace (not over a panel)? */
   public function mouseInWorkspace():Bool
   {
+    if (overFloating()) return false;
     var p = FlxG.mouse.getViewPosition(camUI);
-    var r = p.x > leftW && p.x < FlxG.width - rightW && p.y > TOP && p.y < FlxG.height - BOTTOM;
+    var r = floatingUI() ? p.x >= 0 && p.x < FlxG.width && p.y >= 0 && p.y < FlxG.height : p.x > leftW && p.x < FlxG.width - rightW && p.y > TOP && p.y < FlxG.height - BOTTOM;
     p.put();
     return r;
   }
@@ -376,7 +512,7 @@ class GoldenEditorState extends MusicBeatState
 
   /** Screen centre of the visible workspace (subclasses with extra panels override it). */
   public function workspaceCenter():{x:Float, y:Float}
-    return {x: (leftW + (FlxG.width - rightW)) / 2, y: (TOP + (FlxG.height - BOTTOM)) / 2};
+    return floatingUI() ? {x: (282 + FlxG.width - 350) / 2, y: FlxG.height / 2} : {x: (leftW + (FlxG.width - rightW)) / 2, y: (TOP + (FlxG.height - BOTTOM)) / 2};
 
   public function centerWorkspaceOn(x:Float, y:Float):Void
   {
