@@ -32,6 +32,13 @@ A bug is only marked fixed after its regression test has been re-run.
   menu (both looks), the flash picture in the game, the Dialogue Editor preview (speaker portrait + speech
   box), A / D / W / S / O / P / Enter, Save, song link (dialogue before the countdown), Test in Song.
 
+### GE-038 — Song Lighting not run yet; Song Editor removed — medium (process)
+- Song Lighting (editor + `golden.GoldenLighting` in PlayState) passed the whole-game type-check only. Not
+  verified: the stage preview, adding / dragging lights and dark areas, sprite-sheet bulbs swinging, flicker,
+  shadows following the characters, saving, Test Song, and the look in game (zIndex order on every stage).
+- The Song Editor (Freeplay metadata) was removed at the user's request (2026-11-30); its Linux test
+  song-editor-linux.sh was deleted. Song metadata is edited in the JSON files (or the Chart Editor).
+
 ### GE-036 — Linux e2e editor scripts use the old editor UI ids — medium (test-only)
 - The Character / Stage / Week editor Psych layouts replaced the toolbar, Browser and Inspector ids the Linux
   scripts click (char-editor-linux.sh, stage / week editor scripts, editors3-linux.sh). They need new ids

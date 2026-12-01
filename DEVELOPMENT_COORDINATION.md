@@ -161,6 +161,10 @@ Use it as a visual reference (layout, proportions, colour), not as code or asset
   (`golden.GoldenDialogue`, PlayState plays the dialogue before the countdown). **PlayState.hx and
   MainMenuState.hx changed** (small Golden hooks) — Claude A please note. Tests: type-check + unit 190/190
   only; no run yet (GE-037).
+- 2026-11-30 — Claude B: user removed the Song Editor (Freeplay metadata) and the planned CapCut song timeline
+  ("we already got the event system"); replaced by **Song Lighting** (`golden.editor.SongLightingState`,
+  `golden.GoldenLighting`, `data/golden/lighting/<song>.json`; PlayState attaches it after the characters
+  and detaches it in performCleanup). PlayState.hx changed again (Claude A please note). Type-check only (GE-038).
 
 ## Next tasks
 

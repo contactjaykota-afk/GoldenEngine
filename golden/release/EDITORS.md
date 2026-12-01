@@ -268,13 +268,25 @@ has a *Remove* button (back to FNF's). *New Setup* adds more setups; turn on **P
 *Assign* them to songs. *Play Death* / *Retry* preview. Saved as `data/golden/gameover.json`, used by the
 real Game Over screen.
 
-## Song Editor
-How a song shows up in **Freeplay** and what it plays with: song name, artist, charter, album (Freeplay
-album art), star rating per difficulty, the list of difficulties, the Freeplay preview clip (start/end),
-player / opponent / girlfriend, stage and note style. The preview shows the name in FNF lettering with the
-album art and stars. Saving writes a copy of the song's metadata into the mod
-(`data/songs/<id>/<id>-metadata.json`; the original stays) and *Open Freeplay* shows it. New songs
-(audio + notes) are made in the Chart Editor (*New song* button); weeks in the Week Editor.
+## Song Lighting
+Light a song's real stage (with its characters). **Darkness** dims the whole stage in a colour.
+**Dark areas** are rectangles with soft edges, behind the characters (only the background goes dark) or in
+front of them. **Lights** are soft glows: fixed, following a character (*Glow on Boyfriend / Opponent*), or
+hanging from a **sprite sheet** such as a light bulb (*Add Light > Light bulb (sprite sheet)...*; a PNG, plus
+its Sparrow XML if animated): the glow sits at the bulb's lower end and follows its **swing**; lights can
+**flicker**. **Shadows** under Boyfriend, the opponent and Girlfriend follow their feet. Drag lights and dark
+areas on the stage (yellow corner = resize). *Test Song* saves and plays the song (F9 returns). Saved as
+`data/golden/lighting/<song>.json`; the song applies it in game. (The old Song Editor card was removed:
+Freeplay name / artist / album / difficulties are set in `data/songs/<id>/<id>-metadata.json`.)
+
+## Dialogue Editor
+Writes FNF conversations (`data/dialogue/conversations/<id>.json`) with a live preview of the real speaker
+portrait and speech box. Psych keys: **A / D** previous / next line, **W / S** speaker animation, **O**
+remove the line, **P** add a line after it, **Enter** next page. The *Dialogue Line* box sets the character,
+the typing speed, the box (and *Angry Textbox* when the box has an angry animation), the box animation and
+the text (`|` splits pages). The *Conversation* tab sets the file name, background colour, music, ending
+and **Play before song** (`data/golden/songdialogue.json`): the dialogue then plays before that song's
+countdown (optionally only in Story Mode). *Test in Song* saves and plays it.
 
 ## Week Editor
 Story Mode weeks (`data/levels/<id>.json`): name, title graphic, background (colour or image), menu

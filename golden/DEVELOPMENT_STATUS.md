@@ -29,7 +29,9 @@ Counts are from the full regression run listed under "Full regression" below.
 | Item | Status | Evidence |
 |---|---|---|
 | Stage Editor (Golden): hierarchy, mouse move/scale/rotate, properties sections, parallax, animated props, characters, camera view, save as FNF stage, Test Stage | VERIFIED | stage-editor-linux.sh |
-| Song Editor (Freeplay presentation + song settings) | VERIFIED | song-editor-linux.sh (Freeplay finds the renamed song) |
+| Song Editor (Freeplay presentation + song settings) | REMOVED 2026-11-30 (user: replaced by Song Lighting) | — |
+| Song Lighting (darkness, dark areas, lights + sprite-sheet bulbs, shadows) | NOT RUN (type-check only) | Windows runtime test opens it (song_lighting_opens) |
+| Dialogue Editor | NOT RUN (type-check only) | Windows runtime test: opens + P / A / D / W keys |
 | 3D foundation: OBJ loader, CPU renderer, 3D Model Viewer, Model3DSprite from HScript in a song | VERIFIED | ThreeTest (12 unit), model3d-linux.sh |
 | Event System: extra characters / props per song | VERIFIED | extras-linux.sh |
 | Event System: video-editor layout, split, preview zoom, character swap, Stage Object Move / Fade | VERIFIED | eventsystem-ux-linux.sh |
