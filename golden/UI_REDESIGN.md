@@ -37,7 +37,9 @@ Status (2026-11-30, batch 2):
 | Stage Editor | Psych Stage Editor: Sprite List (radio rows) top-left; Move Up / Move Down / New (green) / Duplicate (blue) / Delete (red); "Stage" box (Stage, Reload, Load Template red); Meta / Data / Object tab box (Object = object properties); Camera Target bottom-left (click cycles), "Press F1 for Help", Show Grid? / Snap to Grid? bottom-right |
 | Week Editor | Psych Week Editor: full-size story-menu preview (title top-right, TRACKS, week graphic), Load Week / Story Mode / Save Week bottom-centre, Lock / Week box bottom-right (Songs + sorted Add song list, 3 characters, Background, Display Name, Title Graphic, Week File, Hide Week) |
 | Animation Studio | floating Tools / Timeline / Properties boxes |
-| Note Skin, Main Menu, Game Over, Mod Asset Manager | generic floating boxes (tools, Library, Properties) |
+| Note Skin, Game Over, Mod Asset Manager | generic floating boxes (tools, Library, Properties) |
+| Main Menu Editor (batch 3) | Iris Legacy layout: full-size menu preview (zoom 1); top-left box Menu / Add / File — "Background image file name" + Change BG, "Background Flash image file name" + Change Flash, BG Move / Item Move toggles (drag anywhere moves the background / all entries), Menu look, Import BG, Test Flash; Add Image / Add Sprite (Sparrow) / Add Overlay / Add Entry; Save, Undo, Mod, exits. Menu Items list below, Properties top-right |
+| Dialogue Editor (batch 3, new) | Psych DialogueEditorState: grey background + real FNF speaker portrait and speech box typing the line; help text top-left, "Line: (n / m) - Press A or D", "Animation: x (n / m) - Press W or S"; top-right "Dialogue Line" box (Character, Interval/Speed, Box, Angry Textbox, Box animation, Text, Replay, Test in Song, Load / Save Dialogue) + Conversation tab (id, background colour, music, ending, play before song, Story Mode only) |
 
 ## Design standard — 2026-11-29 (now only for the Chart Editor; superseded above for the other editors)
 

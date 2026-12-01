@@ -148,6 +148,12 @@ in git).
   GitHub Windows runtime test opens the Game Over and Week editors.
 - Linux e2e: see GE-036 (Linux editor scripts need the new ids).
 
+## Main Menu Editor (Iris) + Dialogue Editor (Claude B, 2026-11-30, batch 3) — NOT RUN
+
+- Automated only: Haxe type-check of the whole game (`haxe check.hxml`, no errors), unit tests 190/190.
+- Not run on Windows or Linux (the user asked not to launch the game on their PC; GitHub Actions run
+  pending). See GE-037 for the list of unverified behaviour.
+
 ## Hands-on (screenshots of the running game, Linux)
 
 - Event System: gameplay preview (stage, three characters, strumlines, scrolling notes, splashes, health

@@ -22,6 +22,14 @@ A bug is only marked fixed after its regression test has been re-run.
 - Floating boxes only (generic layout, not yet a Psych-specific layout): Animation Studio, Note Skin, Main
   Menu, Game Over, Mod Asset Manager. Next: Main Menu Editor (Iris-style), new Dialogue Editor, Script Editor.
 
+### GE-037 — Main Menu Editor (Iris layout) and Dialogue Editor not run yet — high (process)
+- Batch 3 was checked by the Haxe type-check of the whole game and the unit tests (190/190) only. The user
+  asked not to launch the game on their PC; the Windows runtime workflow (GitHub Actions) must be run on
+  `claude-b-gameplay-3d`, and nobody has opened these two editors yet. Not verified: the Menu / Add / File
+  box, BG Move / Item Move, Test Flash, added images / sprites / overlays in the editor and the real main
+  menu (both looks), the flash picture in the game, the Dialogue Editor preview (speaker portrait + speech
+  box), A / D / W / S / O / P / Enter, Save, song link (dialogue before the countdown), Test in Song.
+
 ### GE-036 — Linux e2e editor scripts use the old editor UI ids — medium (test-only)
 - The Character / Stage / Week editor Psych layouts replaced the toolbar, Browser and Inspector ids the Linux
   scripts click (char-editor-linux.sh, stage / week editor scripts, editors3-linux.sh). They need new ids

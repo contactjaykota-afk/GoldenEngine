@@ -137,8 +137,9 @@ with real X11 mouse/keyboard input driven by scripts, plus automated Windows CI 
    grey panels, pixel font, compact controls, big preview, gold for selected). Kit-level restyle is done
    (Psych theme + studio theme); per-editor layouts still needed: Character Editor (Psych tab box),
    Animation Studio, Song Editor, Stage Editor, Note Skin Editor, Main Menu Editor, Game Over Editor.
-   **Status 2026-11-30:** Character, Stage and Week editors done in the Psych layout (PsychBox); next Main
-   Menu Editor (Iris Legacy style) and a new Dialogue Editor (Psych style). Do not launch the game on the
+   **Status 2026-11-30:** Character, Stage and Week editors done in the Psych layout (PsychBox); Main Menu Editor
+   (Iris Legacy layout, images / sprites / overlays / flash) and the new Dialogue Editor written 2026-11-30 but NOT
+   run yet (GE-037). Do not launch the game on the
    user's PC for tests (user, 2026-11-30); use GitHub Actions.
 3. **3D Editor (Godot-inspired)** — new workspace: top menus/tabs/playtest, left scene tree + filesystem,
    centre 3D viewport (GPU via OpenFL Context3D; perspective/ortho, orbit/pan/zoom, grid/axes, move/rotate/

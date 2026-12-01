@@ -154,6 +154,13 @@ Use it as a visual reference (layout, proportions, colour), not as code or asset
   User (2026-11-30): **do not launch the game on the user's PC for tests**; use GitHub Actions instead.
   Next: Main Menu Editor (Iris Legacy style: BG / Flash image, BG Move / Item Move, overlays / images /
   sprites), new Dialogue Editor (Psych DialogueEditorState style).
+- 2026-11-30 — Claude B, `claude-b-gameplay-3d`, batch 3: Main Menu Editor in the Iris Legacy layout (BG / Flash
+  image, BG Move / Item Move, Add Image / Sprite / Overlay) — the game applies them (`GoldenMainMenu.flashKey /
+  applyFlash / layers / makeLayer`, `offsetY`; MainMenuState classic + Golden look). New **Dialogue Editor**
+  (Psych layout) for FNF conversations (data/dialogue/conversations) + `data/golden/songdialogue.json`
+  (`golden.GoldenDialogue`, PlayState plays the dialogue before the countdown). **PlayState.hx and
+  MainMenuState.hx changed** (small Golden hooks) — Claude A please note. Tests: type-check + unit 190/190
+  only; no run yet (GE-037).
 
 ## Next tasks
 
