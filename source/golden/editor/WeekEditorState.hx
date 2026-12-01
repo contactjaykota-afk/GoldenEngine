@@ -54,8 +54,8 @@ class WeekEditorState extends GoldenEditorState
   var level:Dynamic;
   var requires:String = '';
   var preview:FlxSpriteGroup;
-  var browser:Browser;
-  var inspector:Inspector;
+
+
   var addSongChoice:String = 'bopeebo';
   var inspectorDirty:Bool = true;
 
@@ -66,29 +66,137 @@ class WeekEditorState extends GoldenEditorState
     super('Week Editor');
   }
 
+  // Psych Engine layout (user direction 2026-11-30: like Psych Engine's week editor)
+  override function floatingUI():Bool
+    return true;
+
+  // Psych's week editor: no side panels, no key list; the boxes are placed by hand
+  override function floatTools():Bool
+    return false;
+
+  override function showShortcutHelp():Bool
+    return false;
+
+  // the preview is the story menu at its real size: no pan / zoom
+  override public function mouseInWorkspace():Bool
+    return false;
+
+  var weekBox:PsychBox;
+  var bottomBox:PsychBox;
+
   override function buildEditor():Void
   {
     preview = new FlxSpriteGroup();
     add(preview);
-    browser = ui(new Browser(0, GoldenEditorState.TOP, leftW, FlxG.height - GoldenEditorState.TOP - GoldenEditorState.BOTTOM));
-    browser.onSelect = it -> confirmDiscard(() -> it.data.id == '' ? newWeek() : loadWeek(it.data.id));
-    inspector = ui(new Inspector(FlxG.width - rightW, GoldenEditorState.TOP, rightW, FlxG.height - GoldenEditorState.TOP - GoldenEditorState.BOTTOM));
-    addTool('New Week', () -> confirmDiscard(newWeek));
-    addTool('Open Story Mode', openStory, 'Save, reload and open Story Mode');
-    camWorld.zoom = (FlxG.width - leftW - rightW) / FlxG.width;
+    camWorld.zoom = 1;
     camWorld.scroll.set(0, 0);
-    centerWorkspaceOn(FlxG.width / 2, FlxG.height / 2);
-    rebuildBrowser();
-    newWeek();
+    newWeek(); // first: the boxes read the week while they are built
+
+    // bottom-centre buttons (Psych: Load Week / Freeplay / Save Week)
+    bottomBox = box(new PsychBox('weekbuttons', 384, FlxG.height - 52, 512, 24, ['Buttons'], true));
+    bottomBox.dropButton('Buttons', 0, 0, 160, 'Load Week', () -> ['+ New week'].concat(LevelRegistry.instance.listEntryIds()),
+      v -> confirmDiscard(() -> v == '+ New week' ? newWeek() : loadWeek(v)), null, 'Open another week (or start a new one)');
+    bottomBox.button('Buttons', 176, 0, 160, 'Story Mode', openStory, 'Save, reload and open Story Mode');
+    bottomBox.button('Buttons', 352, 0, 160, 'Save Week', doSave, 'Save into the target mod (Ctrl+S)');
+
+    // the Week / Lock box (bottom-right)
+    weekBox = box(new PsychBox('week', FlxG.width - 262, FlxG.height - 330, 250, 300, ['Lock', 'Week']));
+    var b = weekBox;
+    b.onTab = t -> trace('[GOLDEN EDITOR] Week Editor: tab "$t"');
+    b.label('Week', 10, 6, 'Songs:');
+    b.field('Week', 10, 22, 208, () -> (level.songs : Array<String>).join(', '), v ->
+    {
+      level.songs = [for (s in v.split(',')) if (s.trim() != '') s.trim().toLowerCase()];
+      changed();
+    }, 'Songs');
+    b.dropdown('Week', 222, 22, 18, () ->
+    {
+      var ids = SongRegistry.instance.listEntryIds();
+      ids.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
+      return ids;
+    }, () -> '', v ->
+    {
+      (level.songs : Array<String>).push(v);
+      trace('[GOLDEN EDITOR] Week Editor: song "$v" added');
+      changed();
+    }, 'Add song');
+    b.label('Week', 10, 46, 'Characters:');
+    for (s in 0...3)
+      b.field('Week', 10 + s * 77, 62, 72, () -> propName(s), v -> setProp(s, v.trim()), ['Opponent', 'Player', 'Girlfriend'][s]);
+    b.label('Week', 10, 88, 'Background Asset:');
+    b.field('Week', 10, 104, 230, () -> level.background ?? '', v ->
+    {
+      level.background = v.trim();
+      changed();
+    }, 'Background');
+    b.label('Week', 10, 130, 'Display Name:');
+    b.field('Week', 10, 146, 230, () -> level.name ?? '', v ->
+    {
+      level.name = v;
+      changed();
+    }, 'Name');
+    b.label('Week', 10, 172, 'Title Graphic:');
+    b.field('Week', 10, 188, 230, () -> level.titleAsset ?? '', v ->
+    {
+      level.titleAsset = v.trim();
+      changed();
+    }, 'Title graphic');
+    b.label('Week', 10, 214, 'Week File:');
+    b.field('Week', 10, 230, 150, () -> levelId, v ->
+    {
+      levelId = EditorFiles.safeId(v);
+      changed();
+    }, 'Week ID');
+    b.check('Week', 10, 256, 'Hide Week from Story Mode?', () -> level.visible != true, v ->
+    {
+      level.visible = !v;
+      changed();
+    });
+    b.label('Week', 10, 280, 'Background: #RRGGBB or an image key', 0xFFCFCFCF);
+
+    b.label('Lock', 10, 6, 'Locked until this week is beaten:');
+    b.dropdown('Lock', 10, 22, 230, () -> ['(none)'].concat(LevelRegistry.instance.listEntryIds().filter(x -> x != levelId)),
+      () -> requires == '' ? '(none)' : requires, v ->
+      {
+        requires = v == '(none)' ? '' : v;
+        changed();
+      }, 'Requires beating');
+    b.label('Lock', 10, 48, 'Difficulties come from each song\n(set in the Chart Editor).', 0xFFCFCFCF);
+    b.liveLabel('Lock', 10, 92, 230, () -> 'Saving into: ' + (EditorFiles.target() ?? '(no mod)'));
+    b.button('Lock', 10, 110, 112, 'Change Mod', cycleTarget, 'Mod the editor saves into (click to cycle)');
+    b.button('Lock', 10, 146, 112, 'Editors', () ->
+    {
+      exitTarget = 'hub';
+      leave();
+    }, 'Back to the Editors list');
+    b.button('Lock', 128, 146, 112, 'Main Menu', () ->
+    {
+      exitTarget = 'menu';
+      leave();
+    }, 'Back to the main menu (Esc)');
+    b.selectTab('Week');
   }
 
-  function rebuildBrowser():Void
+  function propName(s:Int):String
   {
-    var items:Array<BrowserItem> = [{folder: 'Weeks', label: '+ New week', data: {id: ''}}];
-    for (id in LevelRegistry.instance.listEntryIds())
-      items.push({folder: 'Weeks', label: id, data: {id: id}});
-    browser.setItems(items);
+    var props:Array<Dynamic> = level?.props ?? [];
+    var p = props[s];
+    return p == null ? '' : Std.string(p.assetPath).split('/').pop();
   }
+
+  function setProp(s:Int, v:String):Void
+  {
+    var props:Array<Dynamic> = (level.props : Array<Dynamic>).copy();
+    while (props.length <= s)
+      props.push(null);
+    props[s] = v == '' ? null : prop(v, [100, 150, 200][s], [60, 80, 80][s]);
+    level.props = props.filter(x -> x != null);
+    trace('[GOLDEN EDITOR] Week Editor: ${['opponent', 'player', 'girlfriend'][s]} "$v"');
+    changed();
+  }
+
+  override function onTargetChanged():Void
+    inspectorDirty = true;
 
   function confirmDiscard(fn:Void->Void):Void
   {
@@ -185,7 +293,6 @@ class WeekEditorState extends GoldenEditorState
     if (err != null) return err;
     clearRules();
     EditorFiles.reloadGameContent();
-    rebuildBrowser();
     trace('[GOLDEN EDITOR] Week Editor: saved "$levelId" (registered: ${LevelRegistry.instance.hasEntry(levelId)}, unlocked: ${isLevelUnlocked(levelId)})');
     return null;
   }
@@ -266,81 +373,7 @@ class WeekEditorState extends GoldenEditorState
   function rebuildInspector():Void
   {
     inspectorDirty = false;
-    inspector.clearRows();
-    inspector.addHeader('Week');
-    inspector.addText('Week ID', () -> levelId, v ->
-    {
-      levelId = EditorFiles.safeId(v);
-      changed();
-    });
-    inspector.addText('Name', () -> level.name, v ->
-    {
-      level.name = v;
-      changed();
-    });
-    inspector.addText('Title graphic', () -> level.titleAsset, v ->
-    {
-      level.titleAsset = v;
-      changed();
-    });
-    inspector.addText('Background', () -> level.background, v ->
-    {
-      level.background = v;
-      changed();
-    });
-    inspector.addNote('Background: a colour (#RRGGBB) or an image key (e.g. storymenu/myweek-bg).');
-    inspector.addToggle('Visible in menu', () -> level.visible == true, v ->
-    {
-      level.visible = v;
-      changed();
-    });
-    inspector.addChoice('Requires beating', () -> ['(none)'].concat(LevelRegistry.instance.listEntryIds().filter(x -> x != levelId)), () -> requires == '' ? '(none)' : requires,
-      v ->
-      {
-        requires = v == '(none)' ? '' : v;
-        changed();
-      });
-    inspector.addHeader('Songs (story order)');
-    var songs:Array<String> = level.songs;
-    for (i in 0...songs.length)
-    {
-      var idx = i;
-      inspector.addNote('${idx + 1}. ${songs[idx]}', EditorUI.TEXT);
-      inspector.addButtons([
-        {caption: 'Up', fn: () -> moveSong(idx, -1)}, {caption: 'Down', fn: () -> moveSong(idx, 1)}, {caption: 'Remove ${songs[idx]}', fn: () ->
-          {
-            songs.splice(idx, 1);
-            changed();
-            inspectorDirty = true;
-          }}
-      ]);
-    }
-    inspector.addChoice('Song to add', () -> SongRegistry.instance.listEntryIds(), () -> addSongChoice, v -> addSongChoice = v);
-    inspector.addButtons([{caption: 'Add song', fn: () ->
-      {
-        songs.push(addSongChoice);
-        changed();
-        inspectorDirty = true;
-      }}]);
-    inspector.addHeader('Menu characters');
-    var props:Array<Dynamic> = level.props;
-    for (slot in 0...3)
-    {
-      var s = slot;
-      inspector.addChoice(['Opponent', 'Player', 'Girlfriend'][s], () -> PROPS, () ->
-      {
-        var p = props[s];
-        return p == null ? '(none)' : Std.string(p.assetPath).split('/').pop();
-      }, v ->
-      {
-        while (props.length <= s)
-          props.push(null);
-        props[s] = v == '(none)' ? null : prop(v, [100, 150, 200][s], [60, 80, 80][s]);
-        level.props = props.filter(x -> x != null);
-        changed();
-      });
-    }
-    inspector.addNote('Difficulties come from each song (set in the Chart Editor).');
+    weekBox.refresh();
   }
 
   function moveSong(i:Int, d:Int):Void
@@ -358,7 +391,7 @@ class WeekEditorState extends GoldenEditorState
   override public function changed(?what:String):Void
   {
     super.changed(what);
-    inspector.refresh();
+    inspectorDirty = true;
   }
 
   override function update(elapsed:Float):Void
