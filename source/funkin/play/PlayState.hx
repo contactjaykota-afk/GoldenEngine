@@ -213,6 +213,8 @@ class PlayState extends MusicBeatSubState
    * The currently active Stage. This is the object containing all the props.
    */
   public var currentStage:Null<Stage> = null;
+  // Golden Engine: Song Lighting sprites on the stage (golden.GoldenLighting)
+  var goldenLighting:Array<flixel.FlxSprite> = [];
 
   /**
    * Gets set to true when the PlayState needs to reset (player opted to restart or died).
@@ -2245,6 +2247,8 @@ class PlayState extends MusicBeatSubState
 
       // Rearrange by z-indexes.
       currentStage.refresh();
+      // Golden Engine: Song Lighting (darkness, dark areas, lights, character shadows)
+      goldenLighting = golden.GoldenLighting.attach(currentStage, golden.GoldenLighting.load(currentSong?.id, currentVariation));
     }
   }
 
@@ -3784,6 +3788,7 @@ class PlayState extends MusicBeatSubState
     // Remove reference to stage and remove sprites from it to save memory.
     if (currentStage != null)
     {
+      golden.GoldenLighting.detach(currentStage, goldenLighting);
       remove(currentStage);
       currentStage.kill();
       currentStage = null;

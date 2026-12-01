@@ -32,7 +32,7 @@ class EditorHubState extends MusicBeatState
     list.push({name: 'Stage Editor', description: 'Build a stage with the mouse: backgrounds, props, characters, camera.', open: () -> FlxG.switchState(() -> new golden.editor.stage.StageEditorState())});
     #end
     list.push({name: 'Event System', description: 'Camera moves, effects and text on a song timeline, and the cutscene before the song.', open: () -> FlxG.switchState(() -> new golden.editor.EventSystemState())});
-    list.push({name: 'Song Editor', description: 'How a song shows up in Freeplay: name, artist, album, difficulties, characters.', open: () -> FlxG.switchState(() -> new golden.editor.SongEditorState())});
+    list.push({name: 'Song Lighting', description: 'Light a song: dark areas, glowing lights (even a swinging light bulb), shadows under the characters.', open: () -> FlxG.switchState(() -> new golden.editor.SongLightingState())});
     list.push({name: 'Game Over Editor', description: 'Change the Game Over screen: music, pictures, retry button.', open: () -> FlxG.switchState(() -> new golden.editor.GameOverEditorState())});
     list.push({name: 'Week Editor', description: 'Make Story Mode weeks: songs, characters, unlocks.', open: () -> FlxG.switchState(() -> new golden.editor.WeekEditorState())});
     list.push({name: 'Dialogue Editor', description: 'Write dialogue: speakers, speech boxes, text, and the song it plays before.', open: () -> FlxG.switchState(() -> new golden.editor.DialogueEditorState())});
@@ -84,7 +84,7 @@ class EditorHubState extends MusicBeatState
         h.animation.frameIndex = 1; // BF's "losing" face
         h;
       case 'Week Editor': healthIcon('spooky');
-      case 'Song Editor': healthIcon('parents');
+      case 'Song Lighting': healthIcon('parents');
       case 'Dialogue Editor': healthIcon('senpai');
       case 'Note Skin Editor': noteFrame('noteUp');
       case 'Main Menu Editor': image('menuBG');
@@ -112,7 +112,7 @@ class EditorHubState extends MusicBeatState
   static final CATEGORIES:Array<String> = ['CHARACTERS AND ART', 'LEVEL AND GAMEPLAY', 'STORY AND PRESENTATION', 'DEVELOPMENT'];
 
   static final ORDER:Array<String> = [
-    'Character Editor', 'Animation Studio', 'Note Skin Editor', 'Stage Editor', 'Chart Editor', 'Event System', 'Week Editor', 'Song Editor', 'Dialogue Editor',
+    'Character Editor', 'Animation Studio', 'Note Skin Editor', 'Stage Editor', 'Chart Editor', 'Event System', 'Week Editor', 'Song Lighting', 'Dialogue Editor',
     'Game Over Editor', 'Main Menu Editor', 'Script Editor', '3D Model Viewer', 'Mod Asset Manager', 'Stage Editor (FNF)', 'Offset Editor (FNF)'
   ];
 
@@ -122,7 +122,7 @@ class EditorHubState extends MusicBeatState
     {
       case 'Character Editor' | 'Animation Studio' | 'Note Skin Editor': 0;
       case 'Stage Editor' | 'Chart Editor' | 'Event System': 1;
-      case 'Week Editor' | 'Song Editor' | 'Dialogue Editor' | 'Game Over Editor' | 'Main Menu Editor': 2;
+      case 'Week Editor' | 'Song Lighting' | 'Dialogue Editor' | 'Game Over Editor' | 'Main Menu Editor': 2;
       default: 3;
     }
   }

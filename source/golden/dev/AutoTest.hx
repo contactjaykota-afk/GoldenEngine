@@ -82,7 +82,7 @@ class AutoTest extends FlxBasic
       Open('golden.editor.DialogueEditorState'), WaitState('DialogueEditorState', 30), Delay(3), Log('dialogue editor reached'), Delay(4),
       Press(Keyboard.P), Delay(0.5), Press(Keyboard.A), Delay(0.5), Press(Keyboard.D), Delay(0.5), Press(Keyboard.W), Delay(1),
       Log('dialogue editor keys sent'),
-      Open('golden.editor.SongEditorState'), WaitState('SongEditorState', 30), Delay(3), Log('song editor reached'),
+      Open('golden.editor.SongLightingState'), WaitState('SongLightingState', 60), Delay(4), Log('song lighting reached'),
       Open('golden.editor.ModelViewerState'), WaitState('ModelViewerState', 30), Delay(3), Log('3d model viewer reached'),
       Open('golden.editor.EditorHubState'), WaitState('EditorHubState', 30), Delay(2),
       Log('done')

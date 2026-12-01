@@ -37,7 +37,7 @@ for RES in $SIZES; do
     done
     menu_open editors; wait_for "Editors hub ready for input" $(( $(count "Editors hub ready for input") + 1 )) 30; check "[$RES] Editors hub opens by mouse" $?
     sleep 0.5; shot 02-hub >/dev/null
-    for card in "Character Editor" "Stage Editor" "Song Editor" "Script Editor"; do
+    for card in "Character Editor" "Stage Editor" "Song Lighting" "Script Editor"; do
       n=$(count "Opening $card (by mouse click"); click "card:$card" 10
       wait_for "Opening $card (by mouse click" $((n + 1)) 15; check "[$RES] clicking the \"$card\" card opens exactly that editor" $? "$(clean_log | grep 'Opening ' | tail -1)"
       if [ "$card" = "Script Editor" ]; then

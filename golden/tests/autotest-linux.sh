@@ -32,7 +32,7 @@ grep -q "started song at" "$OUT/play.log"; check "play: Bopeebo started" $?
 grep -q "LUAT autotest lua ok song=bopeebo" "$OUT/play.log"; check "play: Lua script from a mod ran" $?
 grep -q "Mod Manager opened" "$OUT/mods.log"; check "mods: Mod Manager opened" $?
 grep -q "still in MainMenuState (ok)" "$OUT/mods.log"; check "mods: Esc from the Mod Manager stays on the main menu (regression)" $?
-for e in "editors hub reached" "animation studio reached" "event system reached" "week editor reached" "game over editor reached" "stage editor reached" "character editor reached" "note skin editor reached" "main menu editor reached" "song editor reached" "3d model viewer reached"; do
+for e in "editors hub reached" "animation studio reached" "event system reached" "week editor reached" "game over editor reached" "stage editor reached" "character editor reached" "note skin editor reached" "main menu editor reached" "dialogue editor reached" "song lighting reached" "3d model viewer reached"; do
   grep -q "AUTOTEST  $e" "$OUT/editors.log"; check "editors: $e" $?; done
 grep -q "Boyfriend imported from the game atlas" "$OUT/editors.log"; check "editors: Boyfriend imported in the Animation Studio" $?
 echo; echo "$PASS passed, $FAIL failed — logs in $OUT"

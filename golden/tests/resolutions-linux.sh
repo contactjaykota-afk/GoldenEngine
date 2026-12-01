@@ -30,7 +30,7 @@ for RES in $SIZES; do
     pkill -INT -f "x11grab.*$OUT/intro.mp4" 2>/dev/null
     shot_after "Editors hub ready for input" editors-hub
     for E in "Animation Studio" "Event System" "Week Editor" "Game Over Editor" "Stage Editor" "Character Editor" \
-      "Note Skin Editor" "Main Menu Editor" "Song Editor" "3D Model Viewer"; do
+      "Note Skin Editor" "Main Menu Editor" "Song Lighting" "3D Model Viewer"; do
       shot_after "$E ready for input" "$(echo "$E" | tr 'A-Z ' 'a-z-')"
     done
     wait_for "GOLDEN AUTOTEST.*done" 1 60; check "[$RES] route finished" $?
