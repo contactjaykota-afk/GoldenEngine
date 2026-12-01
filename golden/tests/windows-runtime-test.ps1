@@ -115,6 +115,12 @@ Record 'stage_editor_not_black' ($m -gt 12) "mean=$m"
 Record 'character_editor_opens' (Wait-For 'AUTOTEST  character editor reached' 60) ''
 Record 'note_skin_editor_opens' (Wait-For 'AUTOTEST  note skin editor reached' 60) ''
 Record 'main_menu_editor_opens' (Wait-For 'AUTOTEST  main menu editor reached' 60) ''
+$m = Save-Shot '08-main-menu-editor'
+Record 'main_menu_editor_not_black' ($m -gt 12) "mean=$m"
+Record 'dialogue_editor_opens' (Wait-For 'AUTOTEST  dialogue editor reached' 60) ''
+$m = Save-Shot '09-dialogue-editor'
+Record 'dialogue_editor_not_black' ($m -gt 12) "mean=$m"
+Record 'dialogue_editor_keys' ((Wait-For 'AUTOTEST  dialogue editor keys sent' 30) -and ((Log-Text) -match 'Dialogue Editor: line 2 added') -and ((Log-Text) -match 'Dialogue Editor: line 1 of 2') -and ((Log-Text) -match 'Dialogue Editor: line 2 of 2') -and ((Log-Text) -match 'Dialogue Editor: line 2 animation')) 'P add line, A / D scroll, W animation'
 Record 'song_editor_opens' (Wait-For 'AUTOTEST  song editor reached' 60) ''
 Record 'model_viewer_opens' (Wait-For 'AUTOTEST  3d model viewer reached' 60) ''
 Record 'editors_route_done' (Wait-For 'AUTOTEST  done' 60) ''

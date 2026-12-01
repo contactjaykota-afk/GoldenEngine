@@ -77,7 +77,11 @@ class AutoTest extends FlxBasic
       Open('golden.editor.stage.StageEditorState'), WaitState('StageEditorState', 60), Delay(4), Log('stage editor reached'),
       Open('golden.editor.CharacterEditorState'), WaitState('CharacterEditorState', 60), Delay(3), Log('character editor reached'),
       Open('golden.editor.NoteSkinEditorState'), WaitState('NoteSkinEditorState', 30), Delay(3), Log('note skin editor reached'),
-      Open('golden.editor.MainMenuEditorState'), WaitState('MainMenuEditorState', 30), Delay(3), Log('main menu editor reached'),
+      Open('golden.editor.MainMenuEditorState'), WaitState('MainMenuEditorState', 30), Delay(3), Log('main menu editor reached'), Delay(4),
+      // Dialogue Editor (Psych keys): P adds a line after the current one, A / D change line, W / S the animation
+      Open('golden.editor.DialogueEditorState'), WaitState('DialogueEditorState', 30), Delay(3), Log('dialogue editor reached'), Delay(4),
+      Press(Keyboard.P), Delay(0.5), Press(Keyboard.A), Delay(0.5), Press(Keyboard.D), Delay(0.5), Press(Keyboard.W), Delay(1),
+      Log('dialogue editor keys sent'),
       Open('golden.editor.SongEditorState'), WaitState('SongEditorState', 30), Delay(3), Log('song editor reached'),
       Open('golden.editor.ModelViewerState'), WaitState('ModelViewerState', 30), Delay(3), Log('3d model viewer reached'),
       Open('golden.editor.EditorHubState'), WaitState('EditorHubState', 30), Delay(2),

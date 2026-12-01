@@ -407,6 +407,7 @@ class DialogueEditorState extends GoldenEditorState
     var n = (conv.dialogue : Array<Dynamic>).length;
     line = (line + d + n) % n;
     page = 0;
+    trace('[GOLDEN EDITOR] Dialogue Editor: line ' + (line + 1) + ' of ' + n);
     lineBox.refresh();
     showLine(true);
   }
