@@ -5,6 +5,7 @@ import flixel.group.FlxSpriteGroup;
 import flixel.util.FlxColor;
 import funkin.data.song.SongRegistry;
 import golden.editor.EditorUI;
+import golden.editor.PsychBox;
 
 using StringTools;
 
@@ -49,6 +50,347 @@ class MainMenuEditorState extends GoldenEditorState
   override function floatingUI():Bool
     return true;
 
+  // the Iris-style "Menu" box replaces the tool box
+  override function floatTools():Bool
+    return false;
+
+  override function floatTitle(panel:FlxSpriteGroup):String
+    return Std.isOfType(panel, Inspector) ? 'Properties' : 'Menu Items';
+
+  /** Mouse mode: '' = click to select, 'bg' = BG Move (drag moves the background), 'items' = Item Move. */
+  var moveMode:String = '';
+  var menuBox:Null<PsychBox> = null;
+  var bgMoveBtn:Null<EButton> = null;
+  var itemMoveBtn:Null<EButton> = null;
+  /** Text typed in the "Background image file name" / "Background Flash image file name" fields. */
+  var bgName:String = '';
+  var flashName:String = '';
+  var existingKey:String = '';
+  /** Entry sprites of the classic preview (moved together by Item Move). */
+  var entrySprites:Array<FlxSprite> = [];
+  /** Start positions of the sprites a group drag moves live. */
+  var groupStarts:Array<{s:FlxSprite, x:Float, y:Float}> = [];
+  var flashSprite:Null<FlxSprite> = null;
+
+  /** Psych / Iris Legacy main menu editor boxes (user reference, 2026-11-30). */
+  function buildIrisBoxes():Void
+  {
+    bgName = currentBgKey();
+    flashName = cfg.flash ?? '';
+    var b = menuBox = box(new PsychBox('menu', 10, 10, 300, 204, ['Menu', 'Add', 'File']));
+    b.onTab = v -> trace('[GOLDEN EDITOR] Main Menu Editor: tab "$v"');
+    // Menu
+    b.label('Menu', 10, 6, 'Background image file name:');
+    b.field('Menu', 10, 22, 186, () -> bgName, v -> bgName = v.trim(), 'Background image');
+    b.button('Menu', 204, 20, 86, 'Change BG', () -> changeBg(bgName), 'Use this picture (images/<name>.png) as the menu background');
+    b.label('Menu', 10, 48, 'Background Flash image file name:');
+    b.field('Menu', 10, 64, 186, () -> flashName, v -> flashName = v.trim(), 'Flash image');
+    b.button('Menu', 204, 62, 86, 'Change Flash', () -> changeFlash(flashName), 'Picture that flashes when an entry is picked (empty = FNF magenta)');
+    bgMoveBtn = b.button('Menu', 10, 96, 136, 'BG Move', () -> setMoveMode(moveMode == 'bg' ? '' : 'bg'), 'Drag anywhere to move the background');
+    itemMoveBtn = b.button('Menu', 154, 96, 136, 'Item Move', () -> setMoveMode(moveMode == 'items' ? '' : 'items'), 'Drag anywhere to move all menu entries');
+    b.label('Menu', 10, 128, 'Menu look:');
+    b.dropdown('Menu', 10, 144, 280, () -> ['Golden (Golden Engine menu)', 'Classic (FNF menu)'], () -> isGolden() ? 'Golden (Golden Engine menu)' : 'Classic (FNF menu)',
+      v -> setLook(v), 'Look');
+    b.button('Menu', 10, 174, 136, 'Import BG...', () -> importImage('background', k ->
+    {
+      setBgKey(k);
+      bgName = k;
+    }), 'Copy a PNG into the mod and use it as the background');
+    b.button('Menu', 154, 174, 136, 'Test Flash', testFlash, 'Play the flash on the preview');
+    // Add
+    b.label('Add', 10, 6, 'Add to the menu:');
+    b.dropButton('Add', 10, 22, 136, 'Add Image', () -> ['Import PNG...', 'Existing image...'], v -> addLayerFrom('image', v), 0xFF1E8C1E,
+      'A picture (behind the entries; "In front" in Properties)');
+    b.dropButton('Add', 154, 22, 136, 'Add Sprite', () -> ['Import Sparrow PNG + XML...', 'Existing sheet...'], v -> addLayerFrom('sprite', v), 0xFF1E8C1E,
+      'An animated Sparrow sprite');
+    b.dropButton('Add', 10, 54, 136, 'Add Overlay', () -> ['Import PNG...', 'Existing image...'], v -> addLayerFrom('overlay', v), 0xFF2442D6,
+      'A full-screen picture over the menu');
+    b.button('Add', 154, 54, 136, 'Add Entry', addCustom, 'Add a custom menu entry (button)');
+    b.label('Add', 10, 90, 'Images and sprites go behind the entries,\noverlays cover the menu. Select one in\nMenu Items (or click it) to edit it in\nProperties: picture, place, size, blend,\nin front / behind, animation.', 0xFFCFCFCF);
+    // File
+    b.button('File', 10, 8, 136, 'Save', doSave, 'Save (Ctrl+S) into data/golden/mainmenu.json');
+    b.button('File', 154, 8, 136, 'Play Intro', playIntroPreview, 'Play the menu entrance (Golden look)');
+    b.button('File', 10, 40, 136, 'Undo', undo, 'Undo (Ctrl+Z)');
+    b.button('File', 154, 40, 136, 'Redo', redo, 'Redo (Ctrl+Y)');
+    b.liveLabel('File', 10, 74, 280, () -> 'Saving into: ' + (EditorFiles.target() ?? '(no mod)'));
+    b.button('File', 10, 92, 136, 'Change Mod', cycleTarget, 'Mod the editor saves into (click to cycle)');
+    b.button('File', 154, 92, 136, 'Open Main Menu', () ->
+    {
+      if (dirty) doSave();
+      leaving = true;
+      FlxG.switchState(() -> new funkin.ui.mainmenu.MainMenuState());
+    }, 'Save and open the real main menu');
+    b.button('File', 10, 124, 136, 'Editors', () ->
+    {
+      exitTarget = 'hub';
+      leave();
+    }, 'Back to the Editors list');
+    b.button('File', 154, 124, 136, 'Main Menu', () ->
+    {
+      exitTarget = 'menu';
+      leave();
+    }, 'Back to the main menu (Esc)');
+    // the Menu Items list under the box
+    noAutoFrame.push(browser);
+    var by = 10 + PsychBox.TAB_H + 204 + 12 + PsychBox.TAB_H;
+    browser.fitMax = Std.int(Math.min(browser.ph, FlxG.height - by - 12));
+    browser.setHeight(browser.fitMax);
+    browser.x = 10;
+    browser.y = by;
+    frames.push(ui(new FloatFrame(browser, 'Menu Items', () -> {w: browser.pw, h: browser.ph})));
+  }
+
+  function setMoveMode(m:String):Void
+  {
+    moveMode = m;
+    if (bgMoveBtn != null) bgMoveBtn.toggled = m == 'bg';
+    if (itemMoveBtn != null) itemMoveBtn.toggled = m == 'items';
+    trace('[GOLDEN EDITOR] Main Menu Editor: mode ' + (m == '' ? 'select' : (m == 'bg' ? 'BG Move' : 'Item Move')));
+  }
+
+  function setLook(v:String):Void
+  {
+    edit(() ->
+    {
+      cfg.theme = v.indexOf('Classic') == 0 ? 'classic' : 'golden';
+      selTarget = null; // the two looks have different elements
+      inspectorDirty = true;
+      trace('[GOLDEN EDITOR] Main Menu Editor: menu style ${cfg.theme}');
+    });
+    bgName = currentBgKey();
+    menuBox?.refresh();
+  }
+
+  /** The background picture key of the current look ('' = the look's own picture). */
+  function currentBgKey():String
+  {
+    if (isGolden()) return golden.ui.GoldenMenuScene.el(cfg, 'background')?.image ?? '';
+    var k:String = cfg.background ?? 'menuBG';
+    return k;
+  }
+
+  function setBgKey(k:String):Void
+  {
+    if (isGolden())
+    {
+      if (k == '') Reflect.deleteField(elRec('background'), 'image');
+      else elRec('background').image = k;
+    }
+    else
+      cfg.background = k == '' ? 'menuBG' : k;
+  }
+
+  function changeBg(name:String):Void
+  {
+    if (name != '' && !Assets.exists(Paths.image(name)))
+    {
+      notify('images/$name.png not found (in the game or the enabled mods).', 0xFFFF5C5C);
+      return;
+    }
+    edit(() -> setBgKey(name));
+    inspectorDirty = true;
+    trace('[GOLDEN EDITOR] Main Menu Editor: background "${name == '' ? '(default)' : name}"');
+  }
+
+  function changeFlash(name:String):Void
+  {
+    if (name != '' && !Assets.exists(Paths.image(name)))
+    {
+      notify('images/$name.png not found (in the game or the enabled mods).', 0xFFFF5C5C);
+      return;
+    }
+    edit(() ->
+    {
+      if (name == '') Reflect.deleteField(cfg, 'flash');
+      else cfg.flash = name;
+    });
+    trace('[GOLDEN EDITOR] Main Menu Editor: flash "${name == '' ? 'menuBGMagenta' : name}"');
+    testFlash();
+  }
+
+  /** The pick flash, as the menu plays it (FNF flicker: 1.1 s, every 0.15 s). */
+  function testFlash():Void
+  {
+    if (flashSprite != null)
+    {
+      flixel.effects.FlxFlicker.stopFlickering(flashSprite);
+      remove(flashSprite, true);
+      flashSprite.destroy();
+    }
+    var key:String = cfg.flash ?? '';
+    if (key == '' || !Assets.exists(Paths.image(key))) key = 'menuBGMagenta';
+    flashSprite = new FlxSprite().loadGraphic(Paths.image(key));
+    var bg = targetSprite('background');
+    if (bg != null && !isGolden())
+    {
+      flashSprite.setGraphicSize(Std.int(bg.width), Std.int(bg.height));
+      flashSprite.updateHitbox();
+      flashSprite.setPosition(bg.x, bg.y);
+    }
+    else
+    {
+      flashSprite.setGraphicSize(FlxG.width, FlxG.height);
+      flashSprite.updateHitbox();
+      flashSprite.setPosition(0, 0);
+    }
+    flashSprite.cameras = [camWorld];
+    // over the background and layers behind the entries, under the entries
+    var at = members.indexOf(preview);
+    insert(at < 0 ? members.length : at + 1, flashSprite);
+    flixel.effects.FlxFlicker.flicker(flashSprite, 1.1, 0.15, false, true);
+    trace('[GOLDEN EDITOR] Main Menu Editor: flash test ($key)');
+  }
+
+  // ---- images, sprites and overlays (cfg.layers, built by golden.GoldenMainMenu.makeLayer)
+
+  function layerList():Array<Dynamic>
+  {
+    if (cfg.layers == null) cfg.layers = [];
+    return cfg.layers;
+  }
+
+  inline function isExtra(id:Null<String>):Bool
+    return id != null && id.startsWith('layer:');
+
+  function layerIndex(id:String):Int
+    return Std.parseInt(id.substr(6)) ?? -1;
+
+  function layerRec(id:String):Null<Dynamic>
+    return layerList()[layerIndex(id)];
+
+  function layerLabel(l:Dynamic):String
+  {
+    var kind:String = l.kind ?? 'image';
+    var name:String = l.image ?? '';
+    return kind.charAt(0).toUpperCase() + kind.substr(1) + ': ' + (name == '' ? '(no picture)' : haxe.io.Path.withoutDirectory(name)) + (l.front == true ? ' (front)' : '');
+  }
+
+  function addLayerFrom(kind:String, how:String):Void
+  {
+    if (how.startsWith('Import'))
+      importImage(kind, k -> pushLayer(kind, k), kind == 'sprite');
+    else
+      openSubState(new golden.ui.GoldenDialogs.GoldenPromptSubState('Image key in the game or a mod (e.g. menuDesat, mainmenu/golden/stars):', existingKey, v ->
+      {
+        existingKey = v.trim();
+        if (existingKey == '') return;
+        if (!Assets.exists(Paths.image(existingKey)))
+        {
+          notify('images/$existingKey.png not found.', 0xFFFF5C5C);
+          return;
+        }
+        if (kind == 'sprite' && !Assets.exists(Paths.file('images/$existingKey.xml')))
+        {
+          notify('A sprite needs a Sparrow XML next to images/$existingKey.png.', 0xFFFF5C5C);
+          return;
+        }
+        edit(() -> pushLayer(kind, existingKey));
+        inspectorDirty = true;
+      }));
+  }
+
+  /** Add a layer record and select it (the caller records the change). */
+  function pushLayer(kind:String, key:String):Void
+  {
+    var l:Dynamic = {
+      kind: kind,
+      image: key,
+      x: 640.0,
+      y: 360.0,
+      scale: 1.0,
+      angle: 0.0,
+      alpha: kind == 'overlay' ? 0.6 : 1.0,
+      visible: true,
+      front: kind == 'overlay',
+      anim: '',
+      fps: 24.0,
+      blend: 'normal'
+    };
+    layerList().push(l);
+    selTarget = 'layer:${layerList().length - 1}';
+    selItem = -1;
+    selCustom = -1;
+    inspectorDirty = true;
+    trace('[GOLDEN EDITOR] Main Menu Editor: added $kind "$key"');
+  }
+
+  function moveLayer(i:Int, d:Int):Void
+  {
+    var list = layerList();
+    var j = i + d;
+    if (j < 0 || j >= list.length) return;
+    var t = list[i];
+    list[i] = list[j];
+    list[j] = t;
+    selTarget = 'layer:$j';
+    changed();
+    rebuildBrowser();
+    inspectorDirty = true;
+  }
+
+  /** Preview sprites of the layers behind (front = false) or in front of the entries. */
+  function addLayerSprites(front:Bool):Void
+  {
+    var list = layerList();
+    for (i in 0...list.length)
+      if ((list[i].front == true) == front)
+      {
+        var s = golden.GoldenMainMenu.makeLayer(list[i]);
+        if (s == null) continue;
+        s.scrollFactor.set(1, 1); // the editor camera pans / zooms over the menu
+        preview.add(s);
+        targets.push({id: 'layer:$i', s: s});
+      }
+  }
+
+  function inspectLayer(id:String):Void
+  {
+    var l:Dynamic = layerRec(id);
+    if (l == null) return;
+    var i = layerIndex(id);
+    inspector.addHeader('Selected: ' + layerLabel(l));
+    if (targetSprite(id) == null) inspector.addNote('Picture not found: images/${l.image}.png' + (l.kind == 'sprite' ? ' (+ .xml)' : ''));
+    inspector.addChoice('Type', () -> ['image', 'sprite', 'overlay'], () -> l.kind ?? 'image', v -> edit(() ->
+    {
+      l.kind = v;
+      inspectorDirty = true;
+    }));
+    inspector.addText('Picture (images/<key>)', () -> l.image ?? '', v -> edit(() -> l.image = v.trim()));
+    if (l.kind == 'sprite')
+    {
+      inspector.addText('Animation prefix', () -> l.anim ?? '', v -> edit(() -> l.anim = v.trim()));
+      inspector.addNumber('Frame rate', () -> l.fps ?? 24.0, v -> edit(() -> l.fps = v), 1, 1, 120);
+    }
+    inspector.addNumber('X (centre)', () -> l.x ?? 640.0, v -> edit(() -> l.x = v), 5);
+    inspector.addNumber('Y (centre)', () -> l.y ?? 360.0, v -> edit(() -> l.y = v), 5);
+    inspector.addNumber('Size', () -> l.scale ?? 1.0, v -> edit(() -> l.scale = Math.max(0.05, v)), 0.05, 0.05, 10);
+    inspector.addNumber('Rotation', () -> l.angle ?? 0.0, v -> edit(() -> l.angle = v), 5, -360, 360);
+    inspector.addNumber('Transparency', () -> l.alpha ?? 1.0, v -> edit(() -> l.alpha = Math.max(0, Math.min(1, v))), 0.05, 0, 1);
+    inspector.addChoice('Blend', () -> ['normal', 'add', 'multiply', 'screen'], () -> l.blend ?? 'normal', v -> edit(() -> l.blend = v));
+    inspector.addToggle('In front of the entries', () -> l.front == true, v -> edit(() -> l.front = v));
+    inspector.addToggle('Visible', () -> l.visible != false, v -> edit(() -> l.visible = v));
+    inspector.addButtons([{caption: 'Send back', fn: () -> moveLayer(i, -1)}, {caption: 'Bring forward', fn: () -> moveLayer(i, 1)}]);
+    inspector.addButtons([
+      {caption: 'Duplicate', fn: () -> edit(() ->
+        {
+          var c:Dynamic = haxe.Json.parse(haxe.Json.stringify(l));
+          c.x = (c.x ?? 640.0) + 30;
+          c.y = (c.y ?? 360.0) + 30;
+          layerList().push(c);
+          selTarget = 'layer:${layerList().length - 1}';
+          inspectorDirty = true;
+        })},
+      {caption: 'Delete', fn: () -> edit(() ->
+        {
+          layerList().splice(i, 1);
+          selTarget = null;
+          inspectorDirty = true;
+          trace('[GOLDEN EDITOR] Main Menu Editor: deleted layer $i');
+        })},
+      {caption: 'Deselect', fn: () -> select(null)}
+    ]);
+  }
+
   override function buildEditor():Void
   {
     scene = new flixel.group.FlxGroup();
@@ -76,6 +418,14 @@ class MainMenuEditorState extends GoldenEditorState
     browser.onSelect = it ->
     {
       var d:Dynamic = it.data;
+      if (d.kind == 'layer')
+      {
+        selItem = -1;
+        selCustom = -1;
+        select('layer:' + d.index);
+        inspectorDirty = true;
+        return;
+      }
       if (d.kind == 'element')
       {
         selItem = -1;
@@ -103,9 +453,10 @@ class MainMenuEditorState extends GoldenEditorState
       leaving = true;
       FlxG.switchState(() -> new funkin.ui.mainmenu.MainMenuState());
     }, 'Save and open the real main menu');
-    camWorld.zoom = floatingUI() ? 0.5 : (FlxG.width - leftW - rightW) / FlxG.width;
+    camWorld.zoom = floatingUI() ? 1.0 : (FlxG.width - leftW - rightW) / FlxG.width;
     centerWorkspaceOn(FlxG.width / 2, FlxG.height / 2);
     rebuildBrowser();
+    if (floatingUI()) buildIrisBoxes();
     resetHistory();
     trace('[GOLDEN EDITOR] Main Menu Editor: ${(cfg.items : Array<Dynamic>).length} entries, ${(cfg.custom : Array<Dynamic>).length} custom');
   }
@@ -122,6 +473,9 @@ class MainMenuEditorState extends GoldenEditorState
     var cus:Array<Dynamic> = cfg.custom;
     for (i in 0...cus.length)
       items.push({folder: 'Custom entries', label: '${cus[i].label} -> ${cus[i].action}', data: {kind: 'custom', index: i}});
+    var lays = layerList();
+    for (i in 0...lays.length)
+      items.push({folder: 'Images, sprites, overlays', label: layerLabel(lays[i]), data: {kind: 'layer', index: i}});
     browser.setItems(items);
   }
 
@@ -185,6 +539,7 @@ class MainMenuEditorState extends GoldenEditorState
       scene.clear();
     }
     targets = [];
+    entrySprites = [];
     if (isGolden())
     {
       rebuildGoldenPreview();
@@ -209,6 +564,7 @@ class MainMenuEditorState extends GoldenEditorState
     bg.y += cfg.bgY ?? 0.0;
     preview.add(bg);
     targets.push({id: 'background', s: bg});
+    addLayerSprites(false);
     var entries:Array<{name:String, frames:flixel.graphics.frames.FlxAtlasFrames}> = [];
     for (it in (cfg.items : Array<Dynamic>))
     {
@@ -241,10 +597,11 @@ class MainMenuEditorState extends GoldenEditorState
       s.scale.set(sc, sc);
       s.updateHitbox();
       s.x = FlxG.width / 2 + (cfg.offsetX ?? 0.0) - s.width / 2 + (st?.dx ?? 0.0);
-      s.y = top + spacing * i - s.height / 2 + (st?.dy ?? 0.0);
+      s.y = top + spacing * i + (cfg.offsetY ?? 0.0) - s.height / 2 + (st?.dy ?? 0.0);
       var col:String = st?.color ?? '';
       if (col != '') s.color = FlxColor.fromString(col) ?? FlxColor.WHITE;
       preview.add(s);
+      entrySprites.push(s);
       targets.push({id: entries[i].name, s: s});
     }
     var logoKey:String = cfg.logo ?? '';
@@ -259,6 +616,7 @@ class MainMenuEditorState extends GoldenEditorState
       preview.add(l);
       targets.push({id: 'logo', s: l});
     }
+    addLayerSprites(true);
     if (selTarget != null && !targets.exists(t -> t.id == selTarget)) selTarget = null;
     lastHandleLog = '';
     for (t in targets)
@@ -281,6 +639,7 @@ class MainMenuEditorState extends GoldenEditorState
     }
     // buttons: same entries, order, labels and places as the real menu
     var available = BUILTIN.concat(['merch']).concat([for (i in 0...(cfg.custom : Array<Dynamic>).length) 'golden-custom$i']);
+    addLayerSprites(false); // editor layers: above the scene, behind the buttons (as in the game)
     previewButtons = [];
     var bo = S.buttonOrigin(cfg);
     var row = 0;
@@ -308,6 +667,7 @@ class MainMenuEditorState extends GoldenEditorState
     previewGear.setPosition(gp.x, gp.y);
     preview.add(previewGear);
     targets.push({id: 'gear', s: previewGear});
+    addLayerSprites(true);
     if (selTarget != null && selTarget != 'weather' && selTarget != 'buttons' && !targets.exists(t -> t.id == selTarget)) selTarget = null;
     lastHandleLog = '';
     if (EditorUI.uiMapOn())
@@ -457,6 +817,11 @@ class MainMenuEditorState extends GoldenEditorState
 
   function targetLabel(id:String):String
   {
+    if (isExtra(id))
+    {
+      var l:Dynamic = layerRec(id);
+      return l != null ? layerLabel(l) : id;
+    }
     if (isGolden() && golden.ui.GoldenMenuScene.NAMES.exists(id)) return golden.ui.GoldenMenuScene.NAMES.get(id);
     if (id.startsWith('golden-custom'))
     {
@@ -469,6 +834,12 @@ class MainMenuEditorState extends GoldenEditorState
   /** Position (a, b) and scale (c) of a target, in the units saved in the config. */
   function getPlace(id:String):{a:Float, b:Float, c:Float}
   {
+    if (isExtra(id))
+    {
+      var l:Dynamic = layerRec(id);
+      return {a: l?.x ?? 640.0, b: l?.y ?? 360.0, c: l?.scale ?? 1.0};
+    }
+    if (id == 'entries') return {a: cfg.offsetX ?? 0.0, b: cfg.offsetY ?? 0.0, c: 1.0};
     if (isGolden())
     {
       if (isLayer(id))
@@ -504,6 +875,21 @@ class MainMenuEditorState extends GoldenEditorState
     a = Math.round(a);
     b = Math.round(b);
     c = Math.round(Math.max(0.05, Math.min(10, c)) * 100) / 100;
+    if (isExtra(id))
+    {
+      var l:Dynamic = layerRec(id);
+      if (l == null) return;
+      l.x = a;
+      l.y = b;
+      l.scale = c;
+      return;
+    }
+    if (id == 'entries')
+    {
+      cfg.offsetX = a;
+      cfg.offsetY = b;
+      return;
+    }
     if (isGolden())
     {
       if (isLayer(id))
@@ -586,7 +972,17 @@ class MainMenuEditorState extends GoldenEditorState
     if (FlxG.mouse.justPressed && mouseInWorkspace() && !FlxG.keys.pressed.SPACE)
     {
       var sel = selTarget != null ? targetSprite(selTarget) : null;
-      if (sel != null && Math.abs(mx - handlePos(sel).x) <= hs && Math.abs(my - handlePos(sel).y) <= hs)
+      if (moveMode != '')
+      {
+        // BG Move / Item Move: a drag anywhere moves the background / all the entries
+        var gid = moveMode == 'bg' ? 'background' : (isGolden() ? 'buttons' : 'entries');
+        var pl = getPlace(gid);
+        var bgS = targetSprite('background');
+        var group:Array<FlxSprite> = moveMode == 'bg' ? (bgS != null ? [bgS] : []) : (isGolden() ? previewButtons : entrySprites);
+        groupStarts = [for (s in group) {s: s, x: s.x, y: s.y}];
+        drag = {mode: 'group', id: gid, mx: mx, my: my, a: pl.a, b: pl.b, c: pl.c, cx: 0, cy: 0, d0: 1, sx: 0, sy: 0, ss: 1};
+      }
+      else if (sel != null && Math.abs(mx - handlePos(sel).x) <= hs && Math.abs(my - handlePos(sel).y) <= hs)
       {
         var pl = getPlace(selTarget);
         var cx = sel.x + sel.width / 2, cy = sel.y + sel.height / 2;
@@ -618,7 +1014,16 @@ class MainMenuEditorState extends GoldenEditorState
     if (drag != null && FlxG.mouse.pressed)
     {
       var s = targetSprite(drag.id);
-      if (drag.mode == 'move')
+      if (drag.mode == 'group')
+      {
+        setPlace(drag.id, drag.a + (mx - drag.mx), drag.b + (my - drag.my), drag.c);
+        for (g in groupStarts)
+        {
+          g.s.x = g.x + (mx - drag.mx);
+          g.s.y = g.y + (my - drag.my);
+        }
+      }
+      else if (drag.mode == 'move')
       {
         setPlace(drag.id, drag.a + (mx - drag.mx), drag.b + (my - drag.my), drag.c);
         if (s != null)
@@ -650,7 +1055,7 @@ class MainMenuEditorState extends GoldenEditorState
       var pl = getPlace(d.id);
       if (pl.a != d.a || pl.b != d.b || pl.c != d.c)
       {
-        trace('[GOLDEN EDITOR] Main Menu Editor: ${d.mode == "move" ? "moved" : "resized"} ${d.id} to ${pl.a}, ${pl.b} scale ${pl.c}');
+        trace('[GOLDEN EDITOR] Main Menu Editor: ${d.mode == "scale" ? "resized" : "moved"} ${d.id} to ${pl.a}, ${pl.b} scale ${pl.c}');
         changed();
         inspectorDirty = true;
       }
@@ -701,6 +1106,19 @@ class MainMenuEditorState extends GoldenEditorState
   override function editorKeys():Void
   {
     if (selTarget == null) return;
+    if (isExtra(selTarget))
+    {
+      var l:Dynamic = layerRec(selTarget);
+      var big = FlxG.keys.pressed.SHIFT ? 15.0 : 5.0;
+      if (l != null && (FlxG.keys.justPressed.R || FlxG.keys.justPressed.E))
+      {
+        l.angle = Math.round(((l.angle ?? 0.0) + (FlxG.keys.justPressed.R ? big : -big)) * 10) / 10;
+        changed();
+        inspectorDirty = true;
+      }
+      if (FlxG.keys.justPressed.PAGEUP) moveLayer(layerIndex(selTarget), 1);
+      if (FlxG.keys.justPressed.PAGEDOWN) moveLayer(layerIndex(selTarget), -1);
+    }
     if (isGolden() && isLayer(selTarget))
     {
       var big = FlxG.keys.pressed.SHIFT ? 15.0 : 5.0;
@@ -741,12 +1159,13 @@ class MainMenuEditorState extends GoldenEditorState
         inspectorDirty = true; // the properties differ between the looks: rebuild them now
         trace('[GOLDEN EDITOR] Main Menu Editor: menu style ${cfg.theme}');
       }));
+    if (isExtra(selTarget)) inspectLayer(selTarget);
     if (isGolden())
     {
       rebuildGoldenInspector();
       return;
     }
-    if (selTarget != null)
+    if (selTarget != null && !isExtra(selTarget))
     {
       var id = selTarget;
       inspector.addHeader('Selected: ${targetLabel(id)}');
@@ -835,7 +1254,7 @@ class MainMenuEditorState extends GoldenEditorState
   {
     var S = golden.ui.GoldenMenuScene;
     var id = selTarget;
-    if (id != null)
+    if (id != null && !isExtra(id))
     {
       inspector.addHeader('Selected: ${targetLabel(id)}');
       if (id == 'weather')
@@ -883,7 +1302,7 @@ class MainMenuEditorState extends GoldenEditorState
         inspector.addButtons([{caption: 'Reset', fn: () -> edit(() -> resetElement(id))}, {caption: 'Deselect', fn: () -> select(null)}]);
       }
     }
-    else
+    else if (id == null)
       inspector.addNote('Click anything in the preview (or pick it in the list on the left) to select it.');
     inspector.addHeader('Entries');
     var list:Array<Dynamic> = cfg.items;

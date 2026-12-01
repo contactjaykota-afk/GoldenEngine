@@ -52,6 +52,8 @@ class MainMenuState extends MusicBeatState
   var menuItems:Null<MenuTypedList<AtlasMenuItem>>;
   var bg:Null<FlxSprite>;
   var magenta:FlxSprite;
+  // Golden Engine: images / sprites / overlays from the Main Menu Editor, behind the entries
+  var goldenBackLayers:Array<FlxSprite> = [];
   var camFollow:FlxObject;
   #if mobile
   var gyroPan:Null<FlxPoint>;
@@ -126,9 +128,14 @@ class MainMenuState extends MusicBeatState
     add(bg);
     var goldenLogo = golden.GoldenMainMenu.logo();
     if (goldenLogo != null) add(goldenLogo);
+    // Golden Engine: Main Menu Editor images, sprites and overlays (behind the entries)
+    goldenBackLayers = golden.GoldenMainMenu.layers(false);
+    for (l in goldenBackLayers)
+      add(l);
 
     add(camFollow);
 
+    golden.GoldenMainMenu.applyFlash(magenta); // Golden Engine: Main Menu Editor flash picture
     magenta.scrollFactor.copyFrom(bg.scrollFactor);
     magenta.setGraphicSize(Std.int(bg.width));
     magenta.updateHitbox();
@@ -140,6 +147,9 @@ class MainMenuState extends MusicBeatState
 
     menuItems = new MenuTypedList<AtlasMenuItem>();
     add(menuItems);
+    // Golden Engine: Main Menu Editor layers set "in front of the entries"
+    for (l in golden.GoldenMainMenu.layers(true))
+      add(l);
 
     menuItems.onChange.add(onMenuItemChange);
     menuItems.onAcceptPress.add(_ ->
@@ -252,7 +262,7 @@ class MainMenuState extends MusicBeatState
     for (index => menuItem in menuItems)
     {
       menuItem.x = FlxG.width / 2 + goldenOffsetX;
-      menuItem.y = top + spacing * index;
+      menuItem.y = top + spacing * index + (golden.GoldenMainMenu.config?.offsetY ?? 0.0); // Golden Engine: Item Move in the Main Menu Editor
       menuItem.scrollFactor.x = #if !mobile 0.0 #else 0.4 #end; // we want a lil scroll on mobile, for the cute gyro effect
       // This one affects how much the menu items move when you scroll between them.
       menuItem.scrollFactor.y = 0.4;
@@ -467,6 +477,22 @@ class MainMenuState extends MusicBeatState
     var behind = members.indexOf(menuItems);
     for (o in built.ordered)
       insert(behind++, o.obj);
+    // Main Menu Editor layers behind the entries go above the scene; a custom flash picture flashes over them
+    for (l in goldenBackLayers)
+    {
+      remove(l, true);
+      insert(members.indexOf(menuItems), l);
+    }
+    if (golden.GoldenMainMenu.flashKey() != null && members.contains(magenta))
+    {
+      magenta.setGraphicSize(FlxG.width, FlxG.height);
+      magenta.updateHitbox();
+      magenta.setPosition(0, 0);
+      magenta.scrollFactor.set();
+      magenta.alpha = 1;
+      remove(magenta, true);
+      insert(members.indexOf(menuItems), magenta);
+    }
     var scene:Array<FlxSprite> = [for (id in ['background', 'bench']) if (built.sprites.exists(id)) built.sprites.get(id)];
     var benchSprite:Null<FlxSprite> = built.sprites.get('bench');
     var panel = built.sprites.get('panel');

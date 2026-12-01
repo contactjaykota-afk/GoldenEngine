@@ -81,6 +81,89 @@ class GoldenMainMenu
     bg.y += c.bgY ?? 0.0;
   }
 
+  /**
+   * The flash picture shown when an entry is picked (FNF's magenta flicker), from the editor's
+   * "Background Flash image" (`"flash": "<image key>"`). Null = FNF's own menuBGMagenta.
+   */
+  public static function flashKey():Null<String>
+  {
+    var key:String = config?.flash ?? '';
+    return key != '' && Assets.exists(Paths.image(key)) ? key : null;
+  }
+
+  /** Load the editor's flash picture into FNF's flash sprite (no change without one). */
+  public static function applyFlash(flash:FlxSprite):Void
+  {
+    var key = flashKey();
+    if (key != null) flash.loadGraphic(Paths.image(key));
+  }
+
+  /**
+   * Extra images, animated sprites and overlays added in the Main Menu Editor (`"layers": [...]`).
+   * Each: {kind: "image" | "sprite" | "overlay", image, x, y (centre), scale, angle, alpha, visible,
+   * front (above the entries), anim (Sparrow prefix), fps, blend ("normal" | "add" | "multiply" | "screen")}.
+   * `front` false = behind the entries, true = in front of them.
+   */
+  public static function layers(front:Bool):Array<FlxSprite>
+  {
+    var out:Array<FlxSprite> = [];
+    var list:Array<Dynamic> = config?.layers ?? [];
+    for (l in list)
+      if ((l.front == true) == front)
+      {
+        var s = makeLayer(l);
+        if (s != null) out.push(s);
+      }
+    return out;
+  }
+
+  /** One editor layer as a sprite (null when its picture is missing). Shared with the editor preview. */
+  public static function makeLayer(l:Dynamic):Null<FlxSprite>
+  {
+    var key:String = l?.image ?? '';
+    if (key == '' || !Assets.exists(Paths.image(key))) return null;
+    var kind:String = l.kind ?? 'image';
+    var s = new FlxSprite();
+    if (kind == 'sprite' && Assets.exists(Paths.file('images/$key.xml')))
+    {
+      s.frames = Paths.getSparrowAtlas(key);
+      var prefix:String = l.anim ?? '';
+      var fps:Float = l.fps ?? 24.0;
+      s.animation.addByPrefix('idle', prefix, fps, true);
+      if (s.animation.getByName('idle') == null || s.animation.getByName('idle').numFrames == 0)
+      {
+        // unknown prefix: play every frame of the sheet
+        s.animation.remove('idle');
+        s.animation.addByPrefix('idle', '', fps, true);
+      }
+      s.animation.play('idle');
+    }
+    else
+      s.loadGraphic(Paths.image(key));
+    if (kind == 'overlay')
+    {
+      s.setGraphicSize(FlxG.width, FlxG.height);
+      s.updateHitbox();
+    }
+    var sc:Float = l.scale ?? 1.0;
+    s.scale.set(s.scale.x * sc, s.scale.y * sc);
+    s.updateHitbox();
+    s.x = (l.x ?? FlxG.width / 2) - s.width / 2;
+    s.y = (l.y ?? FlxG.height / 2) - s.height / 2;
+    s.angle = l.angle ?? 0.0;
+    s.alpha = l.alpha ?? 1.0;
+    s.visible = l.visible != false;
+    s.scrollFactor.set();
+    s.blend = switch ((l.blend ?? 'normal' : String).toLowerCase())
+    {
+      case 'add': openfl.display.BlendMode.ADD;
+      case 'multiply': openfl.display.BlendMode.MULTIPLY;
+      case 'screen': openfl.display.BlendMode.SCREEN;
+      default: null;
+    };
+    return s;
+  }
+
   /** Per-entry style from the editor: {dx, dy, scale, color}. */
   public static function styleFor(name:String):Null<Dynamic>
   {
